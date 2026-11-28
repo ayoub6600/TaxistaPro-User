@@ -99,6 +99,8 @@ class _ParcelPageState extends State<ParcelPage> {
   String _payer = 'sender';
   // «التسليم بكود»: on unless he turns it off
   bool _needsCode = true;
+  // «سائقة»: only a female captain takes it (where the server offers it)
+  bool _femaleCaptain = false;
   bool _rules = false;
   num? _price;
   // every size's price for this distance, so each card shows its own
@@ -245,6 +247,7 @@ class _ParcelPageState extends State<ParcelPage> {
                 : moneyText(_price!, cur, arabic: appRtl),
         pay: _payer == 'receiver' ? tr('المستلم · ${ParcelPay.receiverLine()}', 'The receiver · ${ParcelPay.receiverLine()}') : tr('أنا · ${_senderLine(cur)}', 'Me · ${_senderLine(cur)}'),
         needsCode: _needsCode,
+        femaleCaptain: _femaleCaptain && widget.home.femaleCaptainOption,
       );
 
   /// the only way an order leaves the phone: the request button, then «أكّد الطلب» on the summary
@@ -263,6 +266,7 @@ class _ParcelPageState extends State<ParcelPage> {
     final parcel = <String, Object?>{
       'size': _size, 'pick': pick, 'drop': d, 'receiver_name': name, 'receiver_phone': phone, 'note': _note.text.trim(), 'payer': _payer,
       'payment': 'auto', 'needs_code': _needsCode,
+      if (_femaleCaptain && widget.home.femaleCaptainOption) 'female_captain': true,
       if (_offers) 'fare': _fare,
     };
     setState(() => _busy = true);
@@ -271,7 +275,8 @@ class _ParcelPageState extends State<ParcelPage> {
         : await ParcelApi.create(
             pickLat: pick.lat, pickLng: pick.lng, pickAddress: pick.address,
             dropLat: d.lat, dropLng: d.lng, dropAddress: d.address, size: _size,
-            receiverName: name, receiverPhone: phone, note: _note.text, payer: _payer, needsCode: _needsCode, offerFare: _offers ? _fare : null);
+            receiverName: name, receiverPhone: phone, note: _note.text, payer: _payer, needsCode: _needsCode, offerFare: _offers ? _fare : null,
+            femaleCaptain: _femaleCaptain && widget.home.femaleCaptainOption);
     if (!mounted) return;
     setState(() => _busy = false);
     if (!r.ok) {
@@ -405,6 +410,10 @@ class _ParcelPageState extends State<ParcelPage> {
         ParcelPayer(payer: _payer, onPayer: (v) => setState(() => _payer = v), senderLine: _senderLine(cur)),
         const SizedBox(height: 10),
         ParcelCodeSwitch(value: _needsCode, onChanged: (v) => setState(() => _needsCode = v)),
+        if (widget.home.femaleCaptainOption) ...[
+          const SizedBox(height: 10),
+          ParcelCaptainChoice(female: _femaleCaptain, onChanged: (v) => setState(() => _femaleCaptain = v)),
+        ],
         const SizedBox(height: 12),
         if (_drop != null)
           Container(

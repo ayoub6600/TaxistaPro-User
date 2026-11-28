@@ -117,3 +117,67 @@ class ParcelCodeSwitch extends StatelessWidget {
         ]),
       );
 }
+
+/// «مين يوصّل الطرد؟» (owner 2026-11-28): any sender, man or woman, may ask for a female captain at the same
+/// price (a shop sending to a place only women enter). Shown only where the server says there are female captains.
+class ParcelCaptainChoice extends StatelessWidget {
+  const ParcelCaptainChoice({super.key, required this.female, required this.onChanged});
+
+  static const pink = Color(0xffD8336F);
+  final bool female;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: female ? const Color(0xffF3BFD2) : IcStyle.line, width: female ? 2 : 1.5),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('مين يوصّل الطرد؟', 'Who delivers it?'), style: IcStyle.t(15, w: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: const Color(0xffEEF2F8), borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              _seg(false, tr('عادي', 'Anyone'), const ValueKey('parcel-captain-any')),
+              const SizedBox(width: 4),
+              _seg(true, tr('سائقة 👩', 'A woman 👩'), const ValueKey('parcel-captain-female')),
+            ]),
+          ),
+          if (female) ...[
+            const SizedBox(height: 6),
+            Text(tr('نفس السعر. توصلها سائقة بس، مثلًا لمكان فيه نساء بس.', 'Same price. Only a female captain takes it.'),
+                key: const ValueKey('parcel-captain-note'), style: IcStyle.t(12.5, w: FontWeight.w700, c: pink)),
+          ],
+        ]),
+      );
+
+  Widget _seg(bool value, String text, Key key) {
+    final on = female == value;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: InkWell(
+          key: key,
+          onTap: () => onChanged(value),
+          borderRadius: BorderRadius.circular(11),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: on ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: on ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 6, offset: const Offset(0, 2))] : null,
+            ),
+            child: Text(text, textAlign: TextAlign.center,
+                style: IcStyle.t(13.5, w: FontWeight.w900, c: on ? (value ? pink : IcStyle.navy) : const Color(0xff5D6B85))),
+          ),
+        ),
+      ),
+    );
+  }
+}

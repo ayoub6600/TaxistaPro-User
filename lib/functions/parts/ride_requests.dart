@@ -47,7 +47,7 @@ createRequest(value, api) async {
     final isRide = api.toString().endsWith('api/v1/request/create');
     pendingBookingId ??= const Uuid().v4();
     final body = isRide
-        ? BookingSend.withBookingId(withChosenFavorite(value), pendingBookingId!)
+        ? BookingSend.withBookingId(WomenRide.withPassenger(withChosenFavorite(value)), pendingBookingId!)
         : value;
     Future<http.Response> post() => http.post(Uri.parse('$url$api'),
         headers: {
@@ -66,6 +66,7 @@ createRequest(value, api) async {
     }
     // the server answered: whatever it said, the next tap is a new booking
     pendingBookingId = null;
+    WomenRide.passenger = null;
     if (response.statusCode == 200) {
       chosenFavoriteDriverId = null;
       chosenFavoriteDriverIds.clear();
@@ -120,7 +121,9 @@ createRequestLater(val, api) async {
           'Authorization': 'Bearer ${bearerToken[0].token}',
           'Content-Type': 'application/json',
         },
-        body: val);
+        // «تاكسيستا نسائي»: who rides, when a man books it for later
+        body: WomenRide.withPassenger(val));
+    WomenRide.passenger = null;
     print("------>response ${response.body}");
     if (response.statusCode == 200) {
       result = 'success';

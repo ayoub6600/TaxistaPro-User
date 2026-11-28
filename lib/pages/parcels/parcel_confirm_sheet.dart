@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'parcel_options.dart' show ParcelCaptainChoice;
 
 import '../../functions/tr.dart';
 import '../intercity/intercity_style.dart';
@@ -16,6 +17,7 @@ class ParcelSummary {
     required this.price,
     required this.pay,
     required this.needsCode,
+    this.femaleCaptain = false,
   });
 
   final String from;
@@ -26,6 +28,8 @@ class ParcelSummary {
   final String price;
   final String pay;
   final bool needsCode;
+  /// «سائقة»: only a female captain takes it
+  final bool femaleCaptain;
 }
 
 class ParcelConfirmSheet extends StatelessWidget {
@@ -56,6 +60,7 @@ class ParcelConfirmSheet extends StatelessWidget {
       _line(Icons.inventory_2_rounded, IcStyle.navy, tr('الحجم', 'Size'), s.size),
       _line(Icons.payments_rounded, IcStyle.blue, tr('السعر', 'Price'), s.price, strong: true),
       _line(Icons.account_balance_wallet_rounded, IcStyle.navy, tr('مين يدفع', 'Who pays'), s.pay),
+      if (s.femaleCaptain) _line(Icons.face_3_rounded, ParcelCaptainChoice.pink, tr('مين يوصّل', 'Who delivers'), tr('سائقة 👩', 'A female captain 👩')),
       _line(
           s.needsCode ? Icons.lock_rounded : Icons.lock_open_rounded,
           s.needsCode ? const Color(0xff16803C) : const Color(0xffB42318),

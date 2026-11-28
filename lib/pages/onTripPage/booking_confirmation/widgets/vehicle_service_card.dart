@@ -6,6 +6,7 @@ import '../../../../growth/daily_gift/gift_box.dart';
 import '../../../../growth/daily_gift/service_gift.dart';
 import '../models/ride_pricing_mode.dart';
 import '../../../../functions/money_label.dart';
+import '../../../../women/women_ride.dart';
 
 class VehicleServiceCard extends StatelessWidget {
   const VehicleServiceCard({
@@ -44,7 +45,9 @@ class VehicleServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final accent = colors.primary;
+    // «تاكسيستا نسائي»: the women services wear pink (owner 2026-11-28), everything else stays Taxista blue
+    final women = WomenRide.isWomen(service);
+    final accent = women ? WomenRide.pink : colors.primary;
     final mode = RidePricingMode.fromService(service);
     final isDelivery = service['transport_type'] == 'delivery';
     final hasDiscount = service['has_discount'] == true;
@@ -114,6 +117,15 @@ class VehicleServiceCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (women) ...[
+                      const SizedBox(width: 7),
+                      Container(
+                        key: const ValueKey('women-service-pill'),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                        decoration: BoxDecoration(color: WomenRide.pinkSoft, borderRadius: BorderRadius.circular(99)),
+                        child: const Text('سائقة', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: WomenRide.pink)),
+                      ),
+                    ],
                     if (service['is_default'] == true) ...[
                       const SizedBox(width: 7),
                       Container(
@@ -193,7 +205,7 @@ class VehicleServiceCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     shortDescription,
-                    maxLines: 2,
+                    maxLines: women ? 3 : 2, // the man's note under «تاكسيستا نسائي» is a full sentence
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: accent, height: 1.3),
                   ),

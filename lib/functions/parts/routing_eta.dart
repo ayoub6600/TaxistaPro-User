@@ -449,6 +449,8 @@ etaRequest({transport, outstation}) async {
                     .latlng
                     .longitude,
                 'ride_type': 1,
+                // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
+                'women_passenger_supported': 1,
                 'transport_type': (transport == null)
                     ? (choosenTransportType == 0)
                         ? 'taxi'
@@ -479,6 +481,8 @@ etaRequest({transport, outstation}) async {
                         .longitude,
                     'stops': jsonEncode(dropStopList),
                     'ride_type': 1,
+                    // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
+                    'women_passenger_supported': 1,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation
@@ -493,6 +497,8 @@ etaRequest({transport, outstation}) async {
                         .latlng
                         .longitude,
                     'ride_type': 1,
+                    // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
+                    'women_passenger_supported': 1,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation
@@ -592,6 +598,8 @@ etaRequestWithPromo({outstation}) async {
                     .latlng
                     .longitude,
                 'ride_type': 1,
+                // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
+                'women_passenger_supported': 1,
                 'promo_code': promoCode,
                 'transport_type':
                     (choosenTransportType == 0) ? 'taxi' : 'delivery',
@@ -620,6 +628,8 @@ etaRequestWithPromo({outstation}) async {
                         .longitude,
                     'stops': jsonEncode(dropStopList),
                     'ride_type': 1,
+                    // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
+                    'women_passenger_supported': 1,
                     'promo_code': promoCode,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
@@ -635,6 +645,8 @@ etaRequestWithPromo({outstation}) async {
                         .latlng
                         .longitude,
                     'ride_type': 1,
+                    // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
+                    'women_passenger_supported': 1,
                     'promo_code': promoCode,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',

@@ -37,6 +37,8 @@ class ParcelHome {
   int get offerMaxPercent => (raw['offer_max_percent'] as num?)?.toInt() ?? 200;
   int get waitMinutes => (raw['receiver_wait_minutes'] as num?)?.toInt() ?? 10;
   List<Map> get sizes => [for (final s in (raw['sizes'] as List? ?? const [])) if (s is Map) s];
+  /// «سائقة» (owner 2026-11-28): the sender may ask for a female captain here, at the same price
+  bool get femaleCaptainOption => raw['female_captain_option'] == true;
 }
 
 class ParcelApi {
@@ -111,6 +113,7 @@ class ParcelApi {
     String payment = 'auto',
     bool needsCode = true,
     num? offerFare,
+    bool femaleCaptain = false,
   }) =>
       _post('api/v1/request/parcels', {
         ..._places(pickLat, pickLng, pickAddress, dropLat, dropLng, dropAddress),
@@ -119,5 +122,6 @@ class ParcelApi {
         // 'auto': the server takes his wallet when it holds the price, else cash at pickup (the receiver: cash at delivery)
         'payer': payer, 'payment': payment, 'needs_code': needsCode, 'accept_rules': true,
         if (offerFare != null) ...{'price_mode': 'offers', 'fare': offerFare},
+        if (femaleCaptain) 'female_captain': true,
       });
 }

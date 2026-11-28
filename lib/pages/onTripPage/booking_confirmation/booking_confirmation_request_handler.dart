@@ -102,6 +102,13 @@ mixin _BookingConfirmationRequestHandler
       } else {
         double? riderOffer;
         final eta = etaDetails[choosenVehicle];
+        // «تاكسيستا نسائي»: a man says who rides before the request goes out (the captain reads it)
+        WomenRide.passenger = null;
+        if (rentalOption.isEmpty && WomenRide.asksPassenger(eta)) {
+          final who = await WomenRide.askWhoRides(context, eta);
+          if (who == null || !mounted) return;
+          WomenRide.passenger = who;
+        }
         if (canAdjustSelectedFare(choosenVehicle)) {
           riderOffer = chosenFareForService(choosenVehicle);
           if (riderOffer > 0) {
