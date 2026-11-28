@@ -411,6 +411,7 @@ mixin _BookingConfirmationController
   void initState() {
     fmpoly.clear();
     WidgetsBinding.instance.addObserver(this);
+    DestinationChangeState.moved.addListener(_onDestinationMoved);
     // Weak or lost internet: when the connection comes back, reconcile the
     // ride once (shared with any resume in flight) instead of waiting for the
     // next poll tick.
@@ -621,6 +622,7 @@ mixin _BookingConfirmationController
 
   @override
   void dispose() {
+    DestinationChangeState.moved.removeListener(_onDestinationMoved);
     WidgetsBinding.instance.removeObserver(this);
     _connectivitySub?.cancel();
     _connectivitySub = null;
@@ -1359,6 +1361,23 @@ mixin _BookingConfirmationController
     await Future<void>.delayed(const Duration(milliseconds: 300));
     if (mounted) {
       await addPickDropMarker();
+    }
+  }
+
+  /// «تعديل الوجهة» approved: the flag and the route follow the new destination
+  Future<void> _onDestinationMoved() async {
+    if (!mounted) return;
+    setState(() {
+      myMarker.removeWhere((element) => !element.markerId.toString().contains('car'));
+      polyline.clear();
+      fmpoly.clear();
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!mounted) return;
+    await addPickDropMarker();
+    if (mounted && userRequestData.isNotEmpty && (userRequestData['is_driver_arrived'] == 1 || userRequestData['is_trip_start'] == 1)) {
+      polyGot = true;
+      unawaited(getPolylines('', '', '', ''));
     }
   }
 

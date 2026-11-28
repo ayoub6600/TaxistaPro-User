@@ -61,10 +61,18 @@ class DestinationChangeState {
     if (ok) pending.value = data['pending'] is Map ? Map<String, dynamic>.from(data['pending'] as Map) : null;
   }
 
+  /// bumped when the ride's destination moved (an approved change): the map redraws its flag and route
+  static final ValueNotifier<int> moved = ValueNotifier<int>(0);
+  static String? _lastDrop;
+
   /// the ride payload carries it too (destination_change)
   static void fromRide(Map ride) {
     final c = ride['destination_change'];
     pending.value = c is Map && c['status'] == 'pending' ? Map<String, dynamic>.from(c) : null;
+    final key = '${ride['id']}|${ride['drop_lat']}|${ride['drop_lng']}';
+    final last = _lastDrop;
+    _lastDrop = key;
+    if (last != null && last != key && last.split('|').first == '${ride['id']}') moved.value++;
   }
 
   static void clear() => pending.value = null;
@@ -210,9 +218,13 @@ class _DestinationProposalCardState extends State<DestinationProposalCard> {
     final (ok, _, msg) = await DestinationApi.answer((widget.change['id'] as num).toInt(), accept);
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(msg.isNotEmpty ? msg : (ok ? 'تم' : 'ما تمش'), textDirection: TextDirection.rtl)));
+    final messenger = ScaffoldMessenger.maybeOf(context);
     DestinationChangeState.clear();
     widget.onAnswered?.call();
+    // the ride page has no Scaffold of its own: a note that cannot show must never stop the answer
+    try {
+      messenger?.showSnackBar(SnackBar(content: Text(msg.isNotEmpty ? msg : (ok ? 'تم' : 'ما تمش'), textDirection: TextDirection.rtl)));
+    } catch (_) {}
   }
 
   @override
