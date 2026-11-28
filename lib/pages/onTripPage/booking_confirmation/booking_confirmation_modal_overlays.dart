@@ -66,6 +66,24 @@ mixin _BookingConfirmationModalOverlays
             onChanged: () => refreshUserRequestState(),
           ),
         ),
+      // «تعديل الوجهة»: the captain changed the destination; «موافق» / «مش موافق»
+      if (userRequestData.isNotEmpty && userRequestData['accepted_at'] != null)
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 70,
+          left: 16,
+          right: 16,
+          child: ValueListenableBuilder<Map<String, dynamic>?>(
+            valueListenable: DestinationChangeState.pending,
+            builder: (context, change, _) => change == null
+                ? const SizedBox.shrink()
+                : DestinationProposalCard(
+                    key: ValueKey('destination-${change['id']}'),
+                    change: change,
+                    currency: '${userRequestData['requested_currency_symbol'] ?? 'LYD'}',
+                    onAnswered: () => refreshUserRequestState(),
+                  ),
+          ),
+        ),
       (_cancelling == true)
           ? CancellationSheet(
               reasons: cancelReasonsList

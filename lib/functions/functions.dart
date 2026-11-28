@@ -45,6 +45,7 @@ import '../pages/referralcode/referral_code.dart';
 import '../styles/styles.dart';
 
 import 'pulse_api.dart';
+import '../trips/destination_change.dart' show DestinationChangeState;
 import '../maps/pin_address.dart';
 
 part 'parts/bootstrap_auth.dart';

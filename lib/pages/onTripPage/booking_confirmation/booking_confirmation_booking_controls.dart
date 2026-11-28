@@ -223,66 +223,15 @@ mixin _BookingConfirmationBookingControls
                   ),
                 )
               : Container(),
-          // design v2: «الدفع» and «التفضيلات» as two tiles, caption over the current choice
-          // (the payment first on the reading side)
+          // design v3 (owner 2026-11-29): «الدفع» and «الوقت» side by side in one row, «التفضيلات» and the coupon
+          // behind «⋯», smaller tiles, so the services above get the room
           Row(
-            textDirection: languageDirection == 'rtl' ? ui.TextDirection.ltr : ui.TextDirection.rtl,
             children: [
-              if (choosenTransportType == 0 &&
-                  (userDetails['enable_driver_preference_for_user'] == '1' ||
-                      userDetails['enable_pet_preference_for_user'] == '1' ||
-                      userDetails['enable_luggage_preference_for_user'] == '1'))
-                Expanded(child: Tooltip(
-                  message: languages[choosenLanguage]['text_ride_preference'],
-                  child: InkWell(
-                    onTap: () {
-                      choosePets = addPetPreferences;
-                      chooseLuggages = addLuggagePreferences;
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (context) => ChoosePreferencesContainer(
-                          type: widget.type,
-                          onTap: () {
-                            setState(() {
-                              addPetPreferences = choosePets;
-                              addLuggagePreferences = chooseLuggages;
-                            });
-                            Navigator.pop(context);
-                          },
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: BookingTile(
-                      icon: Icons.luggage_outlined,
-                      caption: languageDirection == 'rtl' ? 'التفضيلات' : 'Preferences',
-                      value: _preferencesSummary(),
-                      color: colors.primary,
-                    ),
-                  ),
-                )),
-              if (choosenVehicle != null) ...[
-                if (choosenTransportType == 0 &&
-                    (userDetails['enable_driver_preference_for_user'] == '1' ||
-                        userDetails['enable_pet_preference_for_user'] == '1' ||
-                        userDetails['enable_luggage_preference_for_user'] == '1'))
-                  const SizedBox(width: 10),
+              if (choosenVehicle != null)
                 Expanded(child: InkWell(
-                  onTap: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (context) => ChoosePaymentMethodContainer(
-                        type: widget.type,
-                        onTap: () {
-                          setState(() => payingVia = choosenInPopUp);
-                          Navigator.pop(context);
-                        },
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(16),
+                  key: const ValueKey('booking-payment'),
+                  onTap: _openPayment,
+                  borderRadius: BorderRadius.circular(14),
                   child: BookingTile(
                     icon: _selectedPaymentType(rental: widget.type == 1) == 'cash'
                         ? Icons.payments_outlined
@@ -290,8 +239,29 @@ mixin _BookingConfirmationBookingControls
                     caption: languageDirection == 'rtl' ? 'الدفع' : 'Payment',
                     value: _selectedPaymentLabel(rental: widget.type == 1),
                     color: colors.primary,
+                    compact: true,
                   ),
                 )),
+              if (_rideLaterShown) ...[
+                const SizedBox(width: 8),
+                Expanded(child: InkWell(
+                  key: const ValueKey('booking-time'),
+                  onTap: _openRideLater,
+                  borderRadius: BorderRadius.circular(14),
+                  child: BookingTile(
+                    icon: Icons.schedule_rounded,
+                    caption: languageDirection == 'rtl' ? 'الوقت' : 'Time',
+                    value: !confirmRideLater
+                        ? (languageDirection == 'rtl' ? 'الآن · أو لاحقًا' : 'Now · or later')
+                        : scheduleRelativeLabel(choosenDateTime, isRtl: languageDirection == 'rtl'),
+                    color: colors.primary,
+                    compact: true,
+                  ),
+                )),
+              ],
+              if (_preferencesShown || _couponShown) ...[
+                const SizedBox(width: 8),
+                _moreButton(colors),
               ],
             ],
           ),
@@ -315,133 +285,6 @@ mixin _BookingConfirmationBookingControls
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      (userDetails['show_ride_later_feature'] == true &&
-                              (widget.type != null ||
-                                  etaDetails[choosenVehicle]
-                                          ['ride_later_supported'] !=
-                                      false) &&
-                              isOutStation == false)
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: InkWell(
-                                    onTap: () async {
-                                      final eta = etaDetails[choosenVehicle];
-                                      final service = rentalOption.isEmpty
-                                          ? eta
-                                          : rentalOption[choosenVehicle];
-                                      final fare = (rentalOption.isEmpty
-                                              ? quotedFareForPayment(eta,
-                                                  scheduled:
-                                                      choosenTransportType ==
-                                                              0 &&
-                                                          widget.type == null,
-                                                  discounted:
-                                                      eta['has_discount'] ==
-                                                          true)
-                                              : (double.tryParse((service[
-                                                                      'has_discount'] ==
-                                                                  true
-                                                              ? service[
-                                                                  'discounted_totel']
-                                                              : service[
-                                                                  'fare_amount'])
-                                                          ?.toString() ??
-                                                      '') ??
-                                                  0))
-                                          .toDouble();
-                                      final walletBalance = rentalOption.isEmpty
-                                          ? (double.tryParse(
-                                                  eta['user_wallet_balance']
-                                                          ?.toString() ??
-                                                      '') ??
-                                              0)
-                                          : (double.tryParse(etaDetails[0][
-                                                          'user_wallet_balance']
-                                                      ?.toString() ??
-                                                  '') ??
-                                              0);
-                                      if ((widget.type == null &&
-                                              choosenTransportType == 0 &&
-                                              rentalOption.isEmpty) ||
-                                          walletCanCoverOrSplit(service,
-                                              fare: fare,
-                                              walletBalance: walletBalance)) {
-                                        if (choosenVehicle != null) {
-                                          setState(() {
-                                            choosenDateTime = DateTime.now()
-                                                .add(Duration(
-                                                    minutes: int.parse(userDetails[
-                                                        'user_can_make_a_ride_after_x_miniutes'])));
-                                          });
-
-                                          showModalBottomSheet(
-                                              context: context,
-                                              isScrollControlled: true,
-                                              builder: (context) {
-                                                return RideLaterBottomSheet(
-                                                  type: widget.type,
-                                                );
-                                              });
-                                        }
-                                      } else {
-                                        setState(() {
-                                          islowwalletbalance = true;
-                                        });
-                                      }
-                                    },
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: BookingTile(
-                                      icon: Icons.schedule_rounded,
-                                      caption: languageDirection == 'rtl' ? 'الوقت' : 'Time',
-                                      value: !confirmRideLater
-                                          ? (languageDirection == 'rtl' ? 'الآن · احجز لوقت لاحق' : 'Now · book for later')
-                                          : scheduleRelativeLabel(choosenDateTime, isRtl: languageDirection == 'rtl'),
-                                      color: colors.primary,
-                                    ),
-                                  ),
-                                ),
-                                (choosenVehicle != null &&
-                                        (widget.type == 1 ||
-                                            etaDetails[choosenVehicle]
-                                                    ['coupon_supported'] !=
-                                                false) &&
-                                        widget.type != 2 &&
-                                        isOneWayTrip == true)
-                                    ? Padding(
-                                        padding: const EdgeInsetsDirectional.only(start: 10),
-                                        child: InkWell(
-                                          borderRadius: BorderRadius.circular(16),
-                                          onTap: () {
-                                            showModalBottomSheet(
-                                                context: context,
-                                                isScrollControlled: true,
-                                                builder: (context) {
-                                                  return ApplyCouponsContainer(
-                                                    type: widget.type,
-                                                  );
-                                                });
-                                          },
-                                          child: SizedBox(
-                                            width: media.width * 0.36,
-                                            child: BookingTile(
-                                              icon: Icons.local_offer_outlined,
-                                              caption: languages[choosenLanguage]['text_coupons'] ?? 'كوبونات الخصم',
-                                              value: languageDirection == 'rtl' ? 'أضف' : 'Add',
-                                              color: colors.primary,
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                    : Container(),
-                              ],
-                            )
-                          : Container(),
-                      SizedBox(
-                        height: 12.h,
-                      ),
                       // «عليك 4 د.ل من رحلة سابقة…»: said once, calmly, before he books
                       if (bookingPriorBalance(choosenVehicle) case final prior?) ...[
                         SizedBox(width: media.width * 0.9, child: PriorBalanceBookingNote(words: prior)),
@@ -455,4 +298,132 @@ mixin _BookingConfirmationBookingControls
       ),
     );
   }
+
+  // ---------------------------------------------------------------- design v3 (owner 2026-11-29)
+
+  bool get _preferencesShown => choosenTransportType == 0 &&
+      (userDetails['enable_driver_preference_for_user'] == '1' ||
+          userDetails['enable_pet_preference_for_user'] == '1' ||
+          userDetails['enable_luggage_preference_for_user'] == '1');
+
+  bool get _rideLaterShown => choosenVehicle != null &&
+      !(selectedGoodsId == '' && choosenTransportType == 1) &&
+      userDetails['show_ride_later_feature'] == true &&
+      (widget.type != null || etaDetails[choosenVehicle]['ride_later_supported'] != false) &&
+      isOutStation == false;
+
+  bool get _couponShown => choosenVehicle != null &&
+      (widget.type == 1 || etaDetails[choosenVehicle]['coupon_supported'] != false) &&
+      widget.type != 2 &&
+      isOneWayTrip == true;
+
+  void _openPayment() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => ChoosePaymentMethodContainer(
+        type: widget.type,
+        onTap: () {
+          setState(() => payingVia = choosenInPopUp);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _openPreferences() {
+    choosePets = addPetPreferences;
+    chooseLuggages = addLuggagePreferences;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => ChoosePreferencesContainer(
+        type: widget.type,
+        onTap: () {
+          setState(() {
+            addPetPreferences = choosePets;
+            addLuggagePreferences = chooseLuggages;
+          });
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _openCoupons() {
+    showModalBottomSheet(context: context, isScrollControlled: true, builder: (context) => ApplyCouponsContainer(type: widget.type));
+  }
+
+  void _openRideLater() {
+    final eta = etaDetails[choosenVehicle];
+    final service = rentalOption.isEmpty ? eta : rentalOption[choosenVehicle];
+    final fare = (rentalOption.isEmpty
+            ? quotedFareForPayment(eta, scheduled: choosenTransportType == 0 && widget.type == null, discounted: eta['has_discount'] == true)
+            : (double.tryParse((service['has_discount'] == true ? service['discounted_totel'] : service['fare_amount'])?.toString() ?? '') ?? 0))
+        .toDouble();
+    final walletBalance = rentalOption.isEmpty
+        ? (double.tryParse(eta['user_wallet_balance']?.toString() ?? '') ?? 0)
+        : (double.tryParse(etaDetails[0]['user_wallet_balance']?.toString() ?? '') ?? 0);
+    if ((widget.type == null && choosenTransportType == 0 && rentalOption.isEmpty) || walletCanCoverOrSplit(service, fare: fare, walletBalance: walletBalance)) {
+      if (choosenVehicle != null) {
+        setState(() {
+          choosenDateTime = DateTime.now().add(Duration(minutes: int.parse(userDetails['user_can_make_a_ride_after_x_miniutes'])));
+        });
+        showModalBottomSheet(context: context, isScrollControlled: true, builder: (context) => RideLaterBottomSheet(type: widget.type));
+      }
+    } else {
+      setState(() => islowwalletbalance = true);
+    }
+  }
+
+  /// «⋯»: the preferences and the coupon, out of the way until he wants them
+  Widget _moreButton(ColorScheme colors) => InkWell(
+        key: const ValueKey('booking-more'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => showModalBottomSheet(
+          context: context,
+          backgroundColor: colors.surface,
+          showDragHandle: true,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          builder: (sheet) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_preferencesShown)
+                  ListTile(
+                    key: const ValueKey('booking-more-preferences'),
+                    leading: Icon(Icons.luggage_outlined, color: colors.primary),
+                    title: Text(languageDirection == 'rtl' ? 'التفضيلات' : 'Preferences', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(_preferencesSummary()),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      _openPreferences();
+                    },
+                  ),
+                if (_couponShown)
+                  ListTile(
+                    key: const ValueKey('booking-more-coupon'),
+                    leading: Icon(Icons.local_offer_outlined, color: colors.primary),
+                    title: Text(languages[choosenLanguage]['text_coupons'] ?? 'كوبونات الخصم', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(languageDirection == 'rtl' ? 'أضف كوبون' : 'Add a coupon'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      _openCoupons();
+                    },
+                  ),
+              ]),
+            ),
+          ),
+        ),
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: colors.primary.withValues(alpha: .06),
+            border: Border.all(color: colors.primary.withValues(alpha: .14)),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(Icons.more_horiz_rounded, color: colors.primary, size: 22),
+        ),
+      );
 }

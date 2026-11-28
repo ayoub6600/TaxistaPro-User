@@ -64,7 +64,7 @@ void main() {
     await tester.pumpWidget(host(VehicleServiceCard(service: women(), selected: true, arrivalText: '', offerFareLabel: 'فاوض')));
     expect(find.byKey(const ValueKey('women-service-pill')), findsOneWidget);
     expect(find.text('السائقات في الغالب يوصلن النساء والأطفال.'), findsOneWidget);
-    await tester.pumpWidget(host(VehicleServiceCard(service: {'name': 'تاكسيستا اقتصادي', 'pricing_mode': 'fixed', 'currency': 'LYD', 'total': 15, 'transport_type': 'taxi', 'icon': ''},
+    await tester.pumpWidget(host(const VehicleServiceCard(service: {'name': 'تاكسيستا اقتصادي', 'pricing_mode': 'fixed', 'currency': 'LYD', 'total': 15, 'transport_type': 'taxi', 'icon': ''},
         selected: false, arrivalText: '', offerFareLabel: 'فاوض')));
     expect(find.byKey(const ValueKey('women-service-pill')), findsNothing);
   });

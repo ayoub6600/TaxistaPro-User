@@ -326,6 +326,21 @@ mixin _BookingConfirmationActiveRide
                             ]),
                           ),
                         ),
+                      if (i == places.length - 1 && i > 0 && DestinationChangeState.mayChange(d))
+                        InkWell(
+                          key: const ValueKey('destination-change'),
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => DestinationChangeState.start(context, d, onChanged: () => refreshUserRequestState()),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(color: const Color(0xffEAF2FF), borderRadius: BorderRadius.circular(20)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.edit_location_alt_rounded, size: 15, color: Color(0xff0873FF)),
+                              const SizedBox(width: 4),
+                              Text(rtl ? 'تغيير' : 'Change', style: GoogleFonts.cairo(color: const Color(0xff0873FF), fontSize: 12, fontWeight: FontWeight.w800)),
+                            ]),
+                          ),
+                        ),
                     ]),
                     Text(places[i].$2, maxLines: 2, overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.cairo(color: textColor, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.35)),

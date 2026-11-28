@@ -507,8 +507,11 @@ Future<void> refreshUserRequestState([String? requestId]) async {
   }
 }
 
-Future<void> _refreshRequestFromApi(String requestId) =>
-    refreshUserRequestState(requestId);
+Future<void> _refreshRequestFromApi(String requestId) async {
+  await refreshUserRequestState(requestId);
+  // «تعديل الوجهة»: the captain's change waiting for an answer comes with the ride
+  if (userRequestData.isNotEmpty) DestinationChangeState.fromRide(userRequestData);
+}
 
 streamRequest() {
   requestStreamEnd?.cancel();
@@ -585,6 +588,7 @@ streamRide() {
       'is_driver_arrived',
       'is_accept',
       'pickup_change',
+      'destination_change',
     ],
   ).handleError((onError) {
     rideStreamStart?.cancel();
@@ -607,6 +611,11 @@ Future<void> _onRideLeaf(RideLeaf leaf) async {
     case 'pickup_change':
       // a pickup-change proposal or answer: read it from the server, never from the node alone
       await PickupChangeState.reload(rideId);
+      break;
+    case 'destination_change':
+      // «تعديل الوجهة»: the captain's change, or its answer; the ride itself (price, destination) read again
+      await DestinationChangeState.reload(rideId);
+      await _refreshRequestFromApi(rideId);
       break;
     case 'cancelled_by_driver':
       requestCancelledByDriver = true;

@@ -60,7 +60,7 @@ class VehicleServiceCard extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      constraints: const BoxConstraints(minHeight: 96),
+      constraints: const BoxConstraints(minHeight: 84), // design v3: lower cards, more services on screen
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: selected
@@ -90,14 +90,14 @@ class VehicleServiceCard extends StatelessWidget {
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (giftAfterAgreement) _GiftAfterAgreement(words: gift!.words),
-        Padding(padding: const EdgeInsets.all(14), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           _VehicleImage(
             imageUrl: imageUrl,
             selected: selected,
             accent: accent,
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -448,15 +448,15 @@ class _VehicleImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final fallback = Icon(Icons.local_taxi_rounded, color: accent, size: 30);
     if (hasTransparentVehicleImage(imageUrl)) {
-      return CachedNetworkImage(imageUrl: imageUrl, width: 78, height: 66, fit: BoxFit.contain, errorWidget: (_, __, ___) => fallback);
+      return CachedNetworkImage(imageUrl: imageUrl, width: 66, height: 56, fit: BoxFit.contain, errorWidget: (_, __, ___) => fallback);
     }
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Container(
-          width: 62,
-          height: 58,
+          width: 54,
+          height: 50,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
@@ -468,8 +468,8 @@ class _VehicleImage extends StatelessWidget {
               ? fallback
               : CachedNetworkImage(
                   imageUrl: imageUrl,
-                  width: 50,
-                  height: 44,
+                  width: 44,
+                  height: 38,
                   fit: BoxFit.contain,
                   fadeInDuration: const Duration(milliseconds: 160),
                   placeholder: (_, __) => const SizedBox.square(

@@ -20,6 +20,7 @@ import 'recurring_push.dart';
 import 'live_activity.dart';
 import '../pages/recurring/recurring_rides_page.dart' show RecurringLink;
 import 'support_chat_link.dart';
+import '../trips/destination_change.dart' show DestinationChangeState;
 import '../contests/contests_pages.dart' show ContestLink;
 import '../posts/posts_pages.dart' show PostLink;
 
@@ -323,6 +324,10 @@ Future<void> initMessaging() async {
     if (message.data['push_type'].toString() == 'pickup-change' && userRequestData.isNotEmpty) {
       PickupChangeState.reload('${userRequestData['id']}');
     }
+    // «تعديل الوجهة»: the captain changed the destination; the rider answers on the ride screen
+    if (message.data['push_type'].toString() == 'destination_change' && userRequestData.isNotEmpty) {
+      DestinationChangeState.reload('${userRequestData['id']}');
+    }
     // «الكابتن دفع عنك»: the ride screen's errand card shows the amount once the ride is read again
     if (ErrandPush.isCurrent(message.data, userRequestData)) unawaited(Future(() => getUserDetails()));
     if (notification != null) {
@@ -387,6 +392,10 @@ Future<void> initMessaging() async {
     }
     if (message.data['push_type'].toString() == 'pickup-change' && userRequestData.isNotEmpty) {
       PickupChangeState.reload('${userRequestData['id']}');
+    }
+    // «تعديل الوجهة»: the captain changed the destination; the rider answers on the ride screen
+    if (message.data['push_type'].toString() == 'destination_change' && userRequestData.isNotEmpty) {
+      DestinationChangeState.reload('${userRequestData['id']}');
     }
   });
 }
