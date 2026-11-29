@@ -10,6 +10,7 @@ void main() {
       'https://taxista.aljidartech.com/captain/open',
       'https://apps.apple.com/app/id6739504111',
     ]);
+    expect(steps[0].$2, LaunchMode.externalApplication, reason: 'universal-links-only refuses a custom scheme');
     expect(steps[1].$2, LaunchMode.externalNonBrowserApplication, reason: 'never falls into Safari');
   });
 

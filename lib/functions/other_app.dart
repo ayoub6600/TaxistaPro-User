@@ -19,9 +19,10 @@ class OtherApp {
 
   /// what to try, in order (pure: tested)
   static List<(Uri, LaunchMode)> captainSteps({required bool ios}) => [
-        (Uri.parse('taxistacaptain://open'), LaunchMode.externalNonBrowserApplication),
+        // custom schemes: externalApplication (the «universal links only» mode refuses anything that is not https)
+        (Uri.parse('taxistacaptain://open'), LaunchMode.externalApplication),
         if (ios) (Uri.parse(_captainUniversal), LaunchMode.externalNonBrowserApplication),
-        if (!ios) (Uri.parse('kpg://com.Ayoub.driver'), LaunchMode.externalNonBrowserApplication),
+        if (!ios) (Uri.parse('kpg://com.Ayoub.driver'), LaunchMode.externalApplication),
         if (ios)
           (Uri.parse(_captainAppStore), LaunchMode.externalApplication)
         else ...[
