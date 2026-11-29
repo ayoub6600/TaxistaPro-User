@@ -59,6 +59,13 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="taxista.aljidartech.com" android:pathPrefix="/c/"/>
             </intent-filter>
+            <!-- the Captain app's «اطلب رحلة كزبون» opens this app (taxistarider://open/app: an unknown route, nothing opens) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="taxistarider" android:host="open"/>
+            </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
         </activity>
         <meta-data android:name="com.google.android.geo.API_KEY"

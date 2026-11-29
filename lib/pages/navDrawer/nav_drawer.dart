@@ -25,6 +25,7 @@ import '../../navigation/guarded_navigation.dart';
 import '../../posts/posts_pages.dart';
 import '../../ambassadors/ambassadors_api.dart';
 import '../../ambassadors/ambassadors_pages.dart';
+import '../../functions/other_app.dart';
 
 class NavDrawer extends StatefulWidget {
   const NavDrawer({super.key});
@@ -274,6 +275,13 @@ class _NavDrawerState extends State<NavDrawer> {
                         ],
                       ),
                     ),
+                    // «اشتغل كابتن مع تاكسيستا» (owner 2026-11-29): always in sight at the bottom; opens the Captain app
+                    // when it is on the phone, else its store page
+                    _CaptainCard(rtl: rtl, onTap: () {
+                      final scaffold = Scaffold.maybeOf(context);
+                      if (scaffold != null && scaffold.isDrawerOpen) scaffold.closeDrawer();
+                      OtherApp.openCaptain();
+                    }),
                   ],
                 ),
               ),
@@ -291,6 +299,54 @@ class _NavDrawerState extends State<NavDrawer> {
     }
     return null;
   }
+}
+
+class _CaptainCard extends StatelessWidget {
+  const _CaptainCard({required this.rtl, required this.onTap});
+  final bool rtl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+          child: Material(
+            color: const Color(0xFF0D1B3E),
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              key: const ValueKey('drawer-captain-card'),
+              borderRadius: BorderRadius.circular(18),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                child: Row(children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(color: theme, borderRadius: BorderRadius.circular(13)),
+                    child: const Icon(Icons.local_taxi_rounded, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(rtl ? 'اشتغل كابتن مع تاكسيستا' : 'Drive with Taxista',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.cairo(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.3)),
+                      Text(rtl ? 'يفتح تطبيق الكابتن، أو ينزّله لو مش عندك' : 'Opens the Captain app, or gets it',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: .78), fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.3)),
+                    ]),
+                  ),
+                  Icon(rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: Colors.white),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _Section extends StatelessWidget {

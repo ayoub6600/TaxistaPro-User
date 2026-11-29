@@ -61,6 +61,7 @@
 	<array>
 		<string>http</string>
 		<string>https</string>
+		<string>taxistacaptain</string>
 		<string>phonepe</string>
 		<string>tez</string>
 		<string>paytm</string>
