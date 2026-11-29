@@ -47,6 +47,7 @@ class VehicleServiceCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     // «تاكسيستا نسائي»: the women services wear pink (owner 2026-11-28), everything else stays Taxista blue
     final women = WomenRide.isWomen(service);
+    final soon = WomenRide.isSoon(service); // «قريبًا»: shown, not booked yet
     final accent = women ? WomenRide.pink : colors.primary;
     final mode = RidePricingMode.fromService(service);
     final isDelivery = service['transport_type'] == 'delivery';
@@ -179,7 +180,7 @@ class VehicleServiceCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (arrivalText.isNotEmpty) ...[
+                    if (arrivalText.isNotEmpty && !soon) ...[
                       const SizedBox(width: 10),
                       Icon(
                         Icons.schedule_rounded,
@@ -214,7 +215,9 @@ class VehicleServiceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          if (mode == RidePricingMode.riderOffer)
+          if (soon)
+            _SoonPill(label: service['soon_title']?.toString() ?? 'قريبًا', notified: service['soon_notify'] == true)
+          else if (mode == RidePricingMode.riderOffer)
             Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -590,6 +593,33 @@ class _PricingBadge extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// «قريبًا» where the price would be, and «بنبلّغك» once he pressed «بلّغني»
+class _SoonPill extends StatelessWidget {
+  const _SoonPill({required this.label, required this.notified});
+
+  final String label;
+  final bool notified;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      Container(
+        key: const ValueKey('women-soon-pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: WomenRide.pinkSoft, borderRadius: BorderRadius.circular(99)),
+        child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: WomenRide.pink)),
+      ),
+      const SizedBox(height: 4),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(notified ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 13, color: WomenRide.pink),
+        const SizedBox(width: 3),
+        Text(notified ? 'بنبلّغك' : 'بلّغني',
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: WomenRide.pink)),
+      ]),
+    ]);
   }
 }
 

@@ -80,4 +80,21 @@ void main() {
     expect(ParcelHome({'female_captain_option': true}).femaleCaptainOption, isTrue);
     expect(ParcelHome({}).femaleCaptainOption, isFalse);
   });
+
+  testWidgets('«قريبًا»: the card says «قريبًا» and «بلّغني» instead of a price, and is never the default', (tester) async {
+    final soon = {...women(), 'coming_soon': true, 'soon_title': 'قريبًا', 'soon_notify': false};
+    expect(WomenRide.isSoon(soon), isTrue);
+    expect(WomenRide.isSoon(women()), isFalse);
+    expect(WomenRide.isSoon({'coming_soon': true}), isFalse, reason: 'only a women service');
+    final economy = {'name': 'تاكسيستا اقتصادي', 'total': 15};
+    expect(WomenRide.firstBookable([soon, economy], 0), 1);
+    expect(WomenRide.firstBookable([economy, soon], 0), 0);
+    expect(WomenRide.firstBookable([economy, soon], 1), 0);
+    await tester.pumpWidget(host(VehicleServiceCard(service: soon, selected: false, arrivalText: '3 دقائق', offerFareLabel: 'فاوض')));
+    expect(find.byKey(const ValueKey('women-soon-pill')), findsOneWidget);
+    expect(find.text('بلّغني'), findsOneWidget);
+    expect(find.text('3 دقائق'), findsNothing, reason: 'no arrival time for a service nobody books yet');
+    await tester.pumpWidget(host(VehicleServiceCard(service: {...soon, 'soon_notify': true}, selected: false, arrivalText: '', offerFareLabel: 'فاوض')));
+    expect(find.text('بنبلّغك'), findsOneWidget);
+  });
 }

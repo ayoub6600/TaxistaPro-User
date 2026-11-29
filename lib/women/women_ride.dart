@@ -14,6 +14,16 @@ class WomenRide {
   /// a women service in the server's services list
   static bool isWomen(dynamic service) => service is Map && service['women_only'] == true;
 
+  /// «قريبًا» (owner 2026-11-29): on the list with «بلّغني», never booked until the admin opens it
+  static bool isSoon(dynamic service) => isWomen(service) && service['coming_soon'] == true;
+
+  /// the service to select by default: the server's default, else the first one, never a «قريبًا» one
+  static int? firstBookable(List services, int? preferred) {
+    if (preferred != null && preferred >= 0 && preferred < services.length && !isSoon(services[preferred])) return preferred;
+    final i = services.indexWhere((s) => !isSoon(s));
+    return i >= 0 ? i : preferred;
+  }
+
   /// the server asks this rider who rides (he is not a woman)
   static bool asksPassenger(dynamic service) => isWomen(service) && service['ask_passenger'] == true;
 

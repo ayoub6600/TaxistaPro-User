@@ -2,6 +2,7 @@
 
 import '../../functions/money_label.dart';
 import '../../women/women_ride.dart';
+import '../../women/women_soon.dart';
 import '../../trips/destination_change.dart';
 import '../../functions/route_trim.dart';
 import '../../functions/prior_balance.dart';

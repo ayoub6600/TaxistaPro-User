@@ -451,6 +451,7 @@ etaRequest({transport, outstation}) async {
                 'ride_type': 1,
                 // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
                 'women_passenger_supported': 1,
+                'coming_soon_supported': 1,
                 'transport_type': (transport == null)
                     ? (choosenTransportType == 0)
                         ? 'taxi'
@@ -483,6 +484,7 @@ etaRequest({transport, outstation}) async {
                     'ride_type': 1,
                     // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
                     'women_passenger_supported': 1,
+                    'coming_soon_supported': 1,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation
@@ -499,6 +501,7 @@ etaRequest({transport, outstation}) async {
                     'ride_type': 1,
                     // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
                     'women_passenger_supported': 1,
+                    'coming_soon_supported': 1,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation
@@ -514,11 +517,13 @@ etaRequest({transport, outstation}) async {
         valueNotifierHome.incrementNotifier();
         return false;
       }
-      choosenVehicle = (etaDetails
-              .where((element) => element['is_default'] == true)
-              .isNotEmpty)
-          ? etaDetails.indexWhere((element) => element['is_default'] == true)
-          : 0;
+      choosenVehicle = WomenRide.firstBookable(
+          etaDetails,
+          (etaDetails
+                  .where((element) => element['is_default'] == true)
+                  .isNotEmpty)
+              ? etaDetails.indexWhere((element) => element['is_default'] == true)
+              : 0); // never a «قريبًا» service
       result = true;
       valueNotifierBook.incrementNotifier();
       valueNotifierHome.incrementNotifier();
@@ -600,6 +605,7 @@ etaRequestWithPromo({outstation}) async {
                 'ride_type': 1,
                 // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
                 'women_passenger_supported': 1,
+                'coming_soon_supported': 1,
                 'promo_code': promoCode,
                 'transport_type':
                     (choosenTransportType == 0) ? 'taxi' : 'delivery',
@@ -630,6 +636,7 @@ etaRequestWithPromo({outstation}) async {
                     'ride_type': 1,
                     // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
                     'women_passenger_supported': 1,
+                    'coming_soon_supported': 1,
                     'promo_code': promoCode,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
@@ -647,6 +654,7 @@ etaRequestWithPromo({outstation}) async {
                     'ride_type': 1,
                     // «تاكسيستا نسائي»: this app asks a man who rides, so the server may list the women services
                     'women_passenger_supported': 1,
+                    'coming_soon_supported': 1,
                     'promo_code': promoCode,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',

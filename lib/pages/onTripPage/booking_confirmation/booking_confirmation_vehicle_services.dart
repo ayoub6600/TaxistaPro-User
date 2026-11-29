@@ -82,6 +82,13 @@ mixin _BookingConfirmationVehicleServices
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: () {
+                // «تاكسيستا نسائي قريبًا»: «بلّغني», never selected for a booking
+                if (WomenRide.isSoon(etaDetails[index])) {
+                  WomenSoon.show(context, Map<String, dynamic>.from(etaDetails[index] as Map)).then((_) {
+                    if (mounted) setState(() {});
+                  });
+                  return;
+                }
                 if (choosenVehicle != index) {
                   setState(() => choosenVehicle = index);
                   myMarker.removeWhere(
@@ -125,6 +132,7 @@ mixin _BookingConfirmationVehicleServices
                           service['scheduled_discounted_total'];
                     }
                   }
+                  if (WomenRide.isSoon(service) && WomenSoon.notified(service)) service['soon_notify'] = true;
                   // Use only the server's first-ride gift quote for display.
                   // Keep the canonical fare/quote untouched in etaDetails so
                   // booking still sends the original fare to backend validation.
