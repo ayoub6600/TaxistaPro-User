@@ -101,6 +101,7 @@ flutter:
     - assets/map_style_black.json
     - assets/dark.json
     - assets/images/no-location.png
+    - shorebird.yaml
 
 flutter_launcher_icons:
   android: "ic_launcher"
