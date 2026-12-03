@@ -50,7 +50,12 @@ class PinAddress {
       if (body is! Map || body['success'] != true) return (answered: false, address: null, cacheable: false);
       final a = body['address'];
       final address = a is String && a.trim().isNotEmpty ? a.trim() : null;
-      return (answered: true, address: address, cacheable: address != null);
+      // kept 30 days only when it is a real street name (owner 2026-12-03): past the server's daily ceiling, or
+      // where Google failed, the server answers the nearest known address or «موقع محدد على الخريطة» so the
+      // pickup/drop is never refused — those must not stick to this cell for a month
+      const real = {'google', 'cache', 'near'};
+      final source = body['source']?.toString();
+      return (answered: true, address: address, cacheable: address != null && (source == null || real.contains(source)));
     } catch (_) {
       return (answered: false, address: null, cacheable: false);
     }

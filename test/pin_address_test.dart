@@ -31,6 +31,19 @@ void main() {
     final c = await PinAddress.fromServer(baseUrl: 'https://x.test/', token: 'tok', lat: 32.1, lng: 15.2, lang: 'ar', client: capped);
     expect([c.answered, c.address, c.cacheable], [true, null, false], reason: 'no address, and no going to Google behind the server');
 
+    // past the ceiling the server now gives words so the pin is never refused, but they are not kept a month
+    for (final why in ['cap', 'error', 'none']) {
+      final fb = MockClient((_) async => http.Response.bytes(
+          utf8.encode(jsonEncode({'success': true, 'address': 'موقع محدد على الخريطة', 'source': why})), 200,
+          headers: {'content-type': 'application/json'}));
+      final f = await PinAddress.fromServer(baseUrl: 'https://t/', token: 'x', lat: 32.3, lng: 15.0, lang: 'ar', client: fb);
+      expect([f.answered, f.address, f.cacheable], [true, 'موقع محدد على الخريطة', false], reason: why);
+    }
+    final near = MockClient((_) async => http.Response.bytes(
+        utf8.encode(jsonEncode({'success': true, 'address': 'شارع طرابلس', 'source': 'near'})), 200,
+        headers: {'content-type': 'application/json'}));
+    final n = await PinAddress.fromServer(baseUrl: 'https://t/', token: 'x', lat: 32.3, lng: 15.0, lang: 'ar', client: near);
+    expect(n.cacheable, true, reason: 'a neighbour cell is a real street name');
     final old = MockClient((_) async => http.Response('not found', 404));
     final o = await PinAddress.fromServer(baseUrl: 'https://x.test/', token: 'tok', lat: 32.1, lng: 15.2, lang: 'ar', client: old);
     expect(o.answered, false);
