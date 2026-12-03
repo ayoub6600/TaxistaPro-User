@@ -4,6 +4,7 @@ mixin _BookingConfirmationModalOverlays
     on
         State<BookingConfirmation>,
         _BookingConfirmationController,
+        _BookingConfirmationWaitingTurns,
         _BookingConfirmationMarkerSnapshots,
         _BookingConfirmationStatusOverlays,
         _BookingConfirmationSelectionSheet,
@@ -45,7 +46,11 @@ mixin _BookingConfirmationModalOverlays
           userRequestData['is_later'].toString() != '1' &&
           userRequestData['is_cancelled'].toString() != '1')
         Positioned.fill(child: FarCaptainsPanel(requestId: '${userRequestData['id']}')),
-      buildActiveRideSheet(media),
+      // accepted while the waiting screen was up: about 2 s of «قبل طلبك وجاي لك», then the captain's details
+      if (_showWaitingAccepted)
+        _buildWaitingAccepted(media)
+      else
+        buildActiveRideSheet(media),
       // accepted, not started yet: the pickup point may still move, by agreement with the driver
       if (userRequestData.isNotEmpty &&
           userRequestData['accepted_at'] != null &&

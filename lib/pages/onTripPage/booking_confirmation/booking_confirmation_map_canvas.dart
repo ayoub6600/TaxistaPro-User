@@ -42,7 +42,10 @@ CameraPosition initialBookingCameraForRoute(
 }
 
 mixin _BookingConfirmationMapCanvas
-    on State<BookingConfirmation>, _BookingConfirmationController {
+    on
+        State<BookingConfirmation>,
+        _BookingConfirmationController,
+        _BookingConfirmationWaitingTurns {
   Widget buildBookingMapCanvas(BuildContext context, Size media) {
     return Container(
       alignment: Alignment.topCenter,
@@ -59,9 +62,16 @@ mixin _BookingConfirmationMapCanvas
                         media.height * 0.1 + MediaQuery.of(context).padding.top,
                   ),
                   onMapCreated: _onMapCreated,
+                  onCameraMove: _onBookingCameraMove,
                   compassEnabled: false,
                   initialCameraPosition: initialBookingCameraPosition(),
-                  markers: Set<Marker>.from(myMarker),
+                  // the waiting screen draws the near cars itself (ringing / dimmed): the live ones step aside
+                  markers: _waitingTurnsOn
+                      ? myMarker
+                          .whereType<Marker>()
+                          .where((marker) => !marker.markerId.value.startsWith('car#'))
+                          .toSet()
+                      : Set<Marker>.from(myMarker),
                   polylines: polyline,
                   minMaxZoomPreference: const MinMaxZoomPreference(0.0, 20.0),
                   myLocationButtonEnabled: false,

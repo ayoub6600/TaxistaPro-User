@@ -84,6 +84,8 @@ import 'widgets/sos_sheet.dart';
 import 'widgets/trip_details_sheet.dart';
 
 import 'booking_confirmation/searching/nearby_driver_selection.dart';
+import 'booking_confirmation/waiting/waiting_screen.dart';
+import 'booking_confirmation/waiting/waiting_search.dart';
 import '../../navigation/guarded_navigation.dart';
 import '../../functions/calls/admin_call_controller.dart';
 
@@ -95,6 +97,7 @@ import '../../games/ride_host.dart';
 import '../../functions/schedule_time.dart';
 
 part 'booking_confirmation/booking_confirmation_controller.dart';
+part 'booking_confirmation/booking_confirmation_waiting_turns.dart';
 part 'booking_confirmation/booking_confirmation_map_canvas.dart';
 part 'booking_confirmation/booking_confirmation_marker_snapshots.dart';
 part 'booking_confirmation/booking_confirmation_status_overlays.dart';
@@ -208,6 +211,7 @@ class _BookingConfirmationState extends State<BookingConfirmation>
         WidgetsBindingObserver,
         TickerProviderStateMixin,
         _BookingConfirmationController,
+        _BookingConfirmationWaitingTurns,
         _BookingConfirmationMapCanvas,
         _BookingConfirmationMarkerSnapshots,
         _BookingConfirmationStatusOverlays,

@@ -4,6 +4,7 @@ mixin _BookingConfirmationView
     on
         State<BookingConfirmation>,
         _BookingConfirmationController,
+        _BookingConfirmationWaitingTurns,
         _BookingConfirmationMapCanvas,
         _BookingConfirmationMarkerSnapshots,
         _BookingConfirmationStatusOverlays,
@@ -130,6 +131,7 @@ mixin _BookingConfirmationView
             child: ValueListenableBuilder(
                 valueListenable: valueNotifierBook.value,
                 builder: (context, value, child) {
+                  _noteWaitingRide();
                   if (_controller != null) {
                     final isRegularDriverSearch = userRequestData.isNotEmpty &&
                         userRequestData['accepted_at'] == null &&
@@ -137,9 +139,13 @@ mixin _BookingConfirmationView
                             userRequestData, userDetails);
                     mapPadding = !dropConfirmed && userRequestData.isEmpty
                         ? media.height * 0.50
-                        : isRegularDriverSearch
-                            ? _searchingSheetHeight(media)
-                            : bookingSheetHeight(media);
+                        : _waitingTurnsOn
+                            // the waiting screen's sheet, once measured
+                            ? _waitingSheetHeight ??
+                                _searchingSheetHeight(media)
+                            : isRegularDriverSearch
+                                ? _searchingSheetHeight(media)
+                                : bookingSheetHeight(media);
                     scheduleRouteCameraFit(media);
                   }
                   if (polyGot == false &&
@@ -317,6 +323,7 @@ mixin _BookingConfirmationView
                     }
                   }
                   if (changeBound == true &&
+                      !_waitingTurnsOn &&
                       mapType == 'google' &&
                       userRequestData.isNotEmpty &&
                       widget.type == null &&

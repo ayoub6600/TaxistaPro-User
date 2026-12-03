@@ -253,6 +253,9 @@ mixin _BookingConfirmationController
   /// where the accepted ride's captain is (his Firebase node), for the camera
   LatLng? _captainAt;
 
+  /// the «واحد واحد» waiting screen is up (booking_confirmation_waiting_turns.dart): it moves the camera itself
+  bool get _waitingTurnsOn => false;
+
   /// accepted, not arrived yet: the captain and the pickup (owner 2026-11-28: after the accept the map stayed where the
   /// search left it, or zoomed to 20 on a 20 m box — an empty grey map)
   List<LatLng>? _captainComingPoints() {
@@ -277,7 +280,7 @@ mixin _BookingConfirmationController
   bool nofromdate = false;
 
   void scheduleRouteCameraFit(Size media) {
-    if (_controller == null || mapType != 'google' || widget.type == 1) return;
+    if (_controller == null || mapType != 'google' || widget.type == 1 || _waitingTurnsOn) return;
 
     final coming = _captainComingPoints();
     final points = coming ?? _routeCameraPoints();

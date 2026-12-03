@@ -1,0 +1,218 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show CameraPosition, LatLng;
+
+import 'waiting_camera.dart';
+import 'waiting_map_layer.dart';
+import 'waiting_search.dart';
+import 'waiting_sheet.dart';
+
+/// The whole waiting screen over the real map (board approved 2026-12-03):
+/// the rings and cars, the menu and support buttons, the sheet. It frames the
+/// camera itself: the rider and the car whose phone rings, the next car when
+/// the turn moves, every near car at the all-captains stage, the winner on
+/// accept. The host moves the native map ([onCamera]) and keeps its padding
+/// equal to the sheet ([onSheetHeight]); [camera] is where the map is now.
+class WaitingTurnsScreen extends StatefulWidget {
+  const WaitingTurnsScreen({
+    super.key,
+    required this.search,
+    required this.camera,
+    required this.mapPadding,
+    this.pickup,
+    this.rtl = true,
+    this.price,
+    this.onMenu,
+    this.onSupport,
+    this.onCancel,
+    this.games,
+    this.onSheetHeight,
+    this.onCamera,
+    this.clock = DateTime.now,
+    this.animate = true,
+    this.phase = 0.35,
+  });
+
+  final WaitingSearch search;
+  final ValueListenable<CameraPosition?> camera;
+
+  /// The native map's padding now (top bar, sheet).
+  final EdgeInsets mapPadding;
+  final LatLng? pickup;
+  final bool rtl;
+  final String? price;
+  final VoidCallback? onMenu;
+  final VoidCallback? onSupport;
+  final VoidCallback? onCancel;
+  final Widget? games;
+  final ValueChanged<double>? onSheetHeight;
+  final ValueChanged<CameraPosition>? onCamera;
+  final DateTime Function() clock;
+  final bool animate;
+  final double phase;
+
+  /// The places the camera shows for [search]: the rider and the ringing car,
+  /// every car that has it, or the winner (else the dimmed ones, else the rider).
+  static List<LatLng> framedPoints(WaitingSearch search, LatLng? pickup) {
+    final cars = search.framed.isNotEmpty ? search.framed : search.dimmed;
+    return [
+      if (pickup != null) pickup,
+      for (final c in cars) LatLng(c.lat, c.lng),
+    ];
+  }
+
+  @override
+  State<WaitingTurnsScreen> createState() => _WaitingTurnsScreenState();
+}
+
+class _WaitingTurnsScreenState extends State<WaitingTurnsScreen> {
+  final GlobalKey _sheetKey = GlobalKey();
+  double? _sheet;
+  String? _framed;
+
+  void _sheetSized(Size size) {
+    if (!mounted) return;
+    if (_sheet != null && (size.height - _sheet!).abs() < 1) return;
+    setState(() => _sheet = size.height);
+    widget.onSheetHeight?.call(size.height);
+  }
+
+  /// once the sheet is measured and the map took its height as padding: move
+  /// the camera when the scene changes (a new turn, everyone, the accept)
+  void _frame(Size size) {
+    // the sheet as laid out this frame (a new title may have just changed it)
+    final box = _sheetKey.currentContext?.findRenderObject();
+    final sheet = box is RenderBox && box.hasSize ? box.size.height : _sheet;
+    if (!mounted || sheet == null) return;
+    if (widget.onSheetHeight != null && (widget.mapPadding.bottom - sheet).abs() > 1.5) {
+      // the host has not taken the sheet's height yet (or forgot it): tell it again, frame once it has
+      widget.onSheetHeight!(sheet);
+      return;
+    }
+    if (widget.onCamera == null) return;
+    final key = '${widget.search.scene}|${widget.mapPadding.top.round()}:${widget.mapPadding.bottom.round()}|'
+        '${size.width.round()}x${size.height.round()}';
+    if (key == _framed) return;
+    final points = WaitingTurnsScreen.framedPoints(widget.search, widget.pickup);
+    if (points.isEmpty) return;
+    _framed = key;
+    // a turn or the accept: the two places with the streets and the dimmed cars around them (the board shows them
+    // at about a third of the free map); everyone: the map zooms out to every car that has it
+    final fill = widget.search.stage == WaitingStage.everyone ? 0.85 : 0.3;
+    widget.onCamera!(fitCamera(points, size, widget.mapPadding, fill: fill));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
+    return Directionality(
+      textDirection: widget.rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: LayoutBuilder(builder: (context, box) {
+        final size = box.biggest;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _frame(size));
+        return Stack(children: [
+          Positioned.fill(
+            child: WaitingMapLayer(
+              search: widget.search,
+              camera: widget.camera,
+              padding: widget.mapPadding,
+              pickup: widget.pickup,
+              rtl: widget.rtl,
+              clock: widget.clock,
+              animate: widget.animate,
+              phase: widget.phase,
+            ),
+          ),
+          Positioned(
+            top: safe.top + 10,
+            left: 16,
+            right: 16,
+            child: Row(children: [
+              _MapButton(
+                icon: Icons.menu_rounded,
+                label: widget.rtl ? 'خيارات الطلب' : 'Request options',
+                onTap: widget.onMenu,
+              ),
+              const Spacer(),
+              _MapButton(
+                icon: Icons.headset_mic_rounded,
+                label: widget.rtl ? 'الدعم' : 'Support',
+                onTap: widget.onSupport,
+              ),
+            ]),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: _MeasureSize(
+              key: _sheetKey,
+              onChange: _sheetSized,
+              child: WaitingSheet(
+                search: widget.search,
+                rtl: widget.rtl,
+                price: widget.price,
+                onCancel: widget.onCancel,
+                games: widget.games,
+                bottomInset: safe.bottom,
+              ),
+            ),
+          ),
+        ]);
+      }),
+    );
+  }
+}
+
+class _MapButton extends StatelessWidget {
+  const _MapButton({required this.icon, required this.label, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: Colors.white,
+          elevation: 4,
+          shadowColor: const Color(0xff102A56).withValues(alpha: 0.28),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: SizedBox.square(dimension: 48, child: Icon(icon, color: const Color(0xff102A56), size: 24)),
+          ),
+        ),
+      );
+}
+
+/// Tells [onChange] the child's size after each layout that changed it.
+class _MeasureSize extends SingleChildRenderObjectWidget {
+  const _MeasureSize({super.key, required this.onChange, required Widget super.child});
+
+  final ValueChanged<Size> onChange;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _MeasureSizeBox(onChange);
+
+  @override
+  void updateRenderObject(BuildContext context, _MeasureSizeBox renderObject) => renderObject.onChange = onChange;
+}
+
+class _MeasureSizeBox extends RenderProxyBox {
+  _MeasureSizeBox(this.onChange);
+
+  ValueChanged<Size> onChange;
+  Size? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size == _last) return;
+    _last = size;
+    final now = size;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onChange(now));
+  }
+}

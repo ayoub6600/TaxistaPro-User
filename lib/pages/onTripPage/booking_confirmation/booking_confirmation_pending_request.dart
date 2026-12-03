@@ -1,7 +1,10 @@
 part of '../booking_confirmation.dart';
 
 mixin _BookingConfirmationPendingRequest
-    on State<BookingConfirmation>, _BookingConfirmationController {
+    on
+        State<BookingConfirmation>,
+        _BookingConfirmationController,
+        _BookingConfirmationWaitingTurns {
   Widget buildPendingRequestOverlay(Size media) {
     if (userRequestData['silent_search'] == true || userRequestData['next_driver'] is Map) {
       return Positioned(
@@ -672,6 +675,25 @@ mixin _BookingConfirmationPendingRequest
     }
     return Positioned.fill(
       child: StreamBuilder<DatabaseEvent>(
+        // «واحد واحد»: the server says whose phone rings (requests/<id>/search)
+        // and the rider sees it; no such child: today's screen below
+        stream: _waitingSearchStream(requestId),
+        builder: (context, searchSnapshot) {
+          final search = _waitingSearchFrom(requestId, searchSnapshot);
+          if (search != null) {
+            return _buildWaitingTurns(media, requestId, search,
+                onMenu: _showSearchingRequestMenu,
+                onCancel: _confirmAndCancelSearchingRequest);
+          }
+          if (_waitingRideId == requestId) _leaveWaitingTurns();
+          return _buildTodaysDriverSearch(media, requestId);
+        },
+      ),
+    );
+  }
+
+  Widget _buildTodaysDriverSearch(Size media, String requestId) {
+    return StreamBuilder<DatabaseEvent>(
         // Sequential dispatch and the legacy next-driver job still write a
         // single node at this exact path (flat, or nested one level under
         // the request id) - kept so neither regresses.
@@ -711,7 +733,6 @@ mixin _BookingConfirmationPendingRequest
             },
           );
         },
-      ),
     );
   }
 
