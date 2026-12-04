@@ -9,7 +9,11 @@ mixin _BookingConfirmationPendingRequest
     if (userRequestData['silent_search'] == true || userRequestData['next_driver'] is Map) {
       return Positioned(
         bottom: 0,
-        child: _SearchStatusCard(width: media.width, next: userRequestData['next_driver'] is Map ? userRequestData['next_driver'] as Map : null),
+        child: _SearchStatusCard(
+          width: media.width,
+          next: userRequestData['next_driver'] is Map ? userRequestData['next_driver'] as Map : null,
+          onCancel: _confirmAndCancelSearchingRequest,
+        ),
       );
     }
     return (userRequestData.isNotEmpty &&
@@ -679,14 +683,20 @@ mixin _BookingConfirmationPendingRequest
         // and the rider sees it; no such child: today's screen below
         stream: _waitingSearchStream(requestId),
         builder: (context, searchSnapshot) {
-          final search = _waitingSearchFrom(requestId, searchSnapshot);
-          if (search != null) {
-            return _buildWaitingTurns(media, requestId, search,
-                onMenu: _showSearchingRequestMenu,
-                onCancel: _confirmAndCancelSearchingRequest);
+          // «الكابتن المفضل أول»: before the first turn the line may wait for his choice
+          final fav = _favoritesFor(requestId);
+          Widget overlay() {
+            final search = _waitingSearchFrom(requestId, searchSnapshot) ?? _favoritesSearch(fav);
+            if (search != null) {
+              return _buildWaitingTurns(media, requestId, search,
+                  onMenu: _showSearchingRequestMenu,
+                  onCancel: _confirmAndCancelSearchingRequest);
+            }
+            if (_waitingRideId == requestId) _leaveWaitingTurns();
+            return _buildTodaysDriverSearch(media, requestId);
           }
-          if (_waitingRideId == requestId) _leaveWaitingTurns();
-          return _buildTodaysDriverSearch(media, requestId);
+
+          return fav == null ? overlay() : ListenableBuilder(listenable: fav, builder: (context, _) => overlay());
         },
       ),
     );
