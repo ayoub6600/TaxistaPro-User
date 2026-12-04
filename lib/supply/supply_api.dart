@@ -4,8 +4,8 @@ import 'package:http/http.dart' as http;
 
 import '../functions/functions.dart';
 
-/// The home map's real captains (api/v1/request/map-around) and «فيه فلان بعيد عليك» while
-/// searching (api/v1/request/{id}/far-captains). Every call returns null when it could not be
+/// The home map's real captains (api/v1/request/map-around), «فيه فلان بعيد عليك» while
+/// searching (api/v1/request/{id}/far-captains) and «الكابتن المفضل أول» (api/v1/request/{id}/favorites). Every call returns null when it could not be
 /// done; the screens then simply show nothing extra.
 class SupplyApi {
   static Map<String, String> get _headers => {
@@ -42,6 +42,28 @@ class SupplyApi {
     if (bearerToken.isEmpty || requestId.isEmpty) return null;
     try {
       return _data(await http.get(_u('$requestId/far-captains'), headers: _headers).timeout(const Duration(seconds: 10)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// «الكابتن المفضل أول»: the rider's favourites he may send this searching ride to first.
+  static Future<Map<String, dynamic>?> favorites(String requestId) async {
+    if (bearerToken.isEmpty || requestId.isEmpty) return null;
+    try {
+      return _data(await http.get(_u('$requestId/favorites'), headers: _headers).timeout(const Duration(seconds: 10)));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One favourite, or two ringing together; a refusal comes back as {'_error': the server's words}.
+  static Future<Map<String, dynamic>?> pickFavorites(String requestId, List<int> driverIds) async {
+    if (bearerToken.isEmpty || requestId.isEmpty || driverIds.isEmpty) return null;
+    try {
+      return _data(await http
+          .post(_u('$requestId/favorites'), headers: _headers, body: jsonEncode({'driver_ids': driverIds}))
+          .timeout(const Duration(seconds: 12)));
     } catch (_) {
       return null;
     }

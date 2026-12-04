@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../favorites/favorites_first.dart' show FavoritesFirst;
 import 'calls/admin_call_controller.dart';
 import 'functions.dart';
 import 'pulse_api.dart';
@@ -98,7 +99,13 @@ Future<void> syncDeviceToken({String? token, bool force = false}) async {
         'platform': Platform.isIOS ? 'ios' : 'android',
         // this version draws buttons on a notification (the evening reminder of a recurring ride)
         if (version != null) 'app_version': version,
-        'features': [...RecurringPush.features, RideOfferPush.feature, if (live['live_activity'] == true) LiveActivity.feature],
+        // favorites_first: the choice «لمين نبعتو طلبك؟» while searching (only then does the server wait for it)
+        'features': [
+          ...RecurringPush.features,
+          RideOfferPush.feature,
+          FavoritesFirst.feature,
+          if (live['live_activity'] == true) LiveActivity.feature,
+        ],
         // iPhone 17.2+: Apple's push-to-start token for the lock-screen card «مشوارك غدًا»
         if (live['live_activity_token'] != null) 'live_activity_token': live['live_activity_token'],
       }),
