@@ -126,8 +126,14 @@ class _AdminCallPageState extends State<AdminCallPage> {
       if (call.peer['plate'] != null) call.peer['plate'],
     ].where((x) => x != null && x.toString().isNotEmpty).join(' · ');
 
+    // the call goes on behind the green bar: back to the map (or the chat) while talking, or while
+    // our own call rings (owner 2026-12-04: «يطلع من المكالمة ويرجع للخريطة… ويشوف الخريطة»)
+    final canLeave = !live ||
+        call.status == 'accepted' ||
+        call.status == 'reconnecting' ||
+        (call.role == 'caller' && call.status == 'ringing');
     return PopScope(
-      canPop: !live || call.status == 'accepted' || call.status == 'reconnecting',
+      canPop: canLeave,
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
@@ -149,6 +155,25 @@ class _AdminCallPageState extends State<AdminCallPage> {
                     const Icon(Icons.lock_outline, color: Colors.white54, size: 14),
                     const SizedBox(width: 4),
                     const Text('مشفّرة', style: TextStyle(color: Colors.white54, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    if (live && canLeave) ...[
+                      const SizedBox(width: 10),
+                      Material(
+                        color: Colors.white12,
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          key: const ValueKey('call-leave-to-map'),
+                          customBorder: const StadiumBorder(),
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: const Padding(
+                            padding: EdgeInsets.fromLTRB(12, 7, 8, 7),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text('رجوع', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                              Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 20),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ],
                   ]),
                   const Spacer(flex: 2),
                   _avatar(),

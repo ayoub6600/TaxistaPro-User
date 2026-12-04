@@ -53,6 +53,13 @@ class LiveKitCall {
     if (room.remoteParticipants.values.any((p) => p.audioTrackPublications.any((t) => t.subscribed))) onRemote();
   }
 
+  /// The speaker (forced even with a headset in: the person chose it) or back to the earpiece.
+  Future<void> setSpeaker(bool on) async {
+    try {
+      await AudioManager.instance.setSpeakerOutputPreferred(on, force: on);
+    } catch (_) {}
+  }
+
   Future<void> setMuted(bool muted) async {
     try {
       await _room?.localParticipant?.setMicrophoneEnabled(!muted);

@@ -51,6 +51,13 @@ class CallTones {
   static CallTone ringingTone({String? reach, bool alerted = false}) =>
       (reach == 'ringing' || (reach == null && alerted)) ? CallTone.ringback : CallTone.connecting;
 
+  /// Whether the caller's ring keeps going after a look at the server: only while the server still
+  /// says "ringing" and the two are not talking yet. On a LiveKit call the other side's voice arrives
+  /// before the server records the answer, and the ring must not start again then (owner 2026-12-04:
+  /// the ring went on after the rider answered).
+  static bool callerShouldRing({required String serverStatus, required bool talking}) =>
+      serverStatus == 'ringing' && !talking;
+
   /// How a call that ended without this person hanging up sounds: [status] is the server's final
   /// status, [connected] whether the two had been talking, [iAmCaller] who started it.
   static CallTone? endTone({required String status, required bool connected, required bool iAmCaller}) {

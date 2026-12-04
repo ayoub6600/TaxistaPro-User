@@ -430,6 +430,10 @@ class AdminCallController extends ChangeNotifier {
   /// The caller's view while it rings: the server's label, the pip while the ring is on its way,
   /// the long ring once the other phone shows the call, a word when it has not reached it yet.
   void _ringing(Map<String, dynamic> data) {
+    // Once the two are talking nothing may start the ring again: on a LiveKit call the other side's
+    // voice arrives before the server records the answer, and a poll still saying "ringing" used to
+    // restart the ringback for the whole call (owner 2026-12-04).
+    if (answeredAt != null) return;
     _reach = data['reach']?.toString() ?? (data['alerted'] == true ? 'ringing' : 'connecting');
     statusLabel = (data['status_label'] ?? statusLabel).toString();
     unawaited(CallTones.play(CallTones.ringingTone(reach: data['reach']?.toString(), alerted: data['alerted'] == true)));
@@ -539,8 +543,16 @@ class AdminCallController extends ChangeNotifier {
   Future<void> toggleSpeaker() async {
     speaker = !speaker;
     route = null;
-    await CallAudioRoute.speaker(speaker);
     notifyListeners();
+    await _applySpeaker();
+  }
+
+  /// LiveKit owns the call's sound on a LiveKit call and re-applies its own choice whenever its audio
+  /// engine restarts, so the speaker is told to LiveKit as well as to the phone; otherwise the speaker
+  /// went back to the earpiece by itself (owner 2026-12-04: «زر السبيكر… أحيانًا لا يشتغل»).
+  Future<void> _applySpeaker() async {
+    if (_lk.joined) await _lk.setSpeaker(speaker);
+    await CallAudioRoute.speaker(speaker);
   }
 
   /// the car, AirPods, the earpiece or the speaker, from the sound sheet
@@ -548,8 +560,15 @@ class AdminCallController extends ChangeNotifier {
   Future<void> chooseRoute(CallRoute r) async {
     speaker = r.kind == 'speaker';
     route = r.external ? r.name : null;
-    await CallAudioRoute.select(r);
     notifyListeners();
+    if (_lk.joined) await _lk.setSpeaker(speaker);
+    await CallAudioRoute.select(r);
+  }
+
+  /// The phone resets the sound when the call really connects (CallKit's activation, the media
+  /// engine starting): a speaker chosen while it rang is put back.
+  void _keepChosenRoute() {
+    if (speaker && route == null) unawaited(_applySpeaker());
   }
 
   Future<void> hangUp({bool fromSystem = false}) async {
@@ -635,7 +654,7 @@ class AdminCallController extends ChangeNotifier {
           answeredAt ??= DateTime.now();
           unawaited(CallTones.stop());
           _set('accepted', 'متصل');
-          unawaited(_ensureAudio());
+          unawaited(_ensureAudio().then((_) => _keepChosenRoute()));
           _refreshNotice();
         },
         onReconnecting: () {
@@ -670,7 +689,7 @@ class AdminCallController extends ChangeNotifier {
         answeredAt ??= DateTime.now();
         unawaited(CallTones.stop());
         _set('accepted', 'متصل');
-        unawaited(_ensureAudio());
+        unawaited(_ensureAudio().then((_) => _keepChosenRoute()));
         _quality.start(pc, (q) {
           quality = q;
           _refreshNotice();
@@ -719,6 +738,11 @@ class AdminCallController extends ChangeNotifier {
       }
       _apply(r.data);
       final s = (r.data['status'] ?? '').toString();
+      if (s == 'accepted' && role == 'caller' && _lk.joined && answeredAt == null) {
+        // answered: the ring stops now, the voice follows in a moment
+        unawaited(CallTones.stop());
+        if (status == 'ringing') _set('connecting', 'جارٍ الاتصال…');
+      }
       if (s == 'accepted' && role == 'caller' && _pc != null && r.data['remote_sdp'] != null) {
         final current = await _pc!.getRemoteDescription();
         if (current == null) {
@@ -734,7 +758,7 @@ class AdminCallController extends ChangeNotifier {
         await _finish(label, tone: CallTones.endTone(status: s, connected: talked, iAmCaller: role == 'caller'));
         return;
       }
-      if (s == 'ringing' && role == 'caller') _ringing(r.data);
+      if (role == 'caller' && CallTones.callerShouldRing(serverStatus: s, talking: answeredAt != null)) _ringing(r.data);
       notifyListeners();
       _pollState(Duration(seconds: s == 'accepted' ? 2 : 1));
     });

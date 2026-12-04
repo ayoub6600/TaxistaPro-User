@@ -25,6 +25,13 @@ void main() {
       expect(CallTones.ringingTone(alerted: false), CallTone.connecting);
     });
 
+    test('the ring never starts again once the two are talking', () {
+      expect(CallTones.callerShouldRing(serverStatus: 'ringing', talking: false), isTrue);
+      // LiveKit: the captain's voice is here, the server has not recorded the answer yet
+      expect(CallTones.callerShouldRing(serverStatus: 'ringing', talking: true), isFalse);
+      expect(CallTones.callerShouldRing(serverStatus: 'accepted', talking: false), isFalse);
+    });
+
     test('how a call that the other side closed sounds', () {
       expect(CallTones.endTone(status: 'ended', connected: true, iAmCaller: false), CallTone.ended, reason: 'they hung up on me');
       expect(CallTones.endTone(status: 'failed', connected: true, iAmCaller: true), CallTone.failed);
