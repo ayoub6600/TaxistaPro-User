@@ -69,6 +69,16 @@ class SupplyApi {
     }
   }
 
+  /// «لا، للأقرب»: the line goes on with the nearest now instead of after the rest of the 8 s.
+  static Future<void> skipFavorites(String requestId) async {
+    if (bearerToken.isEmpty || requestId.isEmpty) return;
+    try {
+      await http.post(_u('$requestId/favorites/skip'), headers: _headers).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // the server sends it on by itself when its seconds are over
+    }
+  }
+
   static Future<Map<String, dynamic>?> pick(String requestId, int driverId) async {
     if (bearerToken.isEmpty) return null;
     try {
