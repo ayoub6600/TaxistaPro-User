@@ -7,6 +7,7 @@ import '../../translations/translation.dart';
 import '../../widgets/widgets.dart';
 import '../loadingPage/loading.dart';
 import '../login/login.dart';
+import 'hide_number_tile.dart';
 import 'selectlanguage.dart';
 import '../../navigation/guarded_navigation.dart';
 
@@ -146,6 +147,11 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                           ),
                         ),
+                        SizedBox(
+                          height: media.width * 0.02,
+                        ),
+                        // «إخفاء رقمي عن الكابتن»: off until the rider turns it on
+                        const HideNumberTile(),
                         SizedBox(
                           height: media.width * 0.02,
                         ),
