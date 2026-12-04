@@ -51,6 +51,8 @@ import '../../widgets/widgets.dart';
 import '../NavigatorPages/notification.dart';
 import '../NavigatorPages/active_rider_bookings.dart';
 import '../NavigatorPages/upcoming_scheduled_rides.dart';
+import '../../trips/driver_changed.dart';
+import '../../trips/driver_changed_card.dart';
 import 'map_page/widgets/scheduled_offer_banner.dart';
 import 'ongoingrides.dart';
 import '../loadingPage/loading.dart';
@@ -340,11 +342,12 @@ class _MapsState extends State<Maps>
   // One reconcile per foreground return, however many lifecycle events the OS
   // delivers. Everything here is idempotent: no timer or listener is created
   // unless it does not already exist.
-  void _openScheduledOffers() {
+  /// [focusRideId]: a tapped «تبدّل كابتن رحلتك» push opens the list at that ride
+  void _openScheduledOffers({String? focusRideId}) {
     guardedPush(
         context,
         MaterialPageRoute(
-            builder: (_) => const UpcomingScheduledRidesPage())).then((_) {
+            builder: (_) => UpcomingScheduledRidesPage(focusRideId: focusRideId))).then((_) {
       // Coming back from the page: the answer may have changed the banner.
       if (mounted) unawaited(refreshScheduledOfferSummary(force: true));
     });

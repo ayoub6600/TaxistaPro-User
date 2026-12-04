@@ -37,6 +37,13 @@ extension _MapPageView on _MapsState {
                   if (mounted) _openScheduledOffers();
                 });
               }
+              // a tapped «تبدّل كابتن رحلتك» push: that ride in «الرحلات القادمة»
+              final changedRide = DriverChangePush.takeOpen();
+              if (changedRide != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _openScheduledOffers(focusRideId: changedRide.rideId);
+                });
+              }
               if (isGeneral == true) {
                 isGeneral = false;
                 if (lastNotification != latestNotification) {

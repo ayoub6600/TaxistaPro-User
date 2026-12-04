@@ -190,12 +190,24 @@ extension _MapCollapsedSheet on _MapsState {
         child: Align(alignment: AlignmentDirectional.centerEnd, child: MapRecenterButton(onTap: recenterMap)),
       )),
       if (bookings != null) hide(bookings),
+      // «تبدّل كابتن رحلتك»: a captain handed the booking to another one (nothing without driver_changed)
+      hide(DriverChangedHomeCard(rides: DriverChangeState.homeRides, onCancel: _cancelChangedRide)),
       // «12 كابتن متصل في مصراتة توا» / the honest line (real captains only; nothing while the city has it off)
       hide(const HomeCaptainsChip()),
       hide(const HomeNoCaptainsLine()),
       // a Taxista gift with its countdown (nothing when the rider has none)
       hide(const GiftBanner()),
       DailyGiftBar(key: const ValueKey('daily-gift'), lat: at.latitude, lng: at.longitude, iconOnly: expanded),
+    ]);
+  }
+
+  /// «إلغاء ببلاش» on the home card: the app's own scheduled cancel, opened on that ride
+  Future<void> _cancelChangedRide(DriverChange change) async {
+    await guardedPush(context, MaterialPageRoute(builder: (_) => UpcomingScheduledRidesPage(cancelRideId: change.requestId)));
+    if (!mounted) return;
+    await Future.wait<void>([
+      getActiveRiderBookings().then<void>((_) {}, onError: (_) {}),
+      refreshScheduledOfferSummary(force: true).then<void>((_) {}, onError: (_) {}),
     ]);
   }
 
@@ -207,6 +219,8 @@ extension _MapCollapsedSheet on _MapsState {
         activeRiderBookings.every((item) => item is Map && (item['is_later'] == true || item['is_later'] == 1));
     final first = activeRiderBookings.isNotEmpty && activeRiderBookings.first is Map ? activeRiderBookings.first as Map : null;
     final oneLater = activeRiderBookings.length == 1 && first != null && (first['is_later'] == true || first['is_later'] == 1);
+    // «بكرة 7:30 ص · كابتنك علي» while the rider has not seen that his captain changed
+    final changedTo = oneLater ? DriverChangeState.pendingFor(first['id'])?.name : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
@@ -242,7 +256,7 @@ extension _MapCollapsedSheet on _MapsState {
                 const SizedBox(height: 4),
                 Text(
                   oneLater
-                      ? '${_bookingWhen(first)} · ${first['driver_id'] == null ? (rtl ? 'متاحة للسائقين' : 'Available to drivers') : (rtl ? 'أكدها السائق' : 'Driver confirmed')}'
+                      ? '${_bookingWhen(first)} · ${first['driver_id'] == null ? (rtl ? 'متاحة للسائقين' : 'Available to drivers') : changedTo != null ? (rtl ? 'كابتنك $changedTo' : 'Your captain $changedTo') : (rtl ? 'أكدها السائق' : 'Driver confirmed')}'
                       : (rtl
                           ? '${activeRiderBookings.length} حجوزات · عرض التفاصيل'
                           : '${activeRiderBookings.length} bookings · View details'),
