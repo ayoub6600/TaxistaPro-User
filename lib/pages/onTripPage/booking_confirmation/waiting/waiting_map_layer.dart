@@ -33,6 +33,7 @@ class WaitingMapLayer extends StatefulWidget {
     this.clock = DateTime.now,
     this.animate = true,
     this.phase = 0.35,
+    this.bubble,
   });
 
   final WaitingSearch search;
@@ -51,6 +52,9 @@ class WaitingMapLayer extends StatefulWidget {
   /// false: a still frame at [phase] (tests and screenshots).
   final bool animate;
   final double phase;
+
+  /// The words over the ringing car in place of «يرن عنده · 14 ث» (his favourite: «⭐ محمد · يرن عنده 14 ث»).
+  final String Function(int secondsLeft)? bubble;
 
   @override
   State<WaitingMapLayer> createState() => _WaitingMapLayerState();
@@ -164,9 +168,9 @@ class _WaitingMapLayerState extends State<WaitingMapLayer> with TickerProviderSt
       );
 
   Widget _bubble(Offset p, int left) => Positioned(
-        left: p.dx - 62,
+        left: p.dx - (widget.bubble == null ? 62 : 110),
         top: p.dy - 74,
-        width: 124,
+        width: widget.bubble == null ? 124 : 220,
         child: Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -176,7 +180,7 @@ class _WaitingMapLayerState extends State<WaitingMapLayer> with TickerProviderSt
               boxShadow: [BoxShadow(color: _navy.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: Text(
-              WaitingSearch.bubble(left, rtl: widget.rtl),
+              widget.bubble?.call(left) ?? WaitingSearch.bubble(left, rtl: widget.rtl),
               textDirection: widget.rtl ? TextDirection.rtl : TextDirection.ltr,
               maxLines: 1,
               style: GoogleFonts.cairo(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, height: 1.4),

@@ -21,10 +21,24 @@ class WaitingSheet extends StatelessWidget {
     this.onCancel,
     this.games,
     this.bottomInset = 0,
+    this.header,
+    this.stepLabels,
+    this.step,
+    this.firstStepMissed = false,
   });
 
   final WaitingSearch search;
   final bool rtl;
+
+  /// In place of the title (the rider's favourites: the choice, «يرن عند محمد وعلي…»…).
+  final Widget? header;
+
+  /// The bar's words and where it is, when not the search's own («كابتنك المفضل · الأقرب · …»).
+  final List<String>? stepLabels;
+  final int? step;
+
+  /// The first step did not take it (his favourites): its bar turns pink.
+  final bool firstStepMissed;
 
   /// «10.00 LYD», ready to show; null hides the price card.
   final String? price;
@@ -62,7 +76,7 @@ class WaitingSheet extends StatelessWidget {
             ),
           ),
           gap,
-          AnimatedSwitcher(
+          header ?? AnimatedSwitcher(
             duration: const Duration(milliseconds: 280),
             // the sheet takes the new title's height at once (the map's padding follows it, one camera move)
             layoutBuilder: (current, previous) => Stack(
@@ -108,7 +122,7 @@ class WaitingSheet extends StatelessWidget {
               ],
             ),
           ),
-          if (chip != null) ...[
+          if (chip != null && header == null) ...[
             gap,
             Center(
               child: Container(
@@ -119,7 +133,7 @@ class WaitingSheet extends StatelessWidget {
             ),
           ],
           gap,
-          WaitingSteps(step: search.step, rtl: rtl),
+          WaitingSteps(step: step ?? search.step, rtl: rtl, labels: stepLabels, firstMissed: firstStepMissed),
           if (!accepted) ...[
             gap,
             Row(children: [
@@ -154,17 +168,23 @@ class WaitingSheet extends StatelessWidget {
 /// «أقرب كابتن · اللي بعده · كل الكباتن · قبول»: the bars up to [step] are
 /// blue; [step] 4 (accepted) lights them all.
 class WaitingSteps extends StatelessWidget {
-  const WaitingSteps({super.key, required this.step, this.rtl = true});
+  const WaitingSteps({super.key, required this.step, this.rtl = true, this.labels, this.firstMissed = false});
 
   final int step;
   final bool rtl;
+
+  /// Four words in place of the usual ones.
+  final List<String>? labels;
+
+  /// The first step's bar in pink: it did not take it.
+  final bool firstMissed;
 
   static const labelsAr = ['أقرب كابتن', 'اللي بعده', 'كل الكباتن', 'قبول'];
   static const labelsEn = ['Nearest', 'Next one', 'Everyone', 'Accepted'];
 
   @override
   Widget build(BuildContext context) {
-    final labels = rtl ? labelsAr : labelsEn;
+    final words = labels != null && labels!.length == 4 ? labels! : (rtl ? labelsAr : labelsEn);
     return Row(children: [
       for (var i = 0; i < 4; i++) ...[
         if (i > 0) const SizedBox(width: 6),
@@ -174,13 +194,17 @@ class WaitingSteps extends StatelessWidget {
               duration: const Duration(milliseconds: 600),
               height: 5,
               decoration: BoxDecoration(
-                color: i <= step ? _blue : const Color(0xffE3E9F2),
+                color: i == 0 && firstMissed
+                    ? const Color(0xffF9A8B4)
+                    : i <= step
+                        ? _blue
+                        : const Color(0xffE3E9F2),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              labels[i],
+              words[i],
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,

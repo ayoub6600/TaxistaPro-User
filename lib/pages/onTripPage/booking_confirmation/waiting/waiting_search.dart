@@ -17,7 +17,9 @@ library;
 
 import 'dart:math' as math;
 
-enum WaitingStage { turn, everyone, accepted }
+/// [choose] never comes from the server: the app shows it while the line waits for the rider to
+/// send his ride to his favourites («الكابتن المفضل أول», [WaitingSearch.choosing]).
+enum WaitingStage { turn, everyone, accepted, choose }
 
 /// Where a car is on the map, and where it heads (degrees).
 class WaitingCar {
@@ -61,6 +63,10 @@ class WaitingSearch {
 
   /// The contract this app reads; a newer one keeps today's screen.
   static const version = 1;
+
+  /// «لمين نبعتو طلبك؟»: nothing rings yet; [cars] are the favourites the map shows (their marks
+  /// are drawn by the favourites' own layer, the camera frames them with the rider).
+  const WaitingSearch.choosing({List<WaitingCar> cars = const []}) : this(stage: WaitingStage.choose, cars: cars);
 
   final WaitingStage stage;
 
@@ -152,13 +158,14 @@ class WaitingSearch {
         WaitingStage.turn => turn <= 1 ? 0 : 1,
         WaitingStage.everyone => 2,
         WaitingStage.accepted => 4,
+        WaitingStage.choose => 0,
       };
 
   /// The cars that ring now (pulsing circles).
   List<WaitingCar> get ringing => switch (stage) {
         WaitingStage.turn => [if (car != null) car!],
         WaitingStage.everyone => cars,
-        WaitingStage.accepted => const [],
+        WaitingStage.accepted || WaitingStage.choose => const [],
       };
 
   /// The cars shown dimmed.
@@ -170,6 +177,7 @@ class WaitingSearch {
         WaitingStage.turn => [if (car != null) car!],
         WaitingStage.everyone => cars.isNotEmpty ? cars : others,
         WaitingStage.accepted => [if (car != null) car!],
+        WaitingStage.choose => cars,
       };
 
   /// Changes when the camera should move (a new turn, everyone, more cars).
@@ -181,6 +189,7 @@ class WaitingSearch {
             : (rtl ? 'طلبك يرن عند الكابتن اللي بعده' : 'Ringing the next captain'),
         WaitingStage.everyone => rtl ? 'طلبك عند كل الكباتن القريبين' : 'All nearby captains see your request',
         WaitingStage.accepted => rtl ? 'قبل طلبك وجاي لك' : 'Accepted, on the way to you',
+        WaitingStage.choose => rtl ? 'لمين نبعتو طلبك؟' : 'Who gets your request?',
       };
 
   /// «على بعد 1.2 كم · يوصلك في 4 دقايق», «أول واحد يقبل ياخذ الرحلة»,
@@ -189,6 +198,7 @@ class WaitingSearch {
     if (stage == WaitingStage.everyone) {
       return rtl ? 'أول واحد يقبل ياخذ الرحلة' : 'The first to accept takes the ride';
     }
+    if (stage == WaitingStage.choose) return '';
     final k = km;
     final m = minutes;
     if (k == null || m == null) return '';

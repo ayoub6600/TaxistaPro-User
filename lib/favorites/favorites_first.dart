@@ -227,6 +227,7 @@ class FavoritesFirstController extends ChangeNotifier {
   List<FavPick> _picked = const [];
   final List<int> _selected = [];
   int? _left; // the seconds to choose, null when the line is not waiting
+  int _holdSeconds = 8;
   int _ringLeft = 0;
   bool _holdOver = false;
   bool _over = false;
@@ -254,6 +255,9 @@ class FavoritesFirstController extends ChangeNotifier {
   /// The seconds left to choose; null when the server is not holding the line (no countdown).
   int? get secondsLeft => _left;
   int get ringSecondsLeft => _ringLeft;
+
+  /// The whole time to choose (the ring around the seconds).
+  int get holdSeconds => _holdSeconds;
 
   /// The favourites still to add while the first one rings (two at most).
   List<FavCaptain> get addable => phase == FavPhase.ringing && canPick && maxPick > 0
@@ -386,6 +390,7 @@ class FavoritesFirstController extends ChangeNotifier {
       // shown, it means the moment is over (the line went on, a captain took it, or it was cancelled).
       if (_everShown) _over = true;
       _favorites = const [];
+      _selected.clear();
       _left = null;
       if (again == null || _everShown || ++_quietPolls > maxQuietPolls) {
         _close();
@@ -407,6 +412,8 @@ class FavoritesFirstController extends ChangeNotifier {
     _selected.removeWhere((id) => !_favorites.any((f) => f.id == id && !f.picked));
     final seconds = _int(d['seconds_left']) ?? 0;
     if (_picked.isEmpty && seconds > 0) {
+      // the whole time: what the server said first (later answers only count down)
+      if (_left == null || seconds > _holdSeconds) _holdSeconds = seconds;
       _left = seconds;
     } else if (_left != null && seconds <= 0 && _picked.isEmpty) {
       _holdOver = true; // the line went on: too late to choose
@@ -485,4 +492,84 @@ class FavoritesFirstController extends ChangeNotifier {
     _tick?.cancel();
     super.dispose();
   }
+}
+
+// ---------------------------------------------------------------- the words (board «أ»)
+
+/// The choice's title.
+const favoritesChoiceTitle = 'لمين نبعتو طلبك؟';
+
+/// Under the title: who is there, as the board says it («عندك زوز مفضلين متصلين قريب منك»,
+/// «محمد بعيد عليك، وعلي قريب», «محمد فاضي، وعلي في رحلة»).
+String favoritesChoiceSubtitle(List<FavCaptain> list) {
+  if (list.isEmpty) return '';
+  String kind(FavCaptain f) => f.busy ? 'busy' : (f.far ? 'far' : 'near');
+  if (list.length == 1) {
+    final f = list.first;
+    if (f.busy) return '${f.name} في رحلة توا';
+    if (f.far) return '${f.name} بعيد عليك شوية';
+    return f.nameHidden ? 'كابتنك المفضل متصل قريب منك' : 'عندك سائق مفضل متصل قريب منك';
+  }
+  if (list.length == 2 && !list.any((f) => f.nameHidden)) {
+    final by = {for (final f in list) kind(f): f};
+    if (by.length == 2) {
+      final near = by['near'], far = by['far'], busy = by['busy'];
+      if (far != null && near != null) return '${far.name} بعيد عليك، و${near.name} قريب';
+      if (near != null && busy != null) return '${near.name} فاضي، و${busy.name} في رحلة';
+      return '${far!.name} بعيد عليك، و${busy!.name} في رحلة';
+    }
+    if (by.keys.single == 'busy') return 'الاثنين في رحلة توا';
+    if (by.keys.single == 'far') return 'الاثنين بعاد عليك شوية';
+  }
+  final free = list.where((f) => !f.busy).length;
+  if (free == list.length) return list.length == 2 ? 'عندك زوز مفضلين متصلين قريب منك' : 'عندك ${list.length} مفضلين متصلين';
+  return 'عندك ${list.length} مفضلين، ${free == 0 ? 'كلهم في رحلة' : '$free منهم فاضيين'}';
+}
+
+/// «اختار واحد أو الاثنين · تقدر تختار من الخريطة كمان» (the second part in blue).
+List<String> favoritesChoiceHint(int count, int maxPick) => count <= 1 || maxPick <= 1
+    ? ['اختار سائقك المفضل', 'تقدر تختاره من الخريطة كمان']
+    : ['اختار واحد أو الاثنين', 'تقدر تختار من الخريطة كمان'];
+
+/// While they ring: «يرن عند محمد وعلي…».
+String favoritesRingingTitle(List<FavPick> ringing) => 'يرن عند ${favoriteNames(ringing)}…';
+
+String favoritesRingingSubtitle(List<FavPick> ringing) {
+  if (ringing.length >= 2) return 'مع بعض · اللي يقبل الأول ياخذ الطلب';
+  if (ringing.isNotEmpty && ringing.first.busy) return 'في رحلة · لو قبل، يجيك بعد ما يكمّل رحلته';
+  return 'لو ما قبلش، نبعتوه للأقرب على طول';
+}
+
+/// They did not take it: «ما قبلوش، بعتناه للأقرب».
+String favoritesMissedTitle(List<FavPick> picked) => picked.length >= 2 ? 'ما قبلوش، بعتناه للأقرب' : 'ما قبلش، بعتناه للأقرب';
+
+/// «طلبك يرن عند أقرب كابتن · على بعد 1.2 كم».
+String favoritesMissedSubtitle(double? km) =>
+    km == null ? 'طلبك يرن عند أقرب كابتن' : 'طلبك يرن عند أقرب كابتن · على بعد ${waitingKm(km)} كم';
+
+/// A favourite on a trip took it as his next ride: «علي قبل، يجيك بعد رحلته».
+String favoritesAcceptedTitle(FavPick pick) => pick.busy ? '${pick.name} قبل، يجيك بعد رحلته' : '${pick.name} قبل طلبك';
+
+/// The bubble over the ringing car: «⭐ محمد · يرن عنده 14 ث», «⭐ يرن عند الاثنين · 14 ث».
+String favoritesBubble(List<FavPick> ringing, int secondsLeft) => ringing.length >= 2
+    ? '⭐ يرن عند الاثنين · $secondsLeft ث'
+    : '⭐ ${ringing.isEmpty ? FavoritesFirst.hiddenName : ringing.first.name} · يرن عنده $secondsLeft ث';
+
+/// The map's label over a favourite's car: «⭐ محمد», «⭐ علي · في رحلة»; the star alone when the
+/// captain hid his name from the map.
+String favoritesMapLabel(FavCaptain f) {
+  final who = f.nameHidden || f.firstName == null ? '⭐' : '⭐ ${f.firstName}';
+  return f.busy ? '$who · في رحلة' : who;
+}
+
+/// The rider's card once his favourite on a trip took the ride as his next one (the ride's
+/// `next_driver` with `favorite`): «⭐ علي قبل، يجيك بعد رحلته»; null for any other next driver.
+List<String>? favoriteNextDriverLines(Map? next) {
+  if (next == null || !_bool(next['favorite'])) return null;
+  final first = _text(next['name'])?.split(RegExp(r'\s+')).first;
+  final eta = _int(next['eta_minutes']);
+  return [
+    '⭐ ${first ?? FavoritesFirst.hiddenName} قبل، يجيك بعد رحلته',
+    eta != null && eta > 0 ? 'يكمّل رحلته ويوصلك في حوالي ${waitingMinutes(eta)}' : 'يكمّل رحلته وبعدها يجيك',
+  ];
 }

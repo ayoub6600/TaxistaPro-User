@@ -32,6 +32,12 @@ class WaitingTurnsScreen extends StatefulWidget {
     this.clock = DateTime.now,
     this.animate = true,
     this.phase = 0.35,
+    this.header,
+    this.stepLabels,
+    this.step,
+    this.firstStepMissed = false,
+    this.bubble,
+    this.mapMarks,
   });
 
   final WaitingSearch search;
@@ -51,6 +57,16 @@ class WaitingTurnsScreen extends StatefulWidget {
   final DateTime Function() clock;
   final bool animate;
   final double phase;
+
+  /// «الكابتن المفضل أول»: the sheet's top in place of its title, the bar's words and step, the first
+  /// step in pink when the favourites did not take it, the words over the ringing car, and the
+  /// favourites' cars to tick on the map (drawn above the map, so they take taps).
+  final Widget? header;
+  final List<String>? stepLabels;
+  final int? step;
+  final bool firstStepMissed;
+  final String Function(int secondsLeft)? bubble;
+  final Widget Function(MapView view)? mapMarks;
 
   /// The places the camera shows for [search]: the rider and the ringing car,
   /// every car that has it, or the winner (else the dimmed ones, else the rider).
@@ -99,7 +115,11 @@ class _WaitingTurnsScreenState extends State<WaitingTurnsScreen> {
     _framed = key;
     // a turn or the accept: the two places with the streets and the dimmed cars around them (the board shows them
     // at about a third of the free map); everyone: the map zooms out to every car that has it
-    final fill = widget.search.stage == WaitingStage.everyone ? 0.85 : 0.3;
+    final fill = switch (widget.search.stage) {
+      WaitingStage.everyone => 0.85,
+      WaitingStage.choose => 0.6, // the favourites' cars and their names, around the rider
+      _ => 0.3,
+    };
     widget.onCamera!(fitCamera(points, size, widget.mapPadding, fill: fill));
   }
 
@@ -122,8 +142,18 @@ class _WaitingTurnsScreenState extends State<WaitingTurnsScreen> {
               clock: widget.clock,
               animate: widget.animate,
               phase: widget.phase,
+              bubble: widget.bubble,
             ),
           ),
+          if (widget.mapMarks != null)
+            Positioned.fill(
+              child: ValueListenableBuilder<CameraPosition?>(
+                valueListenable: widget.camera,
+                builder: (context, camera, _) => camera == null
+                    ? const SizedBox.shrink()
+                    : widget.mapMarks!(MapView(camera: camera, size: size, padding: widget.mapPadding)),
+              ),
+            ),
           Positioned(
             top: safe.top + 10,
             left: 16,
@@ -154,6 +184,10 @@ class _WaitingTurnsScreenState extends State<WaitingTurnsScreen> {
                 onCancel: widget.onCancel,
                 games: widget.games,
                 bottomInset: safe.bottom,
+                header: widget.header,
+                stepLabels: widget.stepLabels,
+                step: widget.step,
+                firstStepMissed: widget.firstStepMissed,
               ),
             ),
           ),
