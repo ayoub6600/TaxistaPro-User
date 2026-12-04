@@ -55,6 +55,7 @@ import '../../community/favorite_driver_choice.dart';
 import '../../growth/gift_widgets.dart';
 import '../../supply/far_captains_panel.dart';
 import '../../supply/supply_api.dart';
+import '../../supply/home_captains.dart' show homeFavorites;
 import '../../favorites/favorites_first.dart';
 import '../../favorites/favorites_first_card.dart';
 import '../../styles/styles.dart';

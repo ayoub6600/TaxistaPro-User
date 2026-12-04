@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../community/community_api.dart' as community;
+import '../favorites/favorites_first.dart' show FavCaptain;
 import 'supply_api.dart';
 
 const _navy = Color(0xff0D1B3E);
@@ -10,6 +12,10 @@ const _muted = Color(0xff66748F);
 
 /// What the server says about captains around the home map's pin (null = off or unknown).
 final ValueNotifier<Map<String, dynamic>?> homeCaptainsInfo = ValueNotifier(null);
+
+/// «الكابتن المفضل أول»: the rider's favourites around the pin (map-around `favorites`), each with a
+/// star on the home map; null while the city has it off (then the booking's heart picker stays).
+final ValueNotifier<List<FavCaptain>?> homeFavorites = ValueNotifier(null);
 
 /// The real cars drawn near the pin right now (the map keeps it up to date).
 final ValueNotifier<int> homeNearCars = ValueNotifier(-1);
@@ -38,6 +44,14 @@ class HomeCaptainsLoader {
     final d = await (api ?? SupplyApi.mapAround)(lat, lng);
     if (d == null || d.containsKey('_error')) return;
     homeCaptainsInfo.value = d['enabled'] == true ? d : null;
+    // the favourites come even when the city's car map is off
+    final favorites = d['favorites'];
+    homeFavorites.value = favorites is List ? favorites.map(FavCaptain.from).whereType<FavCaptain>().toList(growable: false) : null;
+    if (favorites is List) {
+      // the choice is made after booking now (owner 2026-12-04): nothing chosen before it
+      community.chosenFavoriteDriverIds.clear();
+      community.chosenFavoriteDriverId = null;
+    }
   }
 
   static double _km(double a, double b, double c, double d) {

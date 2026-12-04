@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show CameraPosition, LatLng;
+import 'package:google_maps_flutter/google_maps_flutter.dart' show CameraPosition, LatLng, Marker, MarkerId;
+import 'package:taxista/community/community_api.dart' show chosenFavoriteDriverIds;
+import 'package:taxista/favorites/favorite_map_pins.dart';
 import 'package:taxista/favorites/favorites_first.dart';
 import 'package:taxista/favorites/favorites_first_card.dart';
 import 'package:taxista/pages/onTripPage/booking_confirmation/waiting/waiting_screen.dart';
 import 'package:taxista/pages/onTripPage/booking_confirmation/waiting/waiting_search.dart';
 import 'package:taxista/pages/onTripPage/booking_confirmation/waiting/waiting_sheet.dart';
+import 'package:taxista/supply/home_captains.dart';
 
 /// «الكابتن المفضل أول» (board «أ» approved 2026-12-04): what request/{id}/favorites turns into on the
 /// waiting screen: the choice for 8 s, one or two favourites, far and busy ones, hidden names, the
@@ -482,6 +485,56 @@ void main() {
       expect(s.framed, hasLength(1));
       expect(s.step, 0);
       expect(WaitingSearch.fromRtdb({'v': 1, 'stage': 'choose'}), isNull, reason: 'never from the server');
+    });
+  });
+
+  group('the home map', () {
+    test('map-around: the favourites come even with the car map off; the heart picker\'s choice is dropped', () async {
+      chosenFavoriteDriverIds.add(11);
+      await HomeCaptainsLoader.around(32.37, 15.09, api: (_, __) async => {
+            'enabled': false,
+            'favorites': [
+              {'driver_id': 11, 'star': true, 'first_name': 'محمد', 'name_hidden': false, 'busy': false, 'free_in_minutes': null, 'busy_text': null, 'lat': 32.38, 'lng': 15.09},
+              {'driver_id': 14, 'star': true, 'first_name': null, 'name_hidden': true, 'busy': true, 'free_in_minutes': 6, 'busy_text': 'في رحلة · باقي له حوالي 6 دقائق', 'lat': 32.36, 'lng': 15.08},
+            ],
+          });
+      expect(homeCaptainsInfo.value, isNull);
+      expect(homeFavorites.value, hasLength(2));
+      expect(chosenFavoriteDriverIds, isEmpty, reason: 'the choice is made after booking where this is on');
+      final busy = homeFavorites.value![1];
+      expect(FavoriteStarPin.lines(homeFavorites.value![0]), ['⭐ محمد']);
+      expect(FavoriteStarPin.lines(busy), ['⭐ · في رحلة', 'باقي له حوالي 6 دقائق'], reason: 'the star alone: he hid his name');
+      final anchor = FavoriteStarPin.anchorY(FavoriteStarPin.lines(busy));
+      expect(anchor, inExclusiveRange(0.5, 1.0), reason: 'the car is in the ring under the label');
+
+      // switched off in this city: no stars, and the heart picker is back
+      await HomeCaptainsLoader.around(32.50, 15.09, api: (_, __) async => {'enabled': false});
+      expect(homeFavorites.value, isNull);
+    });
+
+    testWidgets('the star takes the place of his car, at the same spot; a busy one at the server\'s place', (t) async {
+      final favorites = [
+        FavCaptain.from({'driver_id': 11, 'first_name': 'محمد', 'busy': false, 'lat': 32.38, 'lng': 15.09})!,
+        FavCaptain.from({'driver_id': 14, 'first_name': 'خالد', 'busy': true, 'busy_text': 'في رحلة', 'lat': 32.36, 'lng': 15.08})!,
+      ];
+      final base = {
+        const Marker(markerId: MarkerId('car#11#taxi'), position: LatLng(32.3811, 15.0911)),
+        const Marker(markerId: MarkerId('car#20#taxi'), position: LatLng(32.39, 15.10)),
+        const Marker(markerId: MarkerId('pickup'), position: _pickup),
+      };
+      await t.runAsync(() async {
+        // (the pictures are made for real: outside the test's fake clock)
+        expect(FavoriteMapPins.merge(base, favorites, 3), base, reason: 'nothing changes until the pictures are made');
+        for (var i = 0; i < 50 && FavoriteMapPins.markers(favorites, base, 3).length < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      final merged = FavoriteMapPins.merge(base, favorites, 3);
+      final ids = merged.map((m) => m.markerId.value).toSet();
+      expect(ids, {'car#20#taxi', 'pickup', 'fav#11', 'fav#14'});
+      expect(merged.firstWhere((m) => m.markerId.value == 'fav#11').position, const LatLng(32.3811, 15.0911));
+      expect(merged.firstWhere((m) => m.markerId.value == 'fav#14').position, const LatLng(32.36, 15.08));
+      expect(FavoriteMapPins.merge(base, null, 3), base);
     });
   });
 }
