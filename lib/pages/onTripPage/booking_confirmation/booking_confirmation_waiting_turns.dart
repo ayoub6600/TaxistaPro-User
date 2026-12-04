@@ -54,7 +54,8 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
     final current = _fav;
     if (current != null && current.rideId == rideId) return current;
     current?.dispose();
-    return _fav = FavoritesFirstController(rideId, loader: SupplyApi.favorites, picker: SupplyApi.pickFavorites);
+    return _fav = FavoritesFirstController(rideId,
+        loader: SupplyApi.favorites, picker: SupplyApi.pickFavorites, skipper: SupplyApi.skipFavorites);
   }
 
   FavoritesFirstController? get _favShown {

@@ -207,17 +207,21 @@ enum FavPhase {
 
 typedef FavLoader = Future<Map<String, dynamic>?> Function(String rideId);
 typedef FavPicker = Future<Map<String, dynamic>?> Function(String rideId, List<int> driverIds);
+typedef FavSkipper = Future<void> Function(String rideId);
 
 /// The rider's favourites for one searching ride: asks the server when it says to (`ask_again_in`),
 /// counts the seconds down on the phone, keeps what he ticked (two at most) and sends it.
 class FavoritesFirstController extends ChangeNotifier {
-  FavoritesFirstController(this.rideId, {required this.loader, required this.picker, bool start = true}) {
+  FavoritesFirstController(this.rideId, {required this.loader, required this.picker, this.skipper, bool start = true}) {
     if (start) unawaited(refresh());
   }
 
   final String rideId;
   final FavLoader loader;
   final FavPicker picker;
+
+  /// «لا، للأقرب» on the server (null: the card only goes, the line waits out its seconds)
+  final FavSkipper? skipper;
 
   /// How long to keep asking a server that has shown nothing yet (the search may not have started).
   static const maxQuietPolls = 10;
@@ -297,12 +301,15 @@ class FavoritesFirstController extends ChangeNotifier {
     return true;
   }
 
-  /// «لا، للأقرب»: the card goes; the server sends it to the nearest when its seconds are over.
+  /// «لا، للأقرب»: the card goes and the server sends it to the nearest now (a server without the
+  /// skip sends it when its seconds are over).
   void dismiss() {
+    final waiting = _left != null && _picked.isEmpty;
     _dismissed = true;
     _selected.clear();
     _close();
     notifyListeners();
+    if (waiting && skipper != null) unawaited(skipper!(rideId));
   }
 
   /// «ابعث للمحدد»: the ticked ones, nearest first.

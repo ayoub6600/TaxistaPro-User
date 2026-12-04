@@ -338,12 +338,14 @@ void main() {
       final server = _Server([
         _choice([_mohamed]),
       ]);
-      final c = FavoritesFirstController('r5', loader: server.load, picker: server.pick);
+      final skipped = <String>[];
+      final c = FavoritesFirstController('r5', loader: server.load, picker: server.pick, skipper: (id) async => skipped.add(id));
       await t.pumpWidget(_sheet(c));
       await t.pump();
       await t.tap(find.text('لا، للأقرب'));
       await t.pump();
       expect(find.text('ابعث للمحدد'), findsNothing);
+      expect(skipped, ['r5'], reason: 'the server sends it to the nearest now, not after the rest of the 8 s');
       final asked = server.gets;
       await t.pump(const Duration(seconds: 10));
       expect(server.gets, asked);
