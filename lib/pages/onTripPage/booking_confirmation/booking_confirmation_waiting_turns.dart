@@ -27,6 +27,9 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
   Timer? _waitingHoldTimer;
   AudioPlayer? _waitingAudio;
 
+  /// «الكابتن المفضل أول»: the rider's favourites for the ride that searches now (one at a time)
+  FavoritesFirstController? _fav;
+
   @override
   bool get _waitingTurnsOn => _waitingRideId != null;
 
@@ -39,8 +42,37 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
   /// the screen this ride already has (no flash of the old one).
   WaitingSearch? _waitingSearchFrom(String rideId, AsyncSnapshot<DatabaseEvent> snapshot) {
     if (OffersV2.activeFor(userRequestData, userDetails)) return null;
-    if (!snapshot.hasData) return _waitingRideId == rideId ? _waitingLast : null;
+    // (the favourites' choice is the app's own screen, not the server's: never kept for it)
+    if (!snapshot.hasData) return _waitingRideId == rideId && _waitingLast?.stage != WaitingStage.choose ? _waitingLast : null;
     return WaitingSearch.fromRtdb(snapshot.data!.snapshot.value);
+  }
+
+  /// the favourites of [rideId] (asked once per ride; the controller stops asking by itself). None for
+  /// a ride with offers: «واحد واحد» only.
+  FavoritesFirstController? _favoritesFor(String rideId) {
+    if (OffersV2.activeFor(userRequestData, userDetails)) return null;
+    final current = _fav;
+    if (current != null && current.rideId == rideId) return current;
+    current?.dispose();
+    return _fav = FavoritesFirstController(rideId, loader: SupplyApi.favorites, picker: SupplyApi.pickFavorites);
+  }
+
+  FavoritesFirstController? get _favShown {
+    final c = _fav;
+    return c != null && c.rideId == _waitingRideId ? c : null;
+  }
+
+  /// No search child from the server yet: while the line waits for his choice (or a favourite on a trip
+  /// has it as his next ride) the waiting screen shows the choice over the map, with the favourites' cars.
+  WaitingSearch? _favoritesSearch(FavoritesFirstController? fav) {
+    if (fav == null) return null;
+    final phase = fav.phase;
+    if (phase != FavPhase.choosing && phase != FavPhase.ringing && phase != FavPhase.accepted) return null;
+    final shown = phase == FavPhase.choosing ? fav.favorites : fav.favorites.where((f) => fav.picked.any((p) => p.id == f.id));
+    return WaitingSearch.choosing(cars: [
+      for (final f in shown)
+        if (f.placed && !f.far) WaitingCar(f.lat!, f.lng!),
+    ]);
   }
 
   /// the searching overlay for a ride the server shows turns for
@@ -106,6 +138,11 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
     if (!accepted) RideGamesHost.sync(context);
     // a round going on when a captain accepts stays on screen
     final games = RideGamesHost.enabledWhileSearching && (!accepted || RideGamesHost.boxOpen);
+    // «الكابتن المفضل أول»: his favourites are part of this search
+    final fav = _favShown;
+    final favPhase = fav?.phase ?? FavPhase.none;
+    final ringing = fav == null ? const <FavPick>[] : fav.picked.where((p) => p.ringing).toList();
+    final favTurn = favPhase == FavPhase.ringing && search.stage == WaitingStage.turn;
     return WaitingTurnsScreen(
       key: _waitingKey,
       search: search,
@@ -123,6 +160,23 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
       games: games ? _waitingGames(media) : null,
       onSheetHeight: _onWaitingSheetHeight,
       onCamera: _moveWaitingCamera,
+      header: accepted
+          ? null
+          : favoritesSheetHeader(fav, nearestKm: search.km, nearestRings: search.stage == WaitingStage.turn && search.turn <= 1),
+      stepLabels: favPhase == FavPhase.none ? null : (rtl ? FavoritesFirst.stepLabels : FavoritesFirst.stepLabelsEn),
+      step: favPhase == FavPhase.none
+          ? null
+          : switch (search.stage) {
+              WaitingStage.choose => 0,
+              WaitingStage.turn => favTurn ? 0 : 1,
+              WaitingStage.everyone => 2,
+              WaitingStage.accepted => 4,
+            },
+      firstStepMissed: favPhase == FavPhase.missed,
+      bubble: favTurn && ringing.isNotEmpty ? (left) => favoritesBubble(ringing, left) : null,
+      mapMarks: fav != null && search.stage == WaitingStage.choose
+          ? (view) => FavoritesMapMarks(controller: fav, view: view)
+          : null,
     );
   }
 
@@ -229,6 +283,8 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
 
   @override
   void dispose() {
+    _fav?.dispose();
+    _fav = null;
     _waitingHoldTimer?.cancel();
     _waitingCamera.dispose();
     final audio = _waitingAudio;

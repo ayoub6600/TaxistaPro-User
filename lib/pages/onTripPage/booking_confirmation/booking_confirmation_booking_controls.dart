@@ -64,8 +64,10 @@ mixin _BookingConfirmationBookingControls
       ),
       child: Column(
         children: [
-          // "سواقيني": a favourite driver free and near for this car type (ride now only)
-          if (choosenTransportType == 0 &&
+          // "سواقيني": a favourite driver free and near for this car type (ride now only). Where
+          // «الكابتن المفضل أول» is on, the rider chooses after booking instead (owner 2026-12-04)
+          if (homeFavorites.value == null &&
+              choosenTransportType == 0 &&
               widget.type != 1 &&
               isOutStation != true &&
               choosenVehicle != null &&

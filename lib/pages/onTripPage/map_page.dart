@@ -28,6 +28,8 @@ import 'package:vector_math/vector_math.dart' as vector;
 
 import '../../functions/functions.dart';
 import '../../supply/home_captains.dart';
+import '../../favorites/favorites_first.dart' show FavCaptain;
+import '../../favorites/favorite_map_pins.dart';
 import '../../supply/map_privacy.dart';
 import '../../functions/api_guard.dart';
 import '../../functions/live_queries.dart';

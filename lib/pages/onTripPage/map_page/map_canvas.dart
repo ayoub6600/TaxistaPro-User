@@ -220,7 +220,10 @@ extension _MapCanvas on _MapsState {
                 valueListenable: ServiceZones.polygons,
                 builder: (context, _, __) => StreamBuilder<List<Marker>>(
                 stream: carMarkerStream,
-                builder: (context, snapshot) {
+                builder: (context, snapshot) => ListenableBuilder(
+                // «الكابتن المفضل أول»: the stars over his favourites' cars
+                listenable: Listenable.merge([homeFavorites, FavoriteMapPins.ready]),
+                builder: (context, _) {
                   return GoogleMap(
                     onMapCreated: _onMapCreated,
                     compassEnabled: false,
@@ -244,14 +247,15 @@ extension _MapCanvas on _MapsState {
                     minMaxZoomPreference: const MinMaxZoomPreference(8.0, 20.0),
                     myLocationButtonEnabled: false,
                     // the cars, and the mascot on the pickup (the phone's place on the home screen)
-                    markers: _withPickupMarker(myMarkers.whereType<Marker>()),
+                    markers: FavoriteMapPins.merge(_withPickupMarker(myMarkers.whereType<Marker>()),
+                        homeFavorites.value, MediaQuery.devicePixelRatioOf(context)),
                     // where Taxista works (the market's zones), drawn softly under everything else
                     polygons: ServiceZones.polygons.value,
                     buildingsEnabled: false,
                     zoomControlsEnabled: false,
                     myLocationEnabled: true,
                   );
-                }));
+                })));
           }
           return StreamBuilder<List<Marker>>(
               stream: carMarkerStream,
@@ -331,6 +335,13 @@ extension _MapCanvas on _MapsState {
                           .values
                           .toList(),
                     ),
+                    ValueListenableBuilder<List<FavCaptain>?>(
+                      valueListenable: homeFavorites,
+                      builder: (context, favorites, _) => fm.MarkerLayer(markers: [
+                        for (final f in favorites ?? const <FavCaptain>[])
+                          if (f.placed) _favoriteStar(f),
+                      ]),
+                    ),
                     if (_pickupMarkerPoint != null)
                       fm.MarkerLayer(markers: [
                         fm.Marker(
@@ -353,6 +364,22 @@ extension _MapCanvas on _MapsState {
               });
         },
       ),
+    );
+  }
+
+  /// «الكابتن المفضل أول» on the OpenStreetMap map: over his car (drawn above its point, 50 high: the
+  /// ring's middle sits 25 above the pin's foot, so the foot goes on the point), or the pin's own car
+  /// at the server's place when on a trip or not drawn.
+  fm.Marker _favoriteStar(FavCaptain f) {
+    final car = FavoriteMapPins.carOf(f, myMarkers.whereType<Marker>());
+    final lines = FavoriteStarPin.lines(f);
+    final size = FavoriteStarPin.measure(lines);
+    return fm.Marker(
+      point: car == null ? fmlt.LatLng(f.lat!, f.lng!) : fmlt.LatLng(car.position.latitude, car.position.longitude),
+      width: size.width,
+      height: size.height,
+      alignment: car == null ? Alignment(0, 1 - 2 * FavoriteStarPin.anchorY(lines)) : Alignment.topCenter,
+      child: FavoriteStarPinWidget(captain: f, drawCar: car == null),
     );
   }
 }
