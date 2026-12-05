@@ -9,7 +9,8 @@ const _green = Color(0xff16A34A);
 const _muted = Color(0xff55678A);
 
 /// The sheet of the waiting screen (board approved 2026-12-03): whose phone
-/// rings, how far he is, the 4-step bar, the price, «إلغاء» and the games.
+/// rings, how far he is, the 4-step bar, the price and the games. «إلغاء» lives
+/// behind «⋮» at the top (owner 2026-12-05), so the price takes the full width.
 /// After the accept: «قبل طلبك وجاي لك» and the line that the captain's
 /// details come next.
 class WaitingSheet extends StatelessWidget {
@@ -18,7 +19,7 @@ class WaitingSheet extends StatelessWidget {
     required this.search,
     this.rtl = true,
     this.price,
-    this.onCancel,
+    this.onMore,
     this.games,
     this.bottomInset = 0,
     this.header,
@@ -42,7 +43,9 @@ class WaitingSheet extends StatelessWidget {
 
   /// «10.00 LYD», ready to show; null hides the price card.
   final String? price;
-  final VoidCallback? onCancel;
+
+  /// «⋮» at the top of the sheet: the request's menu («إلغاء الطلب»). Null, or accepted: no button.
+  final VoidCallback? onMore;
 
   /// «العب وأنت تستنى» (the button, or the open game box).
   final Widget? games;
@@ -76,52 +79,61 @@ class WaitingSheet extends StatelessWidget {
             ),
           ),
           gap,
-          header ?? AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            // the sheet takes the new title's height at once (the map's padding follows it, one camera move)
-            layoutBuilder: (current, previous) => Stack(
-              alignment: AlignmentDirectional.topStart,
-              children: [
-                for (final child in previous) Positioned(top: 0, left: 0, right: 0, child: child),
-                if (current != null) current,
-              ],
-            ),
-            child: Row(
-              key: ValueKey('${search.stage.name}:${search.turn}'),
-              children: [
-                if (accepted) ...[
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: const BoxDecoration(color: Color(0xffDCFCE7), shape: BoxShape.circle),
-                    child: const Icon(Icons.check_rounded, color: _green, size: 26),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        search.title(rtl: rtl),
-                        style: GoogleFonts.cairo(color: _navy, fontSize: 23, fontWeight: FontWeight.w900, height: 1.35),
-                      ),
-                      if (subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.cairo(color: _muted, fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ],
-                  ),
+          // the title (or the favourites' header), «⋮» at its end
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: header ?? AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                // the sheet takes the new title's height at once (the map's padding follows it, one camera move)
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: AlignmentDirectional.topStart,
+                  children: [
+                    for (final child in previous) Positioned(top: 0, left: 0, right: 0, child: child),
+                    if (current != null) current,
+                  ],
                 ),
-              ],
+                child: Row(
+                  key: ValueKey('${search.stage.name}:${search.turn}'),
+                  children: [
+                    if (accepted) ...[
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(color: Color(0xffDCFCE7), shape: BoxShape.circle),
+                        child: const Icon(Icons.check_rounded, color: _green, size: 26),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            search.title(rtl: rtl),
+                            style: GoogleFonts.cairo(color: _navy, fontSize: 23, fontWeight: FontWeight.w900, height: 1.35),
+                          ),
+                          if (subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cairo(color: _muted, fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            if (!accepted && onMore != null) ...[
+              const SizedBox(width: 8),
+              _MoreButton(rtl: rtl, onTap: onMore!),
+            ],
+          ]),
           if (chip != null && header == null) ...[
             gap,
             Center(
@@ -134,18 +146,9 @@ class WaitingSheet extends StatelessWidget {
           ],
           gap,
           WaitingSteps(step: step ?? search.step, rtl: rtl, labels: stepLabels, firstMissed: firstStepMissed),
-          if (!accepted) ...[
+          if (!accepted && price != null) ...[
             gap,
-            Row(children: [
-              if (price != null) ...[
-                Expanded(child: _PriceCard(price: price!, rtl: rtl)),
-                const SizedBox(width: 10),
-              ],
-              if (price == null)
-                Expanded(child: _CancelButton(rtl: rtl, onTap: onCancel))
-              else
-                _CancelButton(rtl: rtl, onTap: onCancel),
-            ]),
+            _PriceCard(price: price!, rtl: rtl),
           ],
           if (accepted) ...[
             gap,
@@ -257,34 +260,27 @@ class _PriceCard extends StatelessWidget {
       );
 }
 
-class _CancelButton extends StatelessWidget {
-  const _CancelButton({required this.rtl, required this.onTap});
+/// «⋮»: the request's menu (owner 2026-12-05: «إلغاء» moved here from the price row).
+class _MoreButton extends StatelessWidget {
+  const _MoreButton({required this.rtl, required this.onTap});
 
   final bool rtl;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
+        label: rtl ? 'خيارات الطلب' : 'Request options',
         child: Material(
-          color: const Color(0xffFFF5F5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xffF3C9C9)),
-          ),
+          color: const Color(0xffF3F7FE),
+          shape: const CircleBorder(side: BorderSide(color: Color(0xffDCE7FB))),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            key: const ValueKey('waiting-more'),
+            customBorder: const CircleBorder(),
             onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(rtl ? 'إلغاء' : 'Cancel',
-                      style: GoogleFonts.cairo(color: const Color(0xffB42318), fontSize: 14, fontWeight: FontWeight.w800)),
-                ),
-              ),
+            child: const SizedBox.square(
+              dimension: 40,
+              child: Center(child: Icon(Icons.more_vert_rounded, color: _navy, size: 22)),
             ),
           ),
         ),

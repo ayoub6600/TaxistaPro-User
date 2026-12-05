@@ -197,6 +197,7 @@ mixin _BookingConfirmationActiveRide
                                   controller: RideGamesHost.controller,
                                   height: (media.height * 0.24).clamp(150.0, 230.0).toDouble(),
                                   onClose: () => setState(() => RideGamesHost.boxOpen = false),
+                                  cornerColor: page, // the sheet around it
                                 )
                               : PlayWhileWaitingButton(
                                   label: 'العب وأنت تستنى السائق',

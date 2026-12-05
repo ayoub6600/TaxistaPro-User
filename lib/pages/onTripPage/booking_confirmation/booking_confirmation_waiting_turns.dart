@@ -77,8 +77,7 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
   }
 
   /// the searching overlay for a ride the server shows turns for
-  Widget _buildWaitingTurns(Size media, String rideId, WaitingSearch search,
-      {VoidCallback? onMenu, VoidCallback? onCancel}) {
+  Widget _buildWaitingTurns(Size media, String rideId, WaitingSearch search, {VoidCallback? onMenu}) {
     if (_waitingRideId != rideId) {
       _endWaitingTurns();
       _waitingRideId = rideId;
@@ -96,7 +95,7 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
     if (search.stage == WaitingStage.accepted) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _startWaitingHold());
     }
-    return _waitingScreen(media, search, onMenu: onMenu, onCancel: onCancel);
+    return _waitingScreen(media, search, onMenu: onMenu);
   }
 
   /// accepted: the same screen for about 2 s (green ring, the line, «قبل طلبك وجاي لك»), then the captain's details
@@ -130,7 +129,7 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
       !RideGamesHost.boxOpen &&
       DateTime.now().difference(_waitingAcceptedAt!) < _waitingHold;
 
-  Widget _waitingScreen(Size media, WaitingSearch search, {VoidCallback? onMenu, VoidCallback? onCancel}) {
+  Widget _waitingScreen(Size media, WaitingSearch search, {VoidCallback? onMenu}) {
     final rtl = languageDirection == 'rtl';
     final accepted = search.stage == WaitingStage.accepted;
     final fare = _resolveRideFare(userRequestData);
@@ -157,7 +156,8 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
       price: fare == null ? null : moneyText(fare.value, fare.currency, arabic: rtl),
       onMenu: onMenu,
       onSupport: () => guardedPush(context, MaterialPageRoute(builder: (_) => const SupportPage())),
-      onCancel: onCancel,
+      // «⋮» on the sheet opens the same menu as the map's button: «إلغاء الطلب» (owner 2026-12-05)
+      onMore: onMenu,
       games: games ? _waitingGames(media) : null,
       onSheetHeight: _onWaitingSheetHeight,
       onCamera: _moveWaitingCamera,

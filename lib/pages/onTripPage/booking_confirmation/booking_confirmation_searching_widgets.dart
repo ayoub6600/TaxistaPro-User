@@ -378,6 +378,7 @@ class _SearchingDriverOverlayState extends State<_SearchingDriverOverlay>
                         controller: RideGamesHost.controller,
                         height: gamesBox,
                         onClose: () => setState(() => RideGamesHost.boxOpen = false),
+                        cornerColor: page, // the sheet around it
                       )
                     else
                       PlayWhileWaitingButton(
