@@ -22,6 +22,7 @@ import 'live_activity.dart';
 import '../pages/recurring/recurring_rides_page.dart' show RecurringLink;
 import 'support_chat_link.dart';
 import '../trips/destination_change.dart' show DestinationChangeState;
+import '../trips/mid_stops.dart' show StopsPush;
 import '../trips/driver_changed.dart' show DriverChangePush;
 import '../contests/contests_pages.dart' show ContestLink;
 import '../posts/posts_pages.dart' show PostLink;
@@ -105,6 +106,8 @@ Future<void> syncDeviceToken({String? token, bool force = false}) async {
           ...RecurringPush.features,
           RideOfferPush.feature,
           FavoritesFirst.feature,
+          // «وقفة في النص» (the captain's stop is answered here) and «رحلة مفتوحة» step by step
+          ...StopsPush.features,
           if (live['live_activity'] == true) LiveActivity.feature,
         ],
         // iPhone 17.2+: Apple's push-to-start token for the lock-screen card «مشوارك غدًا»
@@ -355,6 +358,10 @@ Future<void> initMessaging() async {
     if (message.data['push_type'].toString() == 'destination_change' && userRequestData.isNotEmpty) {
       DestinationChangeState.reload('${userRequestData['id']}');
     }
+    // «وقفة في النص» / «رحلة مفتوحة»: the stop card, the next place, the long-ride note come with the ride
+    if (StopsPush.isCurrent(message.data, userRequestData)) {
+      unawaited(StopsPush.apply(message.data, () => refreshUserRequestState()));
+    }
     // «الكابتن دفع عنك»: the ride screen's errand card shows the amount once the ride is read again
     if (ErrandPush.isCurrent(message.data, userRequestData)) unawaited(Future(() => getUserDetails()));
     if (notification != null) {
@@ -426,6 +433,10 @@ Future<void> initMessaging() async {
     // «تعديل الوجهة»: the captain changed the destination; the rider answers on the ride screen
     if (message.data['push_type'].toString() == 'destination_change' && userRequestData.isNotEmpty) {
       DestinationChangeState.reload('${userRequestData['id']}');
+    }
+    // «وقفة في النص» / «رحلة مفتوحة»: the stop card, the next place, the long-ride note come with the ride
+    if (StopsPush.isCurrent(message.data, userRequestData)) {
+      unawaited(StopsPush.apply(message.data, () => refreshUserRequestState()));
     }
   });
 }

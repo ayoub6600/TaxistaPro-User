@@ -54,7 +54,13 @@ mixin _BookingConfirmationMarkerSnapshots
                   ),
                   const SizedBox(height: 10),
                   _buildMarkerIcon(media, pickup: false),
-                ] else
+                ] else if (addressList[i].id.startsWith('mid-'))
+                  // «وقفة في النص»: the orange numbered dot
+                  MidStopDot(
+                    label: '${addressList.where((a) => a.id.startsWith('mid-')).toList().indexOf(addressList[i]) + 1}',
+                    size: platform == TargetPlatform.android ? media.width * 0.075 : media.width * 0.09,
+                  )
+                else
                   Text(
                     i.toString(),
                     style: GoogleFonts.notoSans(

@@ -89,6 +89,26 @@ mixin _BookingConfirmationModalOverlays
                   ),
           ),
         ),
+      // «وقفة في النص»: the captain added a stop; «موافق» / «مش موافق» in 2 minutes (same place as the card above)
+      if (userRequestData.isNotEmpty && userRequestData['accepted_at'] != null)
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 70,
+          left: 16,
+          right: 16,
+          child: ValueListenableBuilder<Map<String, dynamic>?>(
+            valueListenable: MidStopState.pending,
+            builder: (context, change, _) => change == null
+                ? const SizedBox.shrink()
+                : MidStopProposalCard(
+                    key: ValueKey('mid-stop-${change['id']}'),
+                    change: change,
+                    currency: userRequestData['requested_currency_symbol'] ?? change['currency'],
+                    dropAddress: '${userRequestData['drop_address'] ?? ''}',
+                    info: MidStops.info(userRequestData) ?? const {},
+                    onAnswered: () => refreshUserRequestState(),
+                  ),
+          ),
+        ),
       (_cancelling == true)
           ? CancellationSheet(
               reasons: cancelReasonsList

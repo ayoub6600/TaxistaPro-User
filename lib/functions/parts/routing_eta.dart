@@ -13,9 +13,11 @@ Future<List> getPolylines(plat, plng, dlat, dlng) async {
   String dropLng = '';
 
   if (plat == '' && dlat == '') {
+    // a ride with «وقفة في النص» stops: the booked route (poly_line) does not pass through them
     if (userRequestData.isEmpty ||
         userRequestData['poly_line'] == null ||
-        userRequestData['poly_line'] == '') {
+        userRequestData['poly_line'] == '' ||
+        MidStops.of(userRequestData).isNotEmpty) {
       for (var i = 1; i < addressList.length; i++) {
         pickLat = addressList[i - 1].latlng.latitude.toString();
         pickLng = addressList[i - 1].latlng.longitude.toString();

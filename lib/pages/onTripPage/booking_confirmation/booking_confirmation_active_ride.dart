@@ -143,6 +143,20 @@ mixin _BookingConfirmationActiveRide
                             ),
                           ),
                         ),
+                      // «وقفة في النص»: the captain stands at the stop — the free minutes left, then the wait money
+                      if (MidStops.here(userRequestData) case final stop?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: SizedBox(
+                            width: media.width * 0.9,
+                            child: MidStopTimerCard(
+                              key: ValueKey('mid-stop-timer-${stop['id']}'),
+                              stop: stop,
+                              info: MidStops.info(userRequestData) ?? const {},
+                              currency: userRequestData['requested_currency_symbol'],
+                            ),
+                          ),
+                        ),
                       SizedBox(height: media.width * 0.03),
                       if (fare != null) ...[
                         SizedBox(
@@ -226,7 +240,20 @@ mixin _BookingConfirmationActiveRide
                                 ),
                               // design v2: the route as one card (pickup, stops, destination), how the ride is
                               // paid, what cancelling costs (the server's rule), and one clear cancel button
-                              _activeRouteCard(media),
+                              // «رحلة مفتوحة» on the way: where now, the meter, «مشوارك», «خلّص الرحلة هنا»
+                              if (OpenSteps.live(userRequestData))
+                                _v2Card(
+                                  child: OpenTripPanel(
+                                    key: ValueKey('open-${userRequestData['id']}'),
+                                    ride: userRequestData,
+                                    car: _captainCar,
+                                    chip: false,
+                                    onWhereNow: _openWhereNow,
+                                    onEndAsked: () => refreshUserRequestState(),
+                                  ),
+                                )
+                              else
+                                _activeRouteCard(media),
                               const SizedBox(height: 12),
                               _activePaymentCard(media),
                               if (userRequestData['is_trip_start'] != 1) ...[
@@ -252,6 +279,12 @@ mixin _BookingConfirmationActiveRide
   String _activeRideTitle() {
     final rtl = languageDirection == 'rtl';
     final d = userRequestData;
+    if (d['is_trip_start'] == 1 && OpenSteps.of(d) != null) return rtl ? 'رحلة مفتوحة' : 'Open ride';
+    if (d['is_trip_start'] == 1 && rtl) {
+      // «وقفة في النص»: at the stop, or on the way to it
+      if (MidStops.here(d) != null) return 'الكابتن يستناك في الوقفة';
+      if (MidStops.of(d).any((m) => '${m['state'] ?? 'next'}' == 'next')) return 'في الطريق للوقفة';
+    }
     if (d['is_trip_start'] == 1) return rtl ? 'في الطريق إلى وجهتك' : 'On the way to your destination';
     if (d['arrived_at'] != null) return rtl ? 'وصل السائق' : 'Your driver has arrived';
     final nav = _navEtaMin;
@@ -275,7 +308,41 @@ mixin _BookingConfirmationActiveRide
       if (d['is_bid_ride'] == 1 || d['waiting_charge'].toString() == '0') return '${l['text_captain_arrived']}';
       return '${l['text_captain_arrived']}, ${l['text_waiting_time_text'].toString().replaceAll('5', d['free_waiting_time_in_mins_before_trip_start'].toString()).replaceAll('**', moneyText(d['waiting_charge'], d['requested_currency_symbol'], arabic: languageDirection == 'rtl'))}';
     }
+    if (d['is_trip_start'] == 1 && OpenSteps.of(d) != null && languageDirection == 'rtl') {
+      return 'تختار المكان الجاي من التطبيق، والعداد يحسب بالكيلو والوقوف.';
+    }
+    final atStop = MidStops.here(d);
+    if (d['is_trip_start'] == 1 && languageDirection == 'rtl' && atStop != null) return MidStops.short(atStop['address']);
     return '${l['text_onride']}';
+  }
+
+  /// the captain's car (his Firebase node) for «قريب من السيارة» and «توصل تقريبًا»
+  ({double lat, double lng})? get _captainCar {
+    final at = _captainAt;
+    return at == null ? null : (lat: at.latitude, lng: at.longitude);
+  }
+
+  /// «وين ماشي توا؟»: the search page; the place goes to the captain at once, then the ride is read again
+  Future<void> _openWhereNow() async {
+    final d = userRequestData;
+    final terms = d['open_ride'] is Map ? d['open_ride'] as Map : const {};
+    final feed = OpenMeterFeed.value.value;
+    final meter = OpenMeter.of(terms, km: feed.km, standSeconds: feed.standSeconds);
+    final cur = d['requested_currency_symbol'] ?? terms['currency'];
+    final steps = OpenSteps.of(d) ?? const {};
+    final current = OpenSteps.current(steps);
+    final sent = await WhereNowPage.open(
+      context,
+      rideId: '${d['id']}',
+      meterText: 'العداد ${moneyText(meter.total, cur, arabic: true)}',
+      // the car from his node; before it comes, the pickup (Google's search needs a point to look around)
+      car: _captainCar ??
+          (double.tryParse('${d['pick_lat']}') != null && double.tryParse('${d['pick_lng']}') != null
+              ? (lat: double.parse('${d['pick_lat']}'), lng: double.parse('${d['pick_lng']}'))
+              : null),
+      next: current != null && current['state'] == 'next',
+    );
+    if (sent == true && mounted) await refreshUserRequestState();
   }
 
   Widget _v2Card({required Widget child}) => Container(
@@ -298,10 +365,21 @@ mixin _BookingConfirmationActiveRide
     final rtl = languageDirection == 'rtl';
     final d = userRequestData;
     final stops = tripStops.length > 1 ? tripStops.sublist(0, tripStops.length - 1) : const [];
-    final places = <(String, String, Color)>[
-      (rtl ? 'من' : 'From', '${d['pick_address'] ?? ''}', const Color(0xff16A34A)),
-      for (var i = 0; i < stops.length; i++) (rtl ? 'توقف ${i + 1}' : 'Stop ${i + 1}', '${stops[i]['address'] ?? ''}', const Color(0xffF59E0B)),
-      if (d['is_rental'] != true && d['drop_address'] != null) (rtl ? 'إلى' : 'To', '${d['drop_address']}', const Color(0xffE0243A)),
+    final hasDrop = d['is_rental'] != true && d['drop_address'] != null;
+    // «وقفة في النص»: the stops added on the way, then «+ زيد وقفة في النص» before «إلى»
+    final mids = hasDrop ? MidStops.of(d) : const <Map<String, dynamic>>[];
+    final firstNext = mids.indexWhere((m) => '${m['state'] ?? 'next'}' == 'next');
+    final midInfo = MidStops.info(d);
+    final canAddMid = hasDrop && midInfo != null && MidStops.canAdd(d) && OpenSteps.of(d) == null;
+    final places = <(String, String, Color, Widget?)>[
+      (rtl ? 'من' : 'From', '${d['pick_address'] ?? ''}', const Color(0xff16A34A), null),
+      for (var i = 0; i < stops.length; i++) (rtl ? 'توقف ${i + 1}' : 'Stop ${i + 1}', '${stops[i]['address'] ?? ''}', const Color(0xffF59E0B), null),
+      for (var i = 0; i < mids.length; i++)
+        ('', '', '${mids[i]['state']}' == 'done' ? const Color(0xffCBD5E1) : const Color(0xffF59E0B),
+            MidStopRouteRow(stop: mids[i], index: i, first: i == firstNext, textColor: textColor)),
+      if (canAddMid)
+        ('', '', Colors.transparent, AddMidStopRow(info: midInfo, onTap: () => MidStopState.start(context, d, onChanged: () => refreshUserRequestState()))),
+      if (hasDrop) (rtl ? 'إلى' : 'To', '${d['drop_address']}', const Color(0xffE0243A), null),
     ];
     return _v2Card(
       child: Column(children: [
@@ -312,7 +390,10 @@ mixin _BookingConfirmationActiveRide
                 width: 18,
                 child: Column(children: [
                   const SizedBox(height: 5),
-                  Container(width: 11, height: 11, decoration: BoxDecoration(shape: BoxShape.circle, color: places[i].$3, border: Border.all(color: Colors.white, width: 2), boxShadow: [BoxShadow(color: places[i].$3.withValues(alpha: .35), blurRadius: 4)])),
+                  if (places[i].$3 != Colors.transparent)
+                    Container(width: 11, height: 11, decoration: BoxDecoration(shape: BoxShape.circle, color: places[i].$3, border: Border.all(color: Colors.white, width: 2), boxShadow: [BoxShadow(color: places[i].$3.withValues(alpha: .35), blurRadius: 4)]))
+                  else
+                    const SizedBox(height: 11),
                   if (i < places.length - 1) Expanded(child: Container(width: 2, margin: const EdgeInsets.symmetric(vertical: 3), color: textColor.withValues(alpha: .12))),
                 ]),
               ),
@@ -320,7 +401,7 @@ mixin _BookingConfirmationActiveRide
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(bottom: i < places.length - 1 ? 12 : 0),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  child: places[i].$4 ?? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(places[i].$1, style: GoogleFonts.cairo(color: textColor.withValues(alpha: .5), fontSize: 11.5, fontWeight: FontWeight.w700))),
                       if (i == 0 && _pickupMayMove(d))
