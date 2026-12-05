@@ -22,6 +22,7 @@ import 'live_activity.dart';
 import '../pages/recurring/recurring_rides_page.dart' show RecurringLink;
 import 'support_chat_link.dart';
 import '../trips/destination_change.dart' show DestinationChangeState;
+import '../trips/driver_changed.dart' show DriverChangePush;
 import '../contests/contests_pages.dart' show ContestLink;
 import '../posts/posts_pages.dart' show PostLink;
 
@@ -197,6 +198,19 @@ void _handleScheduledOfferPush({bool opened = false}) {
 bool _isScheduledOfferPush(Map<String, dynamic>? data) =>
     data?['push_type']?.toString() == 'scheduled-ride-offer';
 
+/// «تبدّل كابتن رحلتك»: another captain took the booking. The home card comes from the scheduled
+/// list and the open bookings, so both are read again now; a TAPPED push also opens that ride.
+void _handleDriverChangedPush(Map<String, dynamic> data, {bool opened = false}) {
+  if (opened) {
+    DriverChangePush.requestOpen(data);
+    valueNotifierHome.incrementNotifier();
+  }
+  unawaited(getActiveRiderBookings().then<void>((_) {}, onError: (_) {}));
+  refreshScheduledOfferSummary(force: true).then((_) {
+    valueNotifierHome.incrementNotifier();
+  });
+}
+
 var androidDetails = const AndroidNotificationDetails(
   '54321',
   'normal_notification',
@@ -300,6 +314,9 @@ Future<void> initMessaging() async {
       if (_isScheduledOfferPush(message.data)) {
         _handleScheduledOfferPush(opened: true);
       }
+      if (DriverChangePush.handles(message.data)) {
+        _handleDriverChangedPush(message.data, opened: true);
+      }
       if (message.data['push_type'] == 'pulse-reminder') {
         // the home map fills the usual destination; the rider confirms the booking himself
         PulseBookingIntent.fromPush(message.data);
@@ -327,6 +344,9 @@ Future<void> initMessaging() async {
     }
     if (_isScheduledOfferPush(message.data)) {
       _handleScheduledOfferPush();
+    }
+    if (DriverChangePush.handles(message.data)) {
+      _handleDriverChangedPush(message.data);
     }
     if (message.data['push_type'].toString() == 'pickup-change' && userRequestData.isNotEmpty) {
       PickupChangeState.reload('${userRequestData['id']}');
@@ -393,6 +413,9 @@ Future<void> initMessaging() async {
     }
     if (_isScheduledOfferPush(message.data)) {
       _handleScheduledOfferPush(opened: true);
+    }
+    if (DriverChangePush.handles(message.data)) {
+      _handleDriverChangedPush(message.data, opened: true);
     }
     if (message.data['push_type'].toString() == 'pulse-reminder') {
       PulseBookingIntent.fromPush(message.data);

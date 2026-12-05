@@ -17,9 +17,18 @@ import '../../functions/recurring_api.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../styles/styles.dart';
 import '../../widgets/widgets.dart';
+import '../../trips/driver_changed.dart';
+import '../../trips/driver_changed_card.dart';
 
 class UpcomingScheduledRidesPage extends StatefulWidget {
-  const UpcomingScheduledRidesPage({super.key});
+  const UpcomingScheduledRidesPage({super.key, this.focusRideId, this.cancelRideId});
+
+  /// opened from a push about this ride: the list scrolls to it
+  final String? focusRideId;
+
+  /// «إلغاء ببلاش» on the home card: this ride's cancel question opens at once (the same one as its
+  /// «إلغاء الرحلة» button)
+  final String? cancelRideId;
 
   @override
   State<UpcomingScheduledRidesPage> createState() =>
@@ -42,6 +51,10 @@ class _UpcomingScheduledRidesPageState
 
   /// 0 all, 1 scheduled, 2 recurring
   int _filter = 0;
+
+  /// the ride this page was opened for (a push, or «إلغاء ببلاش» on the home card), done once
+  final GlobalKey _focusKey = GlobalKey();
+  bool _entryDone = false;
 
   bool get isRtl => languageDirection == 'rtl';
 
@@ -80,7 +93,37 @@ class _UpcomingScheduledRidesPageState
       return;
     }
     if (mounted) setState(() {});
+    _openEntryRide();
   }
+
+  String? get _entryRideId => widget.cancelRideId ?? widget.focusRideId;
+
+  /// once the list is read: «إلغاء ببلاش» asks the usual cancel question for that ride; a push
+  /// scrolls to it
+  void _openEntryRide() {
+    if (_entryDone || _entryRideId == null) return;
+    _entryDone = true;
+    final item = upcomingScheduledRides.firstWhere((e) => e is Map && '${e['id']}' == _entryRideId, orElse: () => null);
+    if (item is! Map) return;
+    if (widget.cancelRideId != null && canManage(item)) {
+      _askCancel(item);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _focusKey.currentContext;
+      if (at != null && at.mounted) Scrollable.ensureVisible(at, duration: const Duration(milliseconds: 300), alignment: .05);
+    });
+  }
+
+  /// the cancel question of this ride (one day, or [whole] repeat)
+  void _askCancel(Map item, {bool whole = false}) => setState(() {
+        showCancelConfirm = true;
+        cancelId = item['id'];
+        cancelRecurringId = item['recurring_id']?.toString();
+        cancelRecurringLabel = item['recurring_label']?.toString();
+        cancelWhole = whole;
+        actionError = null;
+      });
 
   Widget _buildOfferTile(Map item, ScheduledOffer offer) {
     final busy = _answeringOfferId != null;
@@ -246,13 +289,10 @@ class _UpcomingScheduledRidesPageState
     }
   }
 
-  bool canManage(dynamic item) {
-    // Rescheduling/cancelling stops making sense once the ride is about to
-    // start (ready) or already running (active) - matches the backend's
-    // own BLOCKS_AVAILABILITY gate.
-    final status = item['scheduled_status'];
-    return status != 'ready' && status != 'active';
-  }
+  // Rescheduling/cancelling stops making sense once the ride is about to
+  // start (ready) or already running (active) - matches the backend's
+  // own BLOCKS_AVAILABILITY gate.
+  bool canManage(dynamic item) => item is Map && scheduledRideManageable(item);
 
   void openReschedule(dynamic item) {
     showModalBottomSheet(
@@ -410,6 +450,7 @@ class _UpcomingScheduledRidesPageState
   List<Widget> _grouped(media) {
     final out = <Widget>[];
     String? last;
+    var focused = false; // the entry ride's key goes on one card only
     for (final item in upcomingScheduledRides) {
       if (item is! Map || item.isEmpty) {
         out.add(_shimmerCard(media));
@@ -440,7 +481,9 @@ class _UpcomingScheduledRidesPageState
         ));
         last = day;
       }
-      out.add(_rideCard(media, item));
+      final focus = !focused && _entryRideId != null && '${item['id']}' == _entryRideId;
+      focused = focused || focus;
+      out.add(_rideCard(media, item, focus: focus));
     }
     return out;
   }
@@ -478,7 +521,7 @@ class _UpcomingScheduledRidesPageState
     );
   }
 
-  Widget _rideCard(media, dynamic item) {
+  Widget _rideCard(media, dynamic item, {bool focus = false}) {
     final driver =
         item['driverDetail'] != null && item['driverDetail']['data'] != null
             ? item['driverDetail']['data']
@@ -496,7 +539,10 @@ class _UpcomingScheduledRidesPageState
         ? ''
         : '${tripStart.hour.toString().padLeft(2, '0')}:${tripStart.minute.toString().padLeft(2, '0')}';
     final hasOffer = driver == null && (scheduledCounterOffers[item['id']?.toString()] ?? []).isNotEmpty;
+    // «تبدّل كابتن رحلتك»: another captain took it (nothing without driver_changed)
+    final changed = DriverChangeState.pendingIn(item);
     return Container(
+      key: focus ? _focusKey : null,
       width: media.width * 1,
       padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.only(bottom: 10),
@@ -538,6 +584,19 @@ class _UpcomingScheduledRidesPageState
             '$relativeLabel · ${item['request_number'] ?? ''}',
             style: GoogleFonts.cairo(color: isReady ? online : textColor.withValues(alpha: .55), fontSize: 12.5, fontWeight: isReady ? FontWeight.w800 : FontWeight.w600),
           ),
+          if (changed != null) ...[
+            const SizedBox(height: 10),
+            DriverChangedCard(
+              key: ValueKey('driver-changed-${changed.key}'),
+              change: changed,
+              embedded: true,
+              onOk: () async {
+                await DriverChangeState.acknowledge(changed);
+                if (mounted) setState(() {});
+              },
+              onCancel: changed.canCancel ? () => _askCancel(item) : null,
+            ),
+          ],
           if (item['scheduled_status'] == 'scheduled' && driver == null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -698,16 +757,7 @@ class _UpcomingScheduledRidesPageState
                 SizedBox(width: media.width * 0.03),
                 Expanded(
                   child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        showCancelConfirm = true;
-                        cancelId = item['id'];
-                        cancelRecurringId = item['recurring_id']?.toString();
-                        cancelRecurringLabel = item['recurring_label']?.toString();
-                        cancelWhole = false;
-                        actionError = null;
-                      });
-                    },
+                    onTap: () => _askCancel(item),
                     child: Container(
                       alignment: Alignment.center,
                       padding:
@@ -731,14 +781,7 @@ class _UpcomingScheduledRidesPageState
               InkWell(
                 key: ValueKey('end-repeat-${item['id']}'),
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() {
-                  showCancelConfirm = true;
-                  cancelId = item['id'];
-                  cancelRecurringId = item['recurring_id']?.toString();
-                  cancelRecurringLabel = item['recurring_label']?.toString();
-                  cancelWhole = true;
-                  actionError = null;
-                }),
+                onTap: () => _askCancel(item, whole: true),
                 child: Container(
                   width: double.infinity,
                   alignment: Alignment.center,
