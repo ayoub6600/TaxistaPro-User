@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'functions.dart';
 
-/// Before a ride with no destination: it stays inside the city, and it runs on the meter.
+/// Before a «رحلة مفتوحة» (no destination): it stays inside the city, and it runs on the meter.
 Future<bool> confirmOpenRide(BuildContext context, double lat, double lng) async {
   Map? terms;
   try {
@@ -70,7 +70,7 @@ class _OpenRideSheet extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('رحلة بدون وجهة', style: _t(21, w: FontWeight.w900)),
+                  Text('رحلة مفتوحة', style: _t(21, w: FontWeight.w900)),
                   Text('تدل السائق على الطريق وأنت راكب', style: _t(14, w: FontWeight.w600, c: _muted)),
                 ]),
               ),

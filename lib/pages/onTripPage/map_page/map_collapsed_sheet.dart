@@ -124,7 +124,7 @@ extension _MapCollapsedSheet on _MapsState {
     ];
   }
 
-  /// «بدون وجهة»: the open ride, no destination asked
+  /// «رحلة مفتوحة»: the open ride, no destination asked
   Future<void> _openRideWithoutDestination() async {
     final at = _homePickupPoint;
     if (!await confirmOpenRide(context, at.latitude, at.longitude) || !mounted) return;

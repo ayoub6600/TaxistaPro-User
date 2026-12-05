@@ -309,7 +309,7 @@ class _RoutineFormState extends State<_RoutineForm> {
             TextButton.icon(onPressed: () => _choose(true), icon: const Icon(Icons.map_rounded), label: Text('على الخريطة', style: GoogleFonts.cairo())),
           ]),
           Text('الوجهة (اختياري)', style: t(14)),
-          Text(_drop == null ? 'بدون وجهة' : 'محددة على الخريطة', style: t(12.5, c: _muted, w: FontWeight.w500)),
+          Text(_drop == null ? 'رحلة مفتوحة' : 'محددة على الخريطة', style: t(12.5, c: _muted, w: FontWeight.w500)),
           TextButton.icon(onPressed: () => _choose(false), icon: const Icon(Icons.flag_rounded), label: Text('اختر الوجهة', style: GoogleFonts.cairo())),
           const SizedBox(height: 8),
           Text('نذكّرك فقط إذا فتحت التطبيق مؤخرًا وأنت قريب من مكان الانطلاق، ولا نطلب رحلة دون تأكيدك.', style: t(12, c: _muted, w: FontWeight.w500)),
