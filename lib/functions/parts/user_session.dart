@@ -74,8 +74,10 @@ getUserDetails({id}) async {
         } else {
           choosenTransportType = 1;
         }
-        tripStops =
-            userDetails['onTripRequest']['data']['requestStops']['data'];
+        // «وقفة في النص» stops come in mid_stops: the booked stops keep their old meaning (last = destination)
+        tripStops = MidStops.bookedStops(
+            userDetails['onTripRequest']['data']['requestStops']['data'],
+            userRequestData);
         addressList.add(AddressList(
             id: '1',
             type: 'pickup',
@@ -112,6 +114,8 @@ getUserDetails({id}) async {
               number: userRequestData['drop_poc_mobile'],
               instructions: userRequestData['drop_poc_instruction']));
         }
+        addMidStopsToRoute(userRequestData);
+        MidStopState.fromRide(userRequestData);
         // if (userRequestData['accepted_at'] != null) {
         //   getCurrentMessages();
         // }
@@ -138,7 +142,9 @@ getUserDetails({id}) async {
       } else if (userDetails['metaRequest'] != null) {
         addressList.clear();
         userRequestData = userDetails['metaRequest']['data'];
-        tripStops = userDetails['metaRequest']['data']['requestStops']['data'];
+        tripStops = MidStops.bookedStops(
+            userDetails['metaRequest']['data']['requestStops']['data'],
+            userRequestData);
         addressList.add(AddressList(
             id: '1',
             type: 'pickup',
@@ -520,9 +526,10 @@ getlangid() async {
 List storedAutoAddress = [];
 List addAutoFill = [];
 
-Future<void> getAutocomplete(input, sessionToken, lat, lng) async {
+/// [fromCar]: «وين ماشي توا؟» — Google also measures each result from [lat],[lng] (the car), same request.
+Future<void> getAutocomplete(input, sessionToken, lat, lng, {bool fromCar = false}) async {
   final Box cacheBox = Hive.box('autocomplete_cache');
-  final String cacheKey = '$input-$lat-$lng';
+  final String cacheKey = '$input-$lat-$lng${fromCar ? '-car' : ''}';
 
   addAutoFill.clear();
 
@@ -545,7 +552,8 @@ Future<void> getAutocomplete(input, sessionToken, lat, lng) async {
       http.Response val;
 
       Uri url = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=$input&key=$mapkey&location=$lat%2C$lng&radius=10000&sessionToken=$sessionToken',
+        // sessiontoken (lowercase, as Google reads it): the typing and the chosen place are one search session
+        'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=$input&key=$mapkey&location=$lat%2C$lng&radius=10000&sessiontoken=$sessionToken${fromCar ? '&origin=$lat%2C$lng' : ''}',
       );
 
       Map<String, String> headers = Platform.isAndroid
@@ -571,6 +579,9 @@ Future<void> getAutocomplete(input, sessionToken, lat, lng) async {
             'description': description,
             'lat': '',
             'lon': '',
+            if (fromCar) 'distance': element['distance_meters'],
+            if (fromCar) 'main': element['structured_formatting']?['main_text'],
+            if (fromCar) 'secondary': element['structured_formatting']?['secondary_text'],
           });
 
           if (storedAutoAddress.where((e) => e['place'] == placeId).isEmpty) {
@@ -733,7 +744,8 @@ Future<Map<String, dynamic>?> geoCodingForLatLng(
     http.Response val;
 
     Uri url = Uri.parse(
-        'https://maps.googleapis.com/maps/api/place/details/json?placeid=$id&key=$mapkey&sessionToken=$sessionToken');
+        // geometry only (the Basic price), in the same search session as the typing
+        'https://maps.googleapis.com/maps/api/place/details/json?placeid=$id&key=$mapkey&fields=geometry&sessiontoken=$sessionToken');
 
     Map<String, String> headers = Platform.isAndroid
         ? {
@@ -765,6 +777,25 @@ Future<Map<String, dynamic>?> geoCodingForLatLng(
 }
 
 //pickup drop address list
+
+/// «وقفة في النص»: the ride's stops go on the route before the destination (markers «mid-<id>», the
+/// route is drawn through them)
+void addMidStopsToRoute(Map ride) {
+  final stops = MidStops.of(ride);
+  if (stops.isEmpty || addressList.length < 2) return;
+  addressList.removeWhere((a) => a.id.startsWith('mid-'));
+  final at = addressList.length - 1;
+  addressList.insertAll(at, [
+    for (final s in stops)
+      if (MidStops.num0(s['lat']) != 0 && MidStops.num0(s['lng']) != 0)
+        AddressList(
+            id: 'mid-${s['id']}',
+            type: 'drop',
+            pickup: false,
+            address: '${s['address'] ?? ''}',
+            latlng: LatLng(MidStops.num0(s['lat']), MidStops.num0(s['lng']))),
+  ]);
+}
 
 class AddressList {
   String address;
