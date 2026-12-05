@@ -418,6 +418,62 @@ List etaDetails = [];
 bool shouldSendStopsForEta(int addressCount, int stopCount) =>
     addressCount > 2 && stopCount > 0;
 
+/// «الزيادات (الليل والطقس)»: once «لاحقًا» has a time, the quote is asked for that moment (the night hours of
+/// then, not of now), so the price on the card is the one booked. Nothing for «توا» or a time already past;
+/// an older server ignores it.
+Map<String, dynamic> etaPickupTime() {
+  final at = etaLaterPickup();
+  if (at == null || !at.isAfter(DateTime.now())) return const {};
+  return {'trip_start_time': at.toString().substring(0, 19)};
+}
+
+/// the «لاحقًا» time the booking screens chose (they own that choice and wire this up); null = now
+DateTime? Function() etaLaterPickup = () => null;
+
+/// After «لاحقًا» picks a time (or goes back to «توا»): the same services priced again for that moment, in place,
+/// so the chosen one stays chosen. Quiet on any failure (the old prices stay, the server prices the booking).
+Future<void> refreshEtaPrices() async {
+  if (etaDetails.isEmpty || addressList.where((e) => e.type == 'drop').isEmpty) return;
+  try {
+    final pick = addressList.firstWhere((e) => e.type == 'pickup').latlng;
+    final drop = addressList.lastWhere((e) => e.type == 'drop').latlng;
+    final response = await http
+        .post(Uri.parse('${url}api/v1/request/eta'),
+            headers: {'Authorization': 'Bearer ${bearerToken[0].token}', 'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'pick_lat': pick.latitude,
+              'pick_lng': pick.longitude,
+              'drop_lat': drop.latitude,
+              'drop_lng': drop.longitude,
+              if (shouldSendStopsForEta(addressList.length, dropStopList.length)) 'stops': jsonEncode(dropStopList),
+              'ride_type': 1,
+              'women_passenger_supported': 1,
+              'coming_soon_supported': 1,
+              'transport_type': (choosenTransportType == 0) ? 'taxi' : 'delivery',
+              if (promoCode.toString().isNotEmpty && addCoupon) 'promo_code': promoCode,
+              ...etaPickupTime(),
+            }))
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) return;
+    final fresh = jsonDecode(response.body)['data'];
+    if (fresh is! List) return;
+    var changed = false;
+    for (var i = 0; i < etaDetails.length; i++) {
+      final id = '${etaDetails[i]['zone_type_id']}';
+      for (final row in fresh) {
+        if (row is Map && '${row['zone_type_id']}' == id) {
+          etaDetails[i] = row;
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) valueNotifierBook.incrementNotifier();
+  } catch (e) {
+    debugPrint('ETA refresh failed: $e');
+  }
+}
+
 etaRequest({transport, outstation}) async {
   etaDetails.clear();
   dynamic result;
@@ -457,7 +513,8 @@ etaRequest({transport, outstation}) async {
                         ? 'taxi'
                         : 'delivery'
                     : transport,
-                'is_outstation': outstation
+                'is_outstation': outstation,
+                ...etaPickupTime(),
               })
             : (shouldSendStopsForEta(addressList.length, dropStopList.length) &&
                     addressList
@@ -487,7 +544,8 @@ etaRequest({transport, outstation}) async {
                     'coming_soon_supported': 1,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
-                    'is_outstation': outstation
+                    'is_outstation': outstation,
+                    ...etaPickupTime(),
                   })
                 : jsonEncode({
                     'pick_lat': addressList
@@ -504,7 +562,8 @@ etaRequest({transport, outstation}) async {
                     'coming_soon_supported': 1,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
-                    'is_outstation': outstation
+                    'is_outstation': outstation,
+                    ...etaPickupTime(),
                   }));
 
     if (response.statusCode == 200) {
@@ -609,7 +668,8 @@ etaRequestWithPromo({outstation}) async {
                 'promo_code': promoCode,
                 'transport_type':
                     (choosenTransportType == 0) ? 'taxi' : 'delivery',
-                'is_outstation': outstation
+                'is_outstation': outstation,
+                ...etaPickupTime(),
               })
             : (shouldSendStopsForEta(addressList.length, dropStopList.length) &&
                     addressList
@@ -640,7 +700,8 @@ etaRequestWithPromo({outstation}) async {
                     'promo_code': promoCode,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
-                    'is_outstation': outstation
+                    'is_outstation': outstation,
+                    ...etaPickupTime(),
                   })
                 : jsonEncode({
                     'pick_lat': addressList
@@ -658,7 +719,8 @@ etaRequestWithPromo({outstation}) async {
                     'promo_code': promoCode,
                     'transport_type':
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
-                    'is_outstation': outstation
+                    'is_outstation': outstation,
+                    ...etaPickupTime(),
                   }));
 
     if (response.statusCode == 200) {

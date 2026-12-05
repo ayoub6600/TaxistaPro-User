@@ -7,6 +7,7 @@ import '../../../../growth/daily_gift/service_gift.dart';
 import '../models/ride_pricing_mode.dart';
 import '../../../../functions/money_label.dart';
 import '../../../../women/women_ride.dart';
+import '../../../../widgets/surcharge_chip.dart';
 
 class VehicleServiceCard extends StatelessWidget {
   const VehicleServiceCard({
@@ -280,6 +281,11 @@ class VehicleServiceCard extends StatelessWidget {
         if (priorBalanceLine != null) ...[
           const SizedBox(height: 6),
           Align(alignment: AlignmentDirectional.centerEnd, child: _PriorBalanceLine(priorBalanceLine!)),
+        ],
+        // «الزيادات (الليل والطقس)»: already inside the price above; tap it for the reason (nothing from an old server)
+        if (!soon && SurchargeInfo.from(service['surcharge']) != null) ...[
+          const SizedBox(height: 6),
+          Align(alignment: AlignmentDirectional.centerEnd, child: SurchargeChip(raw: service['surcharge'])),
         ],
         if (selected &&
             onFareStep != null &&

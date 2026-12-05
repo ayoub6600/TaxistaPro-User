@@ -111,6 +111,7 @@ class _RideLaterBottomSheetState extends State<RideLaterBottomSheet> {
     confirmRideLater = false;
     Navigator.pop(context);
     valueNotifierBook.incrementNotifier();
+    _refreshPrices(); // «الزيادات»: back to the prices of now
   }
 
   void _finalizeSchedule() {
@@ -122,6 +123,14 @@ class _RideLaterBottomSheetState extends State<RideLaterBottomSheet> {
     });
     Navigator.pop(context);
     valueNotifierBook.incrementNotifier();
+    _refreshPrices(); // «الزيادات»: priced for the chosen time (a night pickup pays the night)
+  }
+
+  /// a city ride's prices for the moment chosen (rentals, intercity and deliveries keep theirs)
+  void _refreshPrices() {
+    // read live: back to «توا», or a new booking, asks for now again
+    etaLaterPickup = () => confirmRideLater && choosenDateTime is DateTime ? choosenDateTime as DateTime : null;
+    if (widget.type == null && !isOutStation && choosenTransportType == 0) refreshEtaPrices();
   }
 
   String? get _pickupAddress {

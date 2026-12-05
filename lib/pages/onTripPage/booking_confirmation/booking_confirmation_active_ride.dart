@@ -156,6 +156,17 @@ mixin _BookingConfirmationActiveRide
                                 ),
                         ),
                         SizedBox(height: media.width * 0.03),
+                        // «الزيادات (الليل والطقس)» this ride was booked with (the same the captain sees)
+                        if (SurchargeInfo.from(userRequestData['surcharge']) != null) ...[
+                          SizedBox(
+                            width: media.width * 0.9,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: SurchargeChip(raw: userRequestData['surcharge'], alignEnd: false),
+                            ),
+                          ),
+                          SizedBox(height: media.width * 0.03),
+                        ],
                       ],
                       _activeDriverCard(media),
                       // «العب وأنت تستنى» while the driver is coming: the same box as on the search screen
