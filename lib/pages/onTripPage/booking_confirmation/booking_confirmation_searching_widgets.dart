@@ -358,6 +358,10 @@ class _SearchingDriverOverlayState extends State<_SearchingDriverOverlay>
                       isRtl: widget.isRtl,
                     ),
                     SizedBox(height: compact ? 8 : 11),
+                    if (SurchargeInfo.from(userRequestData['surcharge']) != null) ...[
+                      SurchargeChip(raw: userRequestData['surcharge']),
+                      SizedBox(height: compact ? 8 : 11),
+                    ],
                   ],
                   _SearchTimer(
                     remainingSeconds: widget.remainingSeconds,
