@@ -76,9 +76,12 @@ class _OfferCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _OfferSpeechBubble(
-                text: isRtl
-                    ? 'أقدر أوصلك بـ ${_formatMoney(offer)} $currency'
-                    : 'I can get you there for ${_formatMoney(offer)} $currency',
+                // «تاكسيستا مفاوضة»: his yes at the rider's own price
+                text: driver.atRiderPrice
+                    ? (isRtl ? 'قبلت سعرك ${_formatMoney(offer)} $currency' : 'I accept your ${_formatMoney(offer)} $currency')
+                    : (isRtl
+                        ? 'أقدر أوصلك بـ ${_formatMoney(offer)} $currency'
+                        : 'I can get you there for ${_formatMoney(offer)} $currency'),
               ),
               if (driver.isFinishingNearby) ...[
                 const SizedBox(height: 3),
@@ -227,7 +230,7 @@ class _OfferCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                    child: Text(isRtl ? 'رفض' : 'Decline',
+                    child: Text(isRtl ? (driver.atRiderPrice ? 'لا، شكرًا' : 'رفض') : 'Decline',
                         style: GoogleFonts.cairo(color: const Color(0xff55678A), fontSize: 11, fontWeight: FontWeight.w800)),
                   ),
                 ),

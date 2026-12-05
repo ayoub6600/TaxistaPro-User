@@ -119,7 +119,9 @@ class _OffersV2OverlayState extends State<_OffersV2Overlay> with SingleTickerPro
   Future<void> _tooHighFor(NearbyDriverCandidate d) async {
     setState(() => _tooHigh.add(_key(d)));
     final name = d.name.isEmpty ? 'الكابتن' : d.name;
-    _say('قلنا ل$name بلطف إن ${OffersV2.money(d.counterOffer ?? 0)} غالي شوية عليك. لو نزّل سعره يرجعلك عرضه.');
+    _say(d.atRiderPrice
+        ? 'قلنا ل$name شكرًا. تقدر تختار عرض ثاني.'
+        : 'قلنا ل$name بلطف إن ${OffersV2.money(d.counterOffer ?? 0)} غالي شوية عليك. لو نزّل سعره يرجعلك عرضه.');
     final ok = await refuseDriverOffer(_requestId, d.driverId, reason: 'too_high');
     if (!ok && mounted) {
       setState(() => _tooHigh.remove(_key(d)));

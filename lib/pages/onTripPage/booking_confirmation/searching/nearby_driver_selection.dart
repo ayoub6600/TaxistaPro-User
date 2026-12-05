@@ -73,6 +73,15 @@ class NearbyDriverCandidate {
   /// the server's time (ms) the price was sent, when known
   int? get bidTime => int.tryParse(data['bid_time']?.toString() ?? '');
 
+  /// «تاكسيستا مفاوضة»: a captain's yes at the rider's own price, waiting for the rider to pick it («قبل سعرك»)
+  bool get atRiderPrice {
+    final flag = data['at_rider_price'];
+    if (flag == true || flag?.toString() == '1' || flag?.toString() == 'true') return true;
+    final price = counterOffer;
+    final base = counterOfferBase;
+    return price != null && base != null && base > 0 && price <= base + 0.001;
+  }
+
   /// the rider's favourite driver («❤ سائقك المفضل»)
   bool get isFavorite => data['favorite'] == true || data['favorite']?.toString() == '1' || data['favorite']?.toString() == 'true';
 
@@ -263,6 +272,7 @@ List<NearbyDriverCandidate> prioritizeTargetedDrivers(
         // «العروض والبحث» v2: when the price was sent (its time drains on the accept button), the heart
         'bid_time': offer['bid_time'],
         'favorite': offer['favorite'],
+        'at_rider_price': offer['at_rider_price'],
         if (offer['rating'] != null) 'rating': offer['rating'],
         if (offer['rides'] != null) 'driver_completed_rides_count': offer['rides'],
       },
@@ -337,6 +347,7 @@ List<NearbyDriverCandidate> prioritizeTargetedDrivers(
             'next_ride_eta': offer['eta_minutes'],
             'bid_time': offer['bid_time'],
             'favorite': offer['favorite'],
+            'at_rider_price': offer['at_rider_price'],
             if (offer['rating'] != null) 'rating': offer['rating'],
             if (offer['rides'] != null) 'driver_completed_rides_count': offer['rides'],
           },
