@@ -26,7 +26,7 @@ class HomeService {
   final bool soon;
 }
 
-/// The home services, in the owner's order: بدون وجهة · سفر · نقل بضائع · طرود · ونش. A null
+/// The home services, in the owner's order: رحلة مفتوحة · سفر · نقل بضائع · طرود · ونش. A null
 /// callback = closed in the rider's city right now: «سفر» is not shown there and the others say
 /// «قريبًا» (as the home bar did before). «خدمات أخرى» never repeats them.
 class HomeServices {
@@ -68,7 +68,7 @@ class HomeServices {
     return [
       HomeService(
         id: 'open_ride',
-        label: rtl ? 'بدون وجهة' : 'No destination',
+        label: rtl ? 'رحلة مفتوحة' : 'Open ride',
         icon: Icons.near_me_rounded,
         color: blue,
         onTap: onRideWithoutDestination,

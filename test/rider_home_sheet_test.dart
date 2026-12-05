@@ -78,7 +78,7 @@ void main() {
     await t.tap(find.text('إلى أين؟'));
     await t.tap(find.bySemanticsLabel('أماكني'));
     expect((where, places), (1, 1));
-    final xs = [for (final l in ['بدون وجهة', 'سفر', 'نقل بضائع', 'طرود', 'ساحبة']) t.getCenter(find.text(l)).dx];
+    final xs = [for (final l in ['رحلة مفتوحة', 'سفر', 'نقل بضائع', 'طرود', 'ساحبة']) t.getCenter(find.text(l)).dx];
     for (var i = 1; i < xs.length; i++) {
       expect(xs[i], lessThan(xs[i - 1]), reason: 'from the right');
     }
@@ -92,7 +92,7 @@ void main() {
     expect(find.text('قريبًا'), findsNWidgets(2), reason: 'نقل بضائع and ونش are closed here');
     await t.tap(find.text('ساحبة'));
     await t.tap(find.text('طرود'));
-    await t.tap(find.text('بدون وجهة'));
+    await t.tap(find.text('رحلة مفتوحة'));
     expect(opened, ['soon:ساحبة', 'parcels', 'open_ride']);
   });
 
@@ -143,7 +143,7 @@ void main() {
     for (final id in ['scheduled', 'recurring', 'wallet', 'invite']) {
       expect(find.byKey(ValueKey('home-more-$id')).hitTestable(), findsOneWidget, reason: id);
     }
-    expect(find.text('بدون وجهة'), findsOneWidget, reason: 'only once: in the row');
+    expect(find.text('رحلة مفتوحة'), findsOneWidget, reason: 'only once: in the row');
     await t.tap(find.byKey(const ValueKey('home-more-wallet')));
     expect(opened, ['wallet']);
     // the field and the sideways row are still there
@@ -181,7 +181,7 @@ void main() {
 
   test('the owner\'s names, and the admin\'s own name when he set one', () {
     final list = HomeServices.build(rtl: true, onRideWithoutDestination: () {}, onSoon: (_) {});
-    expect([for (final s in list) s.label], ['بدون وجهة', 'نقل بضائع', 'طرود', 'ساحبة']);
+    expect([for (final s in list) s.label], ['رحلة مفتوحة', 'نقل بضائع', 'طرود', 'ساحبة']);
     final named = HomeServices.build(rtl: true, onRideWithoutDestination: () {}, onSoon: (_) {}, freight: FreightHome({'home_name': 'نقل أثاث'}));
     expect(named[1].label, 'نقل أثاث');
   });
