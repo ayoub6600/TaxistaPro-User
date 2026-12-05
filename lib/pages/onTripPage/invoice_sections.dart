@@ -10,7 +10,7 @@ extension _InvoiceSections on _InvoiceState {
             child: Container(
             height: media.height * 1,
             width: media.width * 1,
-            color: Colors.transparent.withOpacity(0.6),
+            color: Colors.transparent.withValues(alpha: 0.6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -124,7 +124,7 @@ extension _InvoiceSections on _InvoiceState {
             child: Container(
                 height: media.height * 1,
                 width: media.width * 1,
-                color: Colors.transparent.withOpacity(0.6),
+                color: Colors.transparent.withValues(alpha: 0.6),
                 child: SizedBox(
                     height: media.height * 1,
                     width: media.width * 1,
@@ -147,7 +147,7 @@ extension _InvoiceSections on _InvoiceState {
                                     height: media.width * 0.1,
                                     width: media.width * 0.1,
                                     decoration: BoxDecoration(
-                                        border: Border.all(color: borderLines.withOpacity(0.5)),
+                                        border: Border.all(color: borderLines.withValues(alpha: 0.5)),
                                         shape: BoxShape.circle,
                                         color: page),
                                     child: Icon(
@@ -165,7 +165,7 @@ extension _InvoiceSections on _InvoiceState {
                           Container(
                               width: media.width * 0.9,
                               decoration: BoxDecoration(
-                                border: Border.all(color: borderLines.withOpacity(0.5)),
+                                border: Border.all(color: borderLines.withValues(alpha: 0.5)),
                                 color: page,
                                 borderRadius: BorderRadius.circular(12),
                               ),
