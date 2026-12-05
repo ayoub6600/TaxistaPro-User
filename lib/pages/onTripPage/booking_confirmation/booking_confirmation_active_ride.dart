@@ -115,6 +115,9 @@ mixin _BookingConfirmationActiveRide
                             ),
                         ]),
                       ),
+                      // «الرحلة الفورية» on his account: was it him? («مش أنا»)
+                      if (InstantNotMeCard.of(userRequestData, onReported: () => unawaited(Future(() => getUserDetails()))) case final card?)
+                        Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: media.width * 0.9, child: card)),
                       // «توصيل»: the delivery code the receiver gives the driver
                       if (ParcelCodeCard.of(userRequestData) case final card?)
                         Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: media.width * 0.9, child: card)),

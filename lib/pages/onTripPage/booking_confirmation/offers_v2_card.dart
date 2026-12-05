@@ -54,8 +54,8 @@ class _OfferCardV2 extends StatelessWidget {
             const SizedBox(width: 8),
             if (driver.etaMinutes != null)
               Text('${driver.etaMinutes} د', style: GoogleFonts.cairo(color: const Color(0xff8492A8), fontSize: 17, fontWeight: FontWeight.w800)),
-            const Spacer(),
-            _badge(up),
+            // the badge gives way on a narrow phone instead of overflowing the row
+            Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: _badge(up))),
           ]),
           const SizedBox(height: 8),
           Row(children: [
@@ -100,7 +100,8 @@ class _OfferCardV2 extends StatelessWidget {
             Expanded(
               flex: 4,
               child: _button(
-                label: 'غالي شوية',
+                // a yes at his own price has nothing lower behind it: a plain, polite no
+                label: driver.atRiderPrice ? 'لا، شكرًا' : 'غالي شوية',
                 filled: false,
                 onTap: locked ? null : onTooHigh,
               ),
@@ -124,14 +125,16 @@ class _OfferCardV2 extends StatelessWidget {
   Widget _badge(double up) {
     final (text, bg, fg) = switch (badge) {
       'favorite' => ('❤ سائقك المفضل', const Color(0xffFFE4E8), const Color(0xffBE123C)),
+      // «تاكسيستا مفاوضة»: this captain said yes to the rider's own price
+      _ when driver.atRiderPrice => ('✓ قبل سعرك', const Color(0xffE7F8EF), const Color(0xff067647)),
       'best' => ('أفضل عرض', _searchBlue, Colors.white),
       _ => ('‎+${OffersV2.money(up)} على سعرك', const Color(0xffFFF4E0), const Color(0xffB45309)),
     };
-    if (badge == null && up <= 0) return const SizedBox.shrink();
+    if (badge == null && up <= 0 && !driver.atRiderPrice) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-      child: Text(text, style: GoogleFonts.cairo(color: fg, fontSize: 11.5, fontWeight: FontWeight.w800)),
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.cairo(color: fg, fontSize: 11.5, fontWeight: FontWeight.w800)),
     );
   }
 
@@ -237,3 +240,27 @@ class _OfferStripV2 extends StatelessWidget {
     );
   }
 }
+
+/// One offer card as the search screen draws it (tests and design shots only).
+@visibleForTesting
+Widget offerCardV2ForTest({
+  required NearbyDriverCandidate driver,
+  required double myFare,
+  String currency = 'د.ل',
+  String? badge,
+  double leftRatio = 0.7,
+  VoidCallback? onAccept,
+  VoidCallback? onTooHigh,
+}) =>
+    _OfferCardV2(
+      driver: driver,
+      myFare: myFare,
+      currency: currency,
+      badge: badge,
+      leftRatio: leftRatio,
+      isAccepting: false,
+      locked: false,
+      onAccept: onAccept ?? () {},
+      onTooHigh: onTooHigh ?? () {},
+      onTap: () {},
+    );

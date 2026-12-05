@@ -24,6 +24,7 @@ import 'support_chat_link.dart';
 import '../trips/destination_change.dart' show DestinationChangeState;
 import '../trips/mid_stops.dart' show StopsPush;
 import '../trips/driver_changed.dart' show DriverChangePush;
+import '../trips/instant_not_me.dart' show InstantNotMeApi;
 import '../contests/contests_pages.dart' show ContestLink;
 import '../posts/posts_pages.dart' show PostLink;
 
@@ -364,6 +365,8 @@ Future<void> initMessaging() async {
     }
     // «الكابتن دفع عنك»: the ride screen's errand card shows the amount once the ride is read again
     if (ErrandPush.isCurrent(message.data, userRequestData)) unawaited(Future(() => getUserDetails()));
+    // «الرحلة الفورية» on his account: the ride screen comes, with «مش أنا»
+    if (InstantNotMeApi.handles(message.data)) unawaited(Future(() => getUserDetails()));
     if (notification != null) {
       if (message.data['push_type'].toString() == 'general') {
         latestNotification = message.data['message'];
@@ -403,6 +406,11 @@ Future<void> initMessaging() async {
     }
     if (ErrandPush.isCurrent(message.data, userRequestData)) {
       // tapped in the background: the app is on the ride already; read it so the amount shows
+      unawaited(Future(() => getUserDetails()));
+      return;
+    }
+    if (InstantNotMeApi.handles(message.data)) {
+      // «بدأت رحلة على حسابك», tapped: the ride screen, with «مش أنا»
       unawaited(Future(() => getUserDetails()));
       return;
     }

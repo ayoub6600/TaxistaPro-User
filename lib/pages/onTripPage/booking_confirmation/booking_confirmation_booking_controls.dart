@@ -292,6 +292,11 @@ mixin _BookingConfirmationBookingControls
                         SizedBox(width: media.width * 0.9, child: PriorBalanceBookingNote(words: prior)),
                         SizedBox(height: 8.h),
                       ],
+                      // «تاكسيستا مفاوضة»: his own «قبول تلقائي لو كابتن قبل سعري» (shown only while the admin allows it)
+                      if (_negotiatedNow) ...[
+                        SizedBox(width: media.width * 0.9, child: const AutoAcceptMyPriceRow()),
+                        SizedBox(height: 8.h),
+                      ],
                       buildRideRequestButton(media, geo),
                     ],
                   ),
@@ -302,6 +307,16 @@ mixin _BookingConfirmationBookingControls
   }
 
   // ---------------------------------------------------------------- design v3 (owner 2026-11-29)
+
+  /// a negotiated ride asked for now (not booked ahead, not between cities, not a rental or delivery)
+  bool get _negotiatedNow {
+    if (choosenVehicle == null || confirmRideLater == true || isOutStation || widget.type != null || choosenTransportType != 0) return false;
+    try {
+      return RidePricingMode.fromService(etaDetails[choosenVehicle] as Map) == RidePricingMode.riderOffer;
+    } catch (_) {
+      return false;
+    }
+  }
 
   bool get _preferencesShown => choosenTransportType == 0 &&
       (userDetails['enable_driver_preference_for_user'] == '1' ||
