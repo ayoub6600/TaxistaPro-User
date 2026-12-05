@@ -13,6 +13,20 @@ import '../core/theme.dart';
 import 'stage.dart';
 import 'trip_bar.dart';
 
+/// Something is drawn over the games (the cancel sheet of the booking screen): every [WaitingGamesBox]
+/// under it pauses and shows its paused card in place of the game, so no web game (a native view) sits
+/// under that sheet. A route pushed above the box (a menu, a dialog) does the same by itself.
+class GamesCover extends InheritedWidget {
+  const GamesCover({super.key, required this.covered, required super.child});
+
+  final bool covered;
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<GamesCover>()?.covered ?? false;
+
+  @override
+  bool updateShouldNotify(GamesCover oldWidget) => oldWidget.covered != covered;
+}
+
 /// The small game box inside the searching / ride sheet (≈ a quarter of the screen).
 class WaitingGamesBox extends StatefulWidget {
   const WaitingGamesBox({
@@ -21,11 +35,15 @@ class WaitingGamesBox extends StatefulWidget {
     required this.height,
     required this.onClose,
     this.controller,
+    this.cornerColor = Colors.white,
   });
 
   final ValueListenable<RideGameStatus> status;
   final double height;
   final VoidCallback onClose;
+
+  /// The colour around the box (the sheet): its rounded corners are painted with it, see [GamesRoundedBox].
+  final Color cornerColor;
 
   /// Optional: pass one controller to keep the round when the host swaps sheets.
   final WaitingGamesController? controller;
@@ -39,12 +57,24 @@ class _WaitingGamesBoxState extends State<WaitingGamesBox> with WidgetsBindingOb
   bool get _owns => widget.controller == null;
   bool _closing = false;
 
+  /// a sheet of the host or a route is over the box: the game pauses and steps aside
+  bool _covered = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.status.addListener(_onStatus);
     if (!_ctrl.progress.loaded) _ctrl.progress.load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = GamesCover.of(context) || ModalRoute.isCurrentOf(context) == false;
+    // before the game leaves the tree: a web game hears the pause while its view is still there
+    if (covered && !_covered) _ctrl.pause();
+    _covered = covered;
   }
 
   @override
@@ -113,15 +143,20 @@ class _WaitingGamesBoxState extends State<WaitingGamesBox> with WidgetsBindingOb
       textDirection: TextDirection.rtl,
       child: SizedBox(
         height: widget.height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+        child: GamesRoundedBox(
+          radius: 20,
+          cornerColor: widget.cornerColor,
           child: AnimatedBuilder(
             animation: _ctrl,
             builder: (context, _) {
-              if (_ctrl.fullScreenOpen) {
+              if (_ctrl.fullScreenOpen || _covered) {
                 return ColoredBox(
+                  key: const ValueKey('games-box-aside'),
                   color: GamesTheme.night,
-                  child: Center(child: Text('اللعبة مكبّرة', style: GamesTheme.text(13, color: GamesTheme.muted))),
+                  child: Center(
+                    child: Text(_ctrl.fullScreenOpen ? 'اللعبة مكبّرة' : 'اللعبة واقفة لحظة',
+                        style: GamesTheme.text(13, color: GamesTheme.muted)),
+                  ),
                 );
               }
               return Stack(fit: StackFit.expand, children: [
@@ -149,6 +184,45 @@ class _WaitingGamesBoxState extends State<WaitingGamesBox> with WidgetsBindingOb
       ),
     );
   }
+}
+
+/// Rounded corners WITHOUT a rounded clip. A web game is a native view (WKWebView); since the engine's
+/// non-rect platform-view change (flutter#182662, in our Flutter 3.47), a native view under a rounded clip
+/// makes iOS cut every Flutter layer drawn after it to that rounded shape, and draw the rest under the
+/// map: the cancel sheet showed only inside the game box, behind the search card (owner 2026-12-05).
+/// A plain rect clip with the four corners painted in [cornerColor] looks the same and keeps the
+/// layers above the game whole.
+class GamesRoundedBox extends StatelessWidget {
+  const GamesRoundedBox({super.key, required this.radius, required this.cornerColor, required this.child});
+
+  final double radius;
+  final Color cornerColor;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+        child: CustomPaint(foregroundPainter: _CornersPainter(radius, cornerColor), child: child),
+      );
+}
+
+class _CornersPainter extends CustomPainter {
+  _CornersPainter(this.radius, this.color);
+
+  final double radius;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    final corners = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(box)
+      ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(radius)));
+    canvas.drawPath(corners, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_CornersPainter old) => old.radius != radius || old.color != color;
 }
 
 /// Full-screen player with the trip bar on top. Portrait and landscape while open.
@@ -265,8 +339,9 @@ class _WaitingGamesFullScreenState extends State<WaitingGamesFullScreen> with Wi
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
+                  child: GamesRoundedBox(
+                    radius: 22,
+                    cornerColor: GamesTheme.nightDeep,
                     child: Stack(fit: StackFit.expand, children: [
                       GameStage(controller: _ctrl, status: status, onBackToTrip: _backToTrip),
                       PositionedDirectional(

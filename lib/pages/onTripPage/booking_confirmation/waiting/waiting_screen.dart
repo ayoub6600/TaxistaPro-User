@@ -25,7 +25,7 @@ class WaitingTurnsScreen extends StatefulWidget {
     this.price,
     this.onMenu,
     this.onSupport,
-    this.onCancel,
+    this.onMore,
     this.games,
     this.onSheetHeight,
     this.onCamera,
@@ -50,7 +50,9 @@ class WaitingTurnsScreen extends StatefulWidget {
   final String? price;
   final VoidCallback? onMenu;
   final VoidCallback? onSupport;
-  final VoidCallback? onCancel;
+
+  /// «⋮» on the sheet: the request's menu, where «إلغاء الطلب» is
+  final VoidCallback? onMore;
   final Widget? games;
   final ValueChanged<double>? onSheetHeight;
   final ValueChanged<CameraPosition>? onCamera;
@@ -181,7 +183,7 @@ class _WaitingTurnsScreenState extends State<WaitingTurnsScreen> {
                 search: widget.search,
                 rtl: widget.rtl,
                 price: widget.price,
-                onCancel: widget.onCancel,
+                onMore: widget.onMore,
                 games: widget.games,
                 bottomInset: safe.bottom,
                 header: widget.header,

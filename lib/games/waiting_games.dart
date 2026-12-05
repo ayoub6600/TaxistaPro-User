@@ -14,5 +14,5 @@ export 'core/controller.dart' show RideGameStatus, WaitingGamesController;
 export 'core/game_core.dart' show TaxistaGame, WorldGame, GameSession, GameResult, GameWorld, GameThumb;
 export 'core/progress.dart' show GameProgress, GameStats;
 export 'core/theme.dart' show GamesTheme, CarSkin;
-export 'ui/players.dart' show WaitingGamesBox, WaitingGamesFullScreen, GamesCenterPage, WaitingGameToasts;
+export 'ui/players.dart' show WaitingGamesBox, WaitingGamesFullScreen, GamesCenterPage, WaitingGameToasts, GamesCover, GamesRoundedBox;
 export 'ui/stage.dart' show GameStage, GamePicker, GameCard, StarsRow;

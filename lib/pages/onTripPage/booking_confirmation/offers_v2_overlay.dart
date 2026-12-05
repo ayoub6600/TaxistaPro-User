@@ -284,6 +284,7 @@ class _OffersV2OverlayState extends State<_OffersV2Overlay> with SingleTickerPro
                     controller: RideGamesHost.controller,
                     height: (media.height * 0.22).clamp(140.0, 210.0).toDouble(),
                     onClose: () => setState(() => RideGamesHost.boxOpen = false),
+                    cornerColor: page, // the sheet around it
                   ),
                 ] else
                   PlayWhileWaitingButton(

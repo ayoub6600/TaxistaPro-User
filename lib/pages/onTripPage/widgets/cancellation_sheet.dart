@@ -97,7 +97,8 @@ class CancellationSheet extends StatelessWidget {
                       ),
                     ),
                     _ReasonTile(
-                      label: _text('text_others'),
+                      // «سبب آخر», not the saved places' «أماكن مختلفة» (same old key)
+                      label: copy['text_cancel_other_reason']?.toString() ?? _text('text_others'),
                       selected: selectedReasonId == otherValue,
                       onTap: () => onReasonSelected(otherValue),
                     ),

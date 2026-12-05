@@ -918,14 +918,19 @@ mixin _BookingConfirmationView
                                   }
                                 }
                               }
-                              return Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  buildBookingMapCanvas(context, media),
-                                  ...buildMapControls(media),
-                                  buildRideSelectionSheet(media, fdb, geo),
-                                  ...buildModalOverlays(media, fdb, geo),
-                                ],
+                              // the cancel sheet is up: an open game box steps aside under it (a web game is a
+                              // native view; nothing of that sheet may depend on how iOS layers it)
+                              return GamesCover(
+                                covered: _cancelling,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    buildBookingMapCanvas(context, media),
+                                    ...buildMapControls(media),
+                                    buildRideSelectionSheet(media, fdb, geo),
+                                    ...buildModalOverlays(media, fdb, geo),
+                                  ],
+                                ),
                               );
                             });
                       });

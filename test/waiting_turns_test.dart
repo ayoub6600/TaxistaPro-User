@@ -230,12 +230,12 @@ void main() {
 
     Widget app(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-    testWidgets('the sheet of a turn: title, distance, 4 steps, price and «إلغاء»', (t) async {
+    testWidgets('the sheet of a turn: title, distance, 4 steps, price and «⋮»', (t) async {
       await phone(t);
-      var cancelled = 0;
+      var menu = 0;
       await t.pumpWidget(app(Align(
         alignment: Alignment.bottomCenter,
-        child: WaitingSheet(search: turn1, price: '10.00 د.ل', onCancel: () => cancelled++),
+        child: WaitingSheet(search: turn1, price: '10.00 د.ل', onMore: () => menu++),
       )));
       expect(find.text('طلبك يرن عند أقرب كابتن'), findsOneWidget);
       expect(find.text('على بعد 1.2 كم · يوصلك في 4 دقايق'), findsOneWidget);
@@ -245,8 +245,10 @@ void main() {
       expect(find.text('سعر الرحلة'), findsOneWidget);
       expect(find.text('10.00 د.ل'), findsOneWidget);
       expect(find.textContaining('يشوفوه'), findsNothing);
-      await t.tap(find.text('إلغاء'));
-      expect(cancelled, 1);
+      // «إلغاء» is no longer in the price row (owner 2026-12-05): it is behind «⋮»
+      expect(find.text('إلغاء'), findsNothing);
+      await t.tap(find.byIcon(Icons.more_vert_rounded));
+      expect(menu, 1);
     });
 
     testWidgets('everyone: the count chip; the games slot keeps its place', (t) async {
@@ -264,17 +266,18 @@ void main() {
       expect(find.text('العب وأنت تستنى'), findsOneWidget);
     });
 
-    testWidgets('accepted: ✓, «قبل طلبك وجاي لك», the captain next; no price, no «إلغاء»', (t) async {
+    testWidgets('accepted: ✓, «قبل طلبك وجاي لك», the captain next; no price, no «⋮»', (t) async {
       await phone(t);
       await t.pumpWidget(app(Align(
         alignment: Alignment.bottomCenter,
-        child: WaitingSheet(search: turn1.accepted(), price: '10.00 د.ل', onCancel: () {}),
+        child: WaitingSheet(search: turn1.accepted(), price: '10.00 د.ل', onMore: () {}),
       )));
       await t.pumpAndSettle();
       expect(find.text('قبل طلبك وجاي لك'), findsOneWidget);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(find.text('بعد لحظة تطلعلك بيانات الكابتن والسيارة ورقم اللوحة'), findsOneWidget);
       expect(find.text('إلغاء'), findsNothing);
+      expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
       expect(find.text('سعر الرحلة'), findsNothing);
     });
 

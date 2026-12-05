@@ -688,9 +688,7 @@ mixin _BookingConfirmationPendingRequest
           Widget overlay() {
             final search = _waitingSearchFrom(requestId, searchSnapshot) ?? _favoritesSearch(fav);
             if (search != null) {
-              return _buildWaitingTurns(media, requestId, search,
-                  onMenu: _showSearchingRequestMenu,
-                  onCancel: _confirmAndCancelSearchingRequest);
+              return _buildWaitingTurns(media, requestId, search, onMenu: _showSearchingRequestMenu);
             }
             if (_waitingRideId == requestId) _leaveWaitingTurns();
             return _buildTodaysDriverSearch(media, requestId);
@@ -907,70 +905,10 @@ mixin _BookingConfirmationPendingRequest
     return false;
   }
 
+  /// «⋮» on the waiting sheet, the map's menu button, the other searching screens
   void _showSearchingRequestMenu() {
-    final isRtl = languageDirection == 'rtl';
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return Directionality(
-          textDirection: isRtl ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-          child: SafeArea(
-            top: false,
-            child: Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-              decoration: BoxDecoration(
-                color: page,
-                borderRadius: BorderRadius.circular(26),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: textColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xffFFF0F0),
-                      child:
-                          Icon(Icons.close_rounded, color: Color(0xffE44747)),
-                    ),
-                    title: Text(
-                      isRtl ? 'إلغاء الطلب' : 'Cancel request',
-                      style: GoogleFonts.cairo(
-                        color: textColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(
-                      isRtl
-                          ? 'أوقف البحث عن سائق لهذا الطلب'
-                          : 'Stop searching for a driver',
-                      style: GoogleFonts.cairo(
-                        color: textColor.withValues(alpha: 0.55),
-                        fontSize: 11,
-                      ),
-                    ),
-                    onTap: () async {
-                      Navigator.pop(sheetContext);
-                      await _confirmAndCancelSearchingRequest();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
+    SearchingRequestMenu.show(context,
+        rtl: languageDirection == 'rtl', onCancel: () => unawaited(_confirmAndCancelSearchingRequest()));
   }
 
   /// Pre-accept cancel must show the same admin-configured reason picker
