@@ -23,13 +23,14 @@ Future<bool> confirmOpenRide(BuildContext context, double lat, double lng) async
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => _OpenRideSheet(terms: terms!),
+    builder: (ctx) => OpenRideSheet(terms: terms!),
   );
   return answer == true;
 }
 
-class _OpenRideSheet extends StatelessWidget {
-  const _OpenRideSheet({required this.terms});
+/// «رحلة مفتوحة» before the request: the city, the meter (opening, per km, the standing rule) and the 4 steps
+class OpenRideSheet extends StatelessWidget {
+  const OpenRideSheet({super.key, required this.terms});
 
   final Map terms;
 
@@ -43,6 +44,23 @@ class _OpenRideSheet extends StatelessWidget {
     final value = v as num;
     return value == value.roundToDouble() ? '${value.toInt()}' : '$value';
   }
+
+  /// «الوقوف: أول دقيقتين ببلاش، بعدها 0.50 د.ل للدقيقة» (null when the server sends no standing rule)
+  static String? waitLine(Map terms) {
+    final rate = terms['wait_per_min'];
+    if (rate is! num || rate <= 0) return null;
+    final free = terms['wait_free_minutes'] is num ? (terms['wait_free_minutes'] as num).toInt() : 0;
+    final money = '${rate.toStringAsFixed(2)} ${terms['currency_label'] ?? ''}'.trim();
+    final words = switch (free) {
+      1 => 'أول دقيقة',
+      2 => 'أول دقيقتين',
+      _ when free >= 3 && free <= 10 => 'أول $free دقائق',
+      _ => 'أول $free دقيقة',
+    };
+    return free > 0 ? 'الوقوف: $words ببلاش، بعدها $money للدقيقة' : 'الوقوف: $money للدقيقة';
+  }
+
+  static const steps = ['تركب', 'تختار المكان', 'الكابتن يتوجّه', 'اللي بعده'];
 
   Widget _price(String label, Object? amount) => Expanded(
         child: Container(
@@ -71,7 +89,7 @@ class _OpenRideSheet extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('رحلة مفتوحة', style: _t(21, w: FontWeight.w900)),
-                  Text('تدل السائق على الطريق وأنت راكب', style: _t(14, w: FontWeight.w600, c: _muted)),
+                  Text('تمشي وين تبي، وتختار المكان الجاي من التطبيق', style: _t(14, w: FontWeight.w600, c: _muted)),
                 ]),
               ),
             ]),
@@ -90,6 +108,33 @@ class _OpenRideSheet extends StatelessWidget {
               _price('فتح العداد، يشمل أول ${_n(terms['included_km'])} كم', terms['opening']),
               const SizedBox(width: 10),
               _price('كل كيلو بعدها', terms['per_km']),
+            ]),
+            if (waitLine(terms) case final wait?) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const ValueKey('open-ride-wait'),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(color: const Color(0xffF3F7FE), borderRadius: BorderRadius.circular(16)),
+                child: Text(wait, style: _t(14, w: FontWeight.w800)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            // ① تركب ② تختار المكان ③ الكابتن يتوجّه ④ اللي بعده
+            Row(key: const ValueKey('open-ride-steps'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < steps.length; i++)
+                Expanded(
+                  child: Column(children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(color: Color(0xffE6F0FF), shape: BoxShape.circle),
+                      child: Text('${i + 1}', style: _t(14, w: FontWeight.w900, c: _blue)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(steps[i], textAlign: TextAlign.center, style: _t(12, w: FontWeight.w800)),
+                  ]),
+                ),
             ]),
             const SizedBox(height: 10),
             Text('السعر النهائي حسب المسافة الفعلية عند نهاية الرحلة', textAlign: TextAlign.center, style: _t(14, c: _muted)),

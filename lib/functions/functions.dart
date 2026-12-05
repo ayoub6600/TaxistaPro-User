@@ -46,6 +46,7 @@ import '../styles/styles.dart';
 
 import 'pulse_api.dart';
 import '../trips/destination_change.dart' show DestinationChangeState;
+import '../trips/mid_stops.dart' show MidStops, MidStopState;
 import '../maps/pin_address.dart';
 
 part 'parts/bootstrap_auth.dart';

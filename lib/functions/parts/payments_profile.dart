@@ -511,6 +511,8 @@ Future<void> _refreshRequestFromApi(String requestId) async {
   await refreshUserRequestState(requestId);
   // «تعديل الوجهة»: the captain's change waiting for an answer comes with the ride
   if (userRequestData.isNotEmpty) DestinationChangeState.fromRide(userRequestData);
+  // «وقفة في النص»: the captain's stop waiting for an answer comes with the ride too
+  if (userRequestData.isEmpty) MidStopState.clear();
 }
 
 streamRequest() {
@@ -589,6 +591,11 @@ streamRide() {
       'is_accept',
       'pickup_change',
       'destination_change',
+      // «وقفة في النص» and «رحلة مفتوحة» step by step (the server writes them, the ride is read again)
+      'stop_change',
+      'mid_stop',
+      'open_leg',
+      'open_end_ask',
     ],
   ).handleError((onError) {
     rideStreamStart?.cancel();
@@ -615,6 +622,12 @@ Future<void> _onRideLeaf(RideLeaf leaf) async {
     case 'destination_change':
       // «تعديل الوجهة»: the captain's change, or its answer; the ride itself (price, destination) read again
       await DestinationChangeState.reload(rideId);
+      await _refreshRequestFromApi(rideId);
+      break;
+    case 'stop_change':
+    case 'mid_stop':
+    case 'open_leg':
+    case 'open_end_ask':
       await _refreshRequestFromApi(rideId);
       break;
     case 'cancelled_by_driver':

@@ -1,6 +1,8 @@
 import '../../functions/meta_ride_events.dart';
 import '../../functions/money_label.dart';
 import '../../functions/prior_balance.dart';
+import '../../trips/mid_stops.dart' show MidStops, MidStopInvoiceLines;
+import '../../trips/open_steps.dart' show OpenSteps, OpenRideInvoiceCard;
 import '../../widgets/prior_balance_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -243,6 +245,11 @@ class _InvoiceState extends State<Invoice> {
                                   SizedBox(
                                     height: media.height * 0.04,
                                   ),
+                                  // «رحلة مفتوحة»: the places one after the other, the km, the minutes and the meter lines
+                                  if (OpenSteps.of(userRequestData) != null) ...[
+                                    OpenRideInvoiceCard(ride: userRequestData),
+                                    SizedBox(height: media.height * 0.03),
+                                  ],
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
@@ -673,6 +680,12 @@ class _InvoiceState extends State<Invoice> {
                                                                   ],
                                                                 )
                                                               : Container(),
+                                                          // «وقفة في النص»: each stop (+3 د.ل) and its wait; the plain waiting line below is without it
+                                                          if (MidStops.of(userRequestData).isNotEmpty)
+                                                            Padding(
+                                                              padding: EdgeInsets.only(bottom: media.width * 0.03),
+                                                              child: MidStopInvoiceLines(ride: userRequestData, fontSize: media.width * twelve, color: textColor),
+                                                            ),
                                                           Column(
                                                             children: [
                                                               Row(
@@ -693,7 +706,11 @@ class _InvoiceState extends State<Invoice> {
                                                                     size: media.width * twelve,
                                                                   ),
                                                                   MyText(
-                                                                    text: _billMoney('waiting_charge'),
+                                                                    text: MidStops.of(userRequestData).isEmpty
+                                                                        ? _billMoney('waiting_charge')
+                                                                        : _money(((double.tryParse('${userRequestData['requestBill']['data']['waiting_charge']}') ?? 0) -
+                                                                                MidStops.waitTotal(userRequestData))
+                                                                            .clamp(0, double.infinity)),
                                                                     size: media.width * twelve,
                                                                   ),
                                                                 ],

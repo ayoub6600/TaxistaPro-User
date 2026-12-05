@@ -415,6 +415,8 @@ mixin _BookingConfirmationController
     fmpoly.clear();
     WidgetsBinding.instance.addObserver(this);
     DestinationChangeState.moved.addListener(_onDestinationMoved);
+    // «وقفة في النص» added or accepted: the stop marker and the route through it
+    MidStopState.moved.addListener(_onDestinationMoved);
     // Weak or lost internet: when the connection comes back, reconcile the
     // ride once (shared with any resume in flight) instead of waiting for the
     // next poll tick.
@@ -626,6 +628,7 @@ mixin _BookingConfirmationController
   @override
   void dispose() {
     DestinationChangeState.moved.removeListener(_onDestinationMoved);
+    MidStopState.moved.removeListener(_onDestinationMoved);
     WidgetsBinding.instance.removeObserver(this);
     _connectivitySub?.cancel();
     _connectivitySub = null;
