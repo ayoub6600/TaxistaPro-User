@@ -207,6 +207,32 @@ void main() {
       ]);
       expect(m.stops, ['الكورنيش']);
     });
+
+    test('«وقفة في النص»: each stop and its wait; the plain waiting line is without it', () {
+      final m = RideReceiptModel.fromRide(
+          _ride(bill: {
+            'waiting_charge': 2.5,
+            'calculated_waiting_time': 7
+          }, extra: {
+            'mid_stop': {'enabled': true},
+            'mid_stops': [
+              {
+                'id': 7,
+                'order': 1,
+                'address': 'صيدلية النور، شارع بنغازي',
+                'extra': 3,
+                'wait_charge': 1.5,
+                'wait_minutes': 4
+              },
+            ],
+          }),
+          arabic: true);
+      final lines = {for (final l in m.lines) l.label: l.value};
+      expect(lines['وقفة في النص · صيدلية النور'], '\u2066+3\u2069 د.ل');
+      expect(lines['انتظار في الوقفة · 4 د'], '1.50 د.ل');
+      expect(lines['الانتظار'], '1 د.ل');
+      expect(lines.keys.where((k) => k.startsWith('الانتظار (')), isEmpty);
+    });
   });
 
   group('end of ride: the screen', () {
@@ -281,6 +307,28 @@ void main() {
       await t.tap(find.text('غيّر طريقة الدفع'));
       await t.pump();
       expect(find.text(languages['ar']['text_paymentmethod']), findsOneWidget);
+      userRequestData = {};
+    });
+
+    testWidgets('an open ride («رحلة مفتوحة») keeps its own card in place of the route and the fare', (t) async {
+      await phone(t);
+      userRequestData = _ride(extra: {
+        'open_ride': {'opening': 5, 'included_km': 2, 'per_km': 1.5, 'wait_free_minutes': 2, 'wait_per_min': 0.5},
+        'open_steps': {
+          'enabled': true,
+          'start': {'address': 'شارع طرابلس، مصراتة', 'at': '2026-12-05T18:02:00'},
+          'legs': [
+            {'seq': 1, 'address': 'صيدلية النور، شارع بنغازي', 'state': 'done', 'arrived_at': '2026-12-05T18:10:00'},
+          ],
+        },
+      });
+      await t.pumpWidget(ScreenUtilInit(
+        designSize: const Size(360, 690),
+        builder: (_, __) => const MaterialApp(home: Invoice()),
+      ));
+      expect(find.byKey(const ValueKey('open-invoice')), findsOneWidget);
+      expect(find.byKey(const ValueKey('receipt-fare-toggle')), findsNothing);
+      expect(find.text('قيّم الكابتن'), findsOneWidget);
       userRequestData = {};
     });
   });

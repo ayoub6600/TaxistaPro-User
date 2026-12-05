@@ -16,6 +16,7 @@ import 'map_page.dart';
 import 'review_page.dart';
 import '../../community/ride_wrap_up.dart';
 import '../../navigation/guarded_navigation.dart';
+import '../../trips/open_steps.dart' show OpenSteps, OpenRideInvoiceCard;
 part 'invoice_sections.dart';
 
 /// The end of a ride: the receipt ([RideReceipt]) and one button to the rating card.
@@ -83,8 +84,9 @@ class _InvoiceState extends State<Invoice> {
       child: ValueListenableBuilder(
           valueListenable: valueNotifierHome.value,
           builder: (context, value, child) {
-            final model =
-                userRequestData.isEmpty ? null : RideReceiptModel.fromRide(userRequestData, arabic: arabic, stops: tripStops);
+            final model = userRequestData.isEmpty
+                ? null
+                : RideReceiptModel.fromRide(userRequestData, arabic: arabic, stops: tripStops);
             // only a card ride (payment_opt 0) still unpaid needs a step before the rating
             final unpaidCard = model != null && '${userRequestData['payment_opt']}' == '0' && !model.paid;
             return Directionality(
@@ -101,7 +103,8 @@ class _InvoiceState extends State<Invoice> {
                             ? (arabic ? 'ادفع بالبطاقة' : 'Pay by card')
                             : (arabic ? 'قيّم الكابتن' : 'Rate the captain'),
                         // the rating card rises over the invoice
-                        onPrimary: unpaidCard ? _payByCard : () => guardedPush(context, RideWrapUp.route(const Review())),
+                        onPrimary:
+                            unpaidCard ? _payByCard : () => guardedPush(context, RideWrapUp.route(const Review())),
                         linkLabel: unpaidCard ? (arabic ? 'غيّر طريقة الدفع' : 'Change payment method') : null,
                         onLink: unpaidCard
                             ? () => setState(() {
@@ -109,6 +112,9 @@ class _InvoiceState extends State<Invoice> {
                                   _choosePaymentMethod = true;
                                 })
                             : null,
+                        // «رحلة مفتوحة»: the places one after the other, the km, the minutes and the meter lines
+                        openRide:
+                            OpenSteps.of(userRequestData) != null ? OpenRideInvoiceCard(ride: userRequestData) : null,
                         // a Taxista gift is part of the discount: named under it
                         discountExtra: userRequestData['id'] == null
                             ? null

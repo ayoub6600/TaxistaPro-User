@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../functions/money_label.dart';
 import '../../functions/prior_balance.dart';
+import '../../trips/mid_stops.dart' show MidStops;
 
 /// The end-of-ride screen «تفاصيل الرحلة» (owner 2026-12-05): the captain, the amount big with how it is
 /// paid, the route, distance and time, the fare lines that open in place, the ride number to copy, and
@@ -156,6 +158,7 @@ class RideReceiptModel {
     String money(dynamic v) => moneyText(v ?? 0, currency, arabic: arabic);
     // money off: «-2 د.ل»; the sign and the number kept together (isolated), else an Arabic line shows «2-»
     String minus(double v) => '\u2066-${moneyAmount(v.abs())}\u2069 ${moneyShort(currency, arabic: arabic)}';
+    String plus(double v) => '\u2066+${moneyAmount(v.abs())}\u2069 ${moneyShort(currency, arabic: arabic)}';
 
     final driver = ride['driverDetail'] is Map && ride['driverDetail']['data'] is Map
         ? ride['driverDetail']['data'] as Map
@@ -245,9 +248,34 @@ class RideReceiptModel {
       add(tr('الأجرة الأساسية', 'Base fare'), 'base_price', always: true);
       add(tr('سعر المسافة', 'Distance'), 'distance_price', always: true);
       add(tr('سعر الوقت', 'Time'), 'time_price', always: true);
+      // «وقفة في النص»: each stop added on the way, and its wait (already inside the bill's waiting_charge)
+      final mids = MidStops.of(ride);
+      final meter = MidStops.info(ride)?['meter'] == true;
+      for (final s in mids) {
+        final extra = MidStops.num0(s['extra']);
+        lines.add(ReceiptLine(
+            '${tr('وقفة في النص', 'Stop on the way')} · ${receiptAddress(MidStops.short(s['address']), arabic: arabic)}',
+            meter
+                ? tr('بالعداد', 'On the meter')
+                : extra > 0
+                    ? plus(extra)
+                    : tr('نفس السعر', 'Same price')));
+        final waitCharge = MidStops.num0(s['wait_charge']);
+        if (waitCharge > 0) {
+          final n = MidStops.num0(s['wait_minutes']).toInt();
+          lines.add(ReceiptLine(tr('انتظار في الوقفة · $n د', 'Wait at the stop · $n min'), money(waitCharge)));
+        }
+      }
       final waitMinutes = _num(bill['calculated_waiting_time'])?.round() ?? 0;
-      add(waitMinutes > 0 ? tr('الانتظار ($waitMinutes د)', 'Waiting ($waitMinutes min)') : tr('الانتظار', 'Waiting'),
-          'waiting_charge');
+      final waiting =
+          mids.isEmpty ? v('waiting_charge') : math.max(0.0, v('waiting_charge') - MidStops.waitTotal(ride));
+      if (waiting != 0) {
+        lines.add(ReceiptLine(
+            waitMinutes > 0 && mids.isEmpty
+                ? tr('الانتظار ($waitMinutes د)', 'Waiting ($waitMinutes min)')
+                : tr('الانتظار', 'Waiting'),
+            money(waiting)));
+      }
       final agreed = v('negotiated_fare_adjustment');
       add(
           agreed < 0
@@ -306,6 +334,7 @@ class RideReceipt extends StatefulWidget {
     this.linkLabel,
     this.onLink,
     this.discountExtra,
+    this.openRide,
   });
 
   final RideReceiptModel model;
@@ -322,6 +351,10 @@ class RideReceipt extends StatefulWidget {
 
   /// under the discount line (the Taxista gift it came from)
   final Widget? discountExtra;
+
+  /// «رحلة مفتوحة»: its own card (the places one after the other, km, minutes, the meter lines) in place of
+  /// the route and the fare details
+  final Widget? openRide;
 
   @override
   State<RideReceipt> createState() => _RideReceiptState();
@@ -384,8 +417,12 @@ class _RideReceiptState extends State<RideReceipt> {
               children: [
                 _card(_captainAndAmount(m)),
                 const SizedBox(height: 12),
-                _card(_route(m)),
-                if (m.lines.isNotEmpty) ...[const SizedBox(height: 12), _fare(m)],
+                if (widget.openRide != null)
+                  widget.openRide!
+                else ...[
+                  _card(_route(m)),
+                  if (m.lines.isNotEmpty) ...[const SizedBox(height: 12), _fare(m)],
+                ],
                 if (m.requestNumber.isNotEmpty) ...[const SizedBox(height: 14), _reference(m)],
               ],
             ),

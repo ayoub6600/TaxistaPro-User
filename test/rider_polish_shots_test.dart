@@ -90,7 +90,9 @@ Future<void> _save(WidgetTester t, String name) async {
 }
 
 /// a made-up ride as the server sends it (no real names or phones)
-Map<String, dynamic> _ride(String paymentOpt, {Map<String, dynamic> bill = const {}}) => {
+Map<String, dynamic> _ride(String paymentOpt,
+        {Map<String, dynamic> bill = const {}, Map<String, dynamic> extra = const {}}) =>
+    {
       'id': 'shots-ride-1',
       'request_number': 'REQ_000512',
       'is_rental': false,
@@ -136,6 +138,7 @@ Map<String, dynamic> _ride(String paymentOpt, {Map<String, dynamic> bill = const
           ...bill,
         }
       },
+      ...extra,
     };
 
 /// stands in for the server's «الشكبة» web game: a card table drawn here (a web view cannot draw in a test)
@@ -192,7 +195,10 @@ void main() {
   });
 
   Future<void> invoice(WidgetTester t, String paymentOpt, String name,
-      {Map<String, dynamic> bill = const {}, bool openFare = false, bool scroll = false}) async {
+      {Map<String, dynamic> bill = const {},
+      Map<String, dynamic> extra = const {},
+      bool openFare = false,
+      bool scroll = false}) async {
     await _phone(t);
     final errors = FlutterError.onError;
     FlutterError.onError = (d) {
@@ -200,7 +206,7 @@ void main() {
       errors?.call(d);
     };
     addTearDown(() => FlutterError.onError = errors);
-    userRequestData = _ride(paymentOpt, bill: bill);
+    userRequestData = _ride(paymentOpt, bill: bill, extra: extra);
     await t.pumpWidget(_app(const Invoice()));
     if (openFare) {
       await t.tap(find.text('تفاصيل الأجرة'));
@@ -221,9 +227,61 @@ void main() {
       'invoice cash with an old balance and a discount',
       (t) => invoice(t, '1', '1c_invoice_old_balance_discount',
           bill: {'prior_balance_collected': 4, 'promo_discount': 2, 'total_amount': 8, 'cash_due_amount': 8},
-          openFare: true, scroll: true),
+          openFare: true,
+          scroll: true),
       skip: skip);
   testWidgets('invoice wallet', (t) => invoice(t, '2', '2_invoice_wallet'), skip: skip);
+  testWidgets(
+      'invoice with a stop on the way («وقفة في النص»)',
+      (t) => invoice(t, '1', '1d_invoice_mid_stop',
+          bill: {'waiting_charge': 2.5, 'calculated_waiting_time': 7, 'total_amount': 15.5, 'cash_due_amount': 15.5},
+          extra: {
+            'mid_stop': {'enabled': true},
+            'mid_stops': [
+              {
+                'id': 7,
+                'order': 1,
+                'address': 'صيدلية النور، شارع بنغازي',
+                'extra': 3,
+                'wait_charge': 1.5,
+                'wait_minutes': 4
+              },
+            ],
+          },
+          openFare: true,
+          scroll: true),
+      skip: skip);
+  testWidgets(
+      'invoice of an open ride («رحلة مفتوحة»)',
+      (t) => invoice(t, '1', '1e_invoice_open_ride', bill: {
+            'total_distance': 4.6,
+            'total_time': 23,
+            'base_price': 5,
+            'distance_price': 3.9,
+            'time_price': 0,
+            'waiting_charge': 1.5,
+            'calculated_waiting_time': 3,
+            'total_amount': 10.4,
+            'cash_due_amount': 10.4
+          }, extra: {
+            'total_distance': 4.6,
+            'total_time': 23,
+            'open_ride': {'opening': 5, 'included_km': 2, 'per_km': 1.5, 'wait_free_minutes': 2, 'wait_per_min': 0.5},
+            'open_steps': {
+              'enabled': true,
+              'start': {'address': 'شارع طرابلس، مصراتة', 'at': '2026-12-05T18:02:00'},
+              'legs': [
+                {
+                  'seq': 1,
+                  'address': 'صيدلية النور، شارع بنغازي',
+                  'state': 'done',
+                  'arrived_at': '2026-12-05T18:10:00'
+                },
+                {'seq': 2, 'address': 'سوق الذهب، مصراتة', 'state': 'done', 'arrived_at': '2026-12-05T18:25:00'},
+              ],
+            },
+          }),
+      skip: skip);
 
   /// the waiting screen as the booking screen hosts it: [over] is its cancel sheet (the screen covers the games then)
   Widget waiting({bool box = true, Widget? over}) {
