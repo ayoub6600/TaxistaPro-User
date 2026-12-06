@@ -26,6 +26,7 @@ import '../../posts/posts_pages.dart';
 import '../../ambassadors/ambassadors_api.dart';
 import '../../ambassadors/ambassadors_pages.dart';
 import '../../functions/other_app.dart';
+import '../../chatflex/chatflex_link.dart';
 
 class NavDrawer extends StatefulWidget {
   const NavDrawer({super.key});
@@ -254,6 +255,11 @@ class _NavDrawerState extends State<NavDrawer> {
                             },
                           ),
                           _Section(rtl ? 'التطبيق' : 'App'),
+                          _DrawerItem(
+                            icon: Icons.link_rounded,
+                            text: rtl ? 'التطبيقات المربوطة' : 'Linked apps',
+                            onTap: () => _open(MaterialPageRoute(builder: (context) => const LinkedAppsPage())),
+                          ),
                           _DrawerItem(
                             image: 'assets/images/settings.png',
                             text: t('text_settings', 'الإعدادات', 'Settings'),

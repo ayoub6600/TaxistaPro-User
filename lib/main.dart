@@ -29,6 +29,7 @@ import 'navigation/taxista_page_transitions.dart';
 import 'pages/callPage/admin_call_page.dart';
 import 'pages/loadingPage/loadingpage.dart';
 import 'contests/contests_pages.dart';
+import 'chatflex/chatflex_link.dart';
 import 'widgets/android_nav_safe.dart';
 import 'styles/styles.dart';
 
@@ -162,6 +163,17 @@ class MyApp extends StatelessWidget {
               // https://taxista.aljidartech.com/offers/<ref> (App Links / Universal Links): «هداياي»
               // when signed in, otherwise kept until the home screen; any other route is ignored
               onGenerateRoute: (settings) {
+                // «ربط شات فلكس»: taxistarider://open/chatflex/authorize?state=…&redirect_uri=… (signed in: the
+                // rider only says «اسمح» or «لا»; signed out: kept until the home screen)
+                if (ChatFlexLinks.isLink(settings.name)) {
+                  final link = ChatFlexLinks.parse(settings.name);
+                  if (link == null) return null;
+                  if (bearerToken.isEmpty) {
+                    ChatFlexLinks.pending = link;
+                    return null;
+                  }
+                  return MaterialPageRoute(builder: (_) => ChatFlexLinkPage(state: link.state, redirect: link.redirect));
+                }
                 // https://taxista.aljidartech.com/c/<code>: a shared contest opens «مسابقات تاكسيستا»
                 if (ContestLink.isLink(settings.name)) {
                   final code = ContestLink.codeOf(settings.name);

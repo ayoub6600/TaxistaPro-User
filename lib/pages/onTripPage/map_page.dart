@@ -98,6 +98,7 @@ import '../NavigatorPages/walletpage.dart';
 import '../NavigatorPages/referral.dart';
 import '../NavigatorPages/support.dart';
 import '../../contests/contests_pages.dart';
+import '../../chatflex/chatflex_link.dart';
 // ignore: depend_on_referenced_packages
 
 part 'map_page/map_animation.dart';
@@ -322,6 +323,8 @@ class _MapsState extends State<Maps>
     ContestsApi.homePost.addListener(_onRecurringRides);
     unawaited(ContestsApi.refreshHome());
     WidgetsBinding.instance.addPostFrameCallback((_) => ContestLink.flush());
+    // «ربط شات فلكس» asked before sign-in
+    WidgetsBinding.instance.addPostFrameCallback((_) => ChatFlexLinks.flush(appNavigatorKey.currentState));
     // «منشورات تاكسيستا»: the newest post's card, and a post push tapped before home was up
     PostsApi.homePost.addListener(_onRecurringRides);
     unawaited(PostsApi.refreshHome());
