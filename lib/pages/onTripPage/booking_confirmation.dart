@@ -6,6 +6,7 @@ import '../../women/women_soon.dart';
 import '../../trips/destination_change.dart';
 import '../../trips/mid_stops.dart';
 import '../../trips/open_steps.dart';
+import '../../trips/in_trip_wait_pill.dart';
 import '../../trips/where_now_page.dart';
 import '../../trips/instant_not_me.dart';
 import '../../functions/route_trim.dart';

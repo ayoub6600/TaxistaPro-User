@@ -130,6 +130,8 @@ mixin _BookingConfirmationActiveRide
                       // «الشحن»: the load, workers, floors and photos
                       if (FreightRideCard.of(userRequestData) case final card?)
                         Padding(padding: const EdgeInsets.only(top: 8), child: SizedBox(width: media.width * 0.9, child: card)),
+                      // the paid standing inside the trip, live (owner 2026-12-10)
+                      if (InTripWaitPill.of(userRequestData) case final pill?) pill,
                       if (userRequestData['accepted_at'] != null &&
                           userRequestData['arrived_at'] != null &&
                           userRequestData['is_trip_start'] == 0 &&
