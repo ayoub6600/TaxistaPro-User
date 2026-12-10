@@ -204,6 +204,8 @@ positionStreamData() {
   }).listen((Position? position) {
     if (position != null) {
       currentLocation = LatLng(position.latitude, position.longitude);
+      // the captain on his way sees where the rider really is (owner 2026-12-10)
+      if (userRequestData is Map) RiderLiveShare.tick(userRequestData, position.latitude, position.longitude);
     } else {
       positionStream?.cancel();
       positionStream = null;

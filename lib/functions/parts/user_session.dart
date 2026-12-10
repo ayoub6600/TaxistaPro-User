@@ -64,6 +64,8 @@ getUserDetails({id}) async {
         }
 
         userRequestData = userDetails['onTripRequest']['data'];
+        // the captain sees where he really is: first write right after the acceptance (owner 2026-12-10)
+        if (currentLocation != null) RiderLiveShare.tick(userRequestData, currentLocation.latitude, currentLocation.longitude);
         if (userRequestData['is_driver_arrived'] == 1 && polyline.isEmpty) {
           polyGot = true;
           getPolylines('', '', '', '');
