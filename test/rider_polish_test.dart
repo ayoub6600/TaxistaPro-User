@@ -171,6 +171,24 @@ void main() {
       expect(card.chip, 'البطاقة');
     });
 
+    test('owner 12-10: the waiting inside the trip has its own line; an older bill keeps one line', () {
+      final m = RideReceiptModel.fromRide(
+          _ride(bill: {'waiting_charge': 14.5, 'calculated_waiting_time': 29, 'wait_inside_minutes': 25, 'wait_inside_charge': 12.5}),
+          arabic: true);
+      final byLabel = {for (final l in m.lines) l.label: l};
+      expect(byLabel['الانتظار قبل الرحلة (4 د)']!.value, '2 د.ل');
+      expect(byLabel['انتظار داخل الرحلة (25 د)']!.value, '12.50 د.ل');
+      expect(byLabel.keys.where((k) => k.startsWith('الانتظار (')), isEmpty);
+      // all of it inside: no «قبل الرحلة» line
+      final inside = RideReceiptModel.fromRide(
+          _ride(bill: {'waiting_charge': 5, 'calculated_waiting_time': 10, 'wait_inside_minutes': 10, 'wait_inside_charge': 5}),
+          arabic: true);
+      expect(inside.lines.map((l) => l.label).where((l) => l.contains('انتظار')), ['انتظار داخل الرحلة (10 د)']);
+      // a bill from before 12-10 (no inside part): the one line as before
+      final old = RideReceiptModel.fromRide(_ride(bill: {'waiting_charge': 3, 'calculated_waiting_time': 6}), arabic: true);
+      expect(old.lines.map((l) => l.label).where((l) => l.contains('انتظار')), ['الانتظار (6 د)']);
+    });
+
     test('the old balance, the discount, the earlier fee and the agreed-price discount stay', () {
       final m = RideReceiptModel.fromRide(
           _ride(bill: {

@@ -269,7 +269,25 @@ class RideReceiptModel {
       final waitMinutes = _num(bill['calculated_waiting_time'])?.round() ?? 0;
       final waiting =
           mids.isEmpty ? v('waiting_charge') : math.max(0.0, v('waiting_charge') - MidStops.waitTotal(ride));
-      if (waiting != 0) {
+      // owner 2026-12-10: the waiting inside the trip has its own line (the bill says how much of it)
+      final inside = _num(bill['wait_inside_charge']);
+      final insideMinutes = _num(bill['wait_inside_minutes'])?.round() ?? 0;
+      if (waiting != 0 && inside != null && inside > 0 && inside <= waiting + 0.001) {
+        final before = waiting - inside;
+        final beforeMinutes = math.max(0, waitMinutes - insideMinutes);
+        if (before > 0.001) {
+          lines.add(ReceiptLine(
+              beforeMinutes > 0 && mids.isEmpty
+                  ? tr('الانتظار قبل الرحلة ($beforeMinutes د)', 'Waiting before the trip ($beforeMinutes min)')
+                  : tr('الانتظار قبل الرحلة', 'Waiting before the trip'),
+              money(before)));
+        }
+        lines.add(ReceiptLine(
+            insideMinutes > 0
+                ? tr('انتظار داخل الرحلة ($insideMinutes د)', 'Waiting inside the trip ($insideMinutes min)')
+                : tr('انتظار داخل الرحلة', 'Waiting inside the trip'),
+            money(inside)));
+      } else if (waiting != 0) {
         lines.add(ReceiptLine(
             waitMinutes > 0 && mids.isEmpty
                 ? tr('الانتظار ($waitMinutes د)', 'Waiting ($waitMinutes min)')
