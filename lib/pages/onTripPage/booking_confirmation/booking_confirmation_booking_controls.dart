@@ -66,6 +66,9 @@ mixin _BookingConfirmationBookingControls
         children: [
           // "سواقيني": a favourite driver free and near for this car type (ride now only). Where
           // «الكابتن المفضل أول» is on, the rider chooses after booking instead (owner 2026-12-04)
+          // «الرحلة لشخص ثاني» (owner 2026-12-11): a ride now on a car, for a friend
+          if (choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null)
+            const FriendRideRow(),
           if (homeFavorites.value == null &&
               choosenTransportType == 0 &&
               widget.type != 1 &&
