@@ -19,6 +19,7 @@ import '../../styles/styles.dart';
 import '../../widgets/widgets.dart';
 import '../../trips/driver_changed.dart';
 import '../../trips/driver_changed_card.dart';
+import '../../trips/scheduled_raise.dart';
 
 class UpcomingScheduledRidesPage extends StatefulWidget {
   const UpcomingScheduledRidesPage({super.key, this.focusRideId, this.cancelRideId});
@@ -720,6 +721,17 @@ class _UpcomingScheduledRidesPageState
               ),
             ]),
           ],
+          // «زيد سعرك» on a city ride nobody took yet (owner 2026-12-11)
+          if (!IntercityLink.isIntercity(item) && driver == null && ScheduledRaise.from(item) != null)
+            ScheduledRaiseRow(
+              key: ValueKey('raise-${item['id']}'),
+              rideId: '${item['id']}',
+              raise: ScheduledRaise.from(item)!,
+              onRaised: () async {
+                await getUpcomingScheduledRides();
+                if (mounted) setState(() {});
+              },
+            ),
           if (IntercityLink.isIntercity(item) && driver == null) ...[
             // a travel request: its own page (offers, «زيد سعرك», cancel), not the city ride's reschedule
             SizedBox(height: media.width * 0.03),
