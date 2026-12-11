@@ -679,6 +679,11 @@ mixin _BookingConfirmationController
       if (recoveryEnabled && timing > 0 && !offersV2) {
         timing = timing + 90;
       }
+      // «3 محاولات»: the rider's minute to choose after the last round comes before the app's own end
+      final rounds = SearchRounds.from(userRequestData['search_rounds']);
+      if (rounds != null && !offersV2) {
+        timing = max<int>((timing as int?) ?? 0, rounds.totalLeft(DateTime.now().millisecondsSinceEpoch ~/ 1000));
+      }
       if (mounted) {
         timers = Timer.periodic(const Duration(seconds: 1), (timer) async {
           // a driver is being arranged on the server: the local countdown must not end this ride

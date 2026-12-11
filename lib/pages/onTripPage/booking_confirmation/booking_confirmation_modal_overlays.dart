@@ -39,6 +39,31 @@ mixin _BookingConfirmationModalOverlays
       buildLowWalletOverlay(),
       buildPaymentMethodOverlay(),
       buildPendingRequestOverlay(media),
+      // «البحث على 3 محاولات» (owner 2026-12-11): a ride now at a set price, while nobody took it
+      if (userRequestData.isNotEmpty &&
+          userRequestData['id'] != null &&
+          userRequestData['accepted_at'] == null &&
+          userRequestData['is_later'] != 1 &&
+          !OffersV2.activeFor(userRequestData, userDetails) &&
+          !noDriverFound)
+        Positioned.fill(
+          child: SearchRoundsLayer(
+            key: ValueKey('rounds-${userRequestData['id']}'),
+            rideId: '${userRequestData['id']}',
+            onRestart: (seconds) => timing = seconds,
+            onLater: () async {
+              final val = await cancelRequest();
+              timers?.cancel();
+              timers = null;
+              timing = null;
+              if (val == 'logout') {
+                navigateLogout();
+                return;
+              }
+              if (mounted) _openRideLater();
+            },
+          ),
+        ),
       // «فيه فلان بعيد عليك»: only while an immediate search has nobody yet (the server decides the rest)
       if (userRequestData.isNotEmpty &&
           userRequestData['id'] != null &&
