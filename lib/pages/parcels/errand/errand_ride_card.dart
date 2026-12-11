@@ -92,7 +92,7 @@ class _ErrandRideCardState extends State<ErrandRideCard> {
         Row(children: [
           const Text('🛍️', style: TextStyle(fontSize: 18)),
           const SizedBox(width: 6),
-          Expanded(child: Text('${e['name'] ?? tr('مشوار بوقفات', 'Errand with stops')}', style: _t(15, w: FontWeight.w900))),
+          Expanded(child: Text('${e['name'] ?? tr('جيبلي حاجة', 'Bring me something')}', style: _t(15, w: FontWeight.w900))),
         ]),
         for (var i = 0; i < stops.length; i++) _stop(stops[i], i),
         if (line.isNotEmpty) ...[

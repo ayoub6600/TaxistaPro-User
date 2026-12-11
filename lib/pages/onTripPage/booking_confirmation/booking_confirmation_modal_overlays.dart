@@ -114,6 +114,14 @@ mixin _BookingConfirmationModalOverlays
                   ),
           ),
         ),
+      // «🚕 عداد تاكسيستا»: «الكابتن يبي يخليها بالعداد», the rider answers with one tap (owner 2026-12-11)
+      if (userRequestData.isNotEmpty && MeterAskCard.shows(userRequestData))
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 70,
+          left: 16,
+          right: 16,
+          child: MeterAskCard(key: ValueKey('meter-ask-${userRequestData['id']}'), ride: userRequestData, onAnswered: () => refreshUserRequestState()),
+        ),
       // «وقفة في النص»: the captain added a stop; «موافق» / «مش موافق» in 2 minutes (same place as the card above)
       if (userRequestData.isNotEmpty && userRequestData['accepted_at'] != null)
         Positioned(

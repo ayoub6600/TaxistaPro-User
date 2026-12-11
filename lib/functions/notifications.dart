@@ -359,6 +359,10 @@ Future<void> initMessaging() async {
     if (message.data['push_type'].toString() == 'destination_change' && userRequestData.isNotEmpty) {
       DestinationChangeState.reload('${userRequestData['id']}');
     }
+    // «🚕 عداد تاكسيستا»: «الكابتن يبي يخليها بالعداد» comes with the ride (owner 2026-12-11)
+    if (message.data['push_type'].toString() == 'ride_meter' && userRequestData.isNotEmpty) {
+      unawaited(refreshUserRequestState());
+    }
     // «وقفة في النص» / «رحلة مفتوحة»: the stop card, the next place, the long-ride note come with the ride
     if (StopsPush.isCurrent(message.data, userRequestData)) {
       unawaited(StopsPush.apply(message.data, () => refreshUserRequestState()));
@@ -441,6 +445,10 @@ Future<void> initMessaging() async {
     // «تعديل الوجهة»: the captain changed the destination; the rider answers on the ride screen
     if (message.data['push_type'].toString() == 'destination_change' && userRequestData.isNotEmpty) {
       DestinationChangeState.reload('${userRequestData['id']}');
+    }
+    // «🚕 عداد تاكسيستا»: «الكابتن يبي يخليها بالعداد» comes with the ride (owner 2026-12-11)
+    if (message.data['push_type'].toString() == 'ride_meter' && userRequestData.isNotEmpty) {
+      unawaited(refreshUserRequestState());
     }
     // «وقفة في النص» / «رحلة مفتوحة»: the stop card, the next place, the long-ride note come with the ride
     if (StopsPush.isCurrent(message.data, userRequestData)) {

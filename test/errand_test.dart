@@ -284,7 +284,7 @@ void main() {
     expect(c.currency, 'LYD');
     expect(ErrandConfig.of(_home(null)), isNull);
     final bare = ErrandConfig({'enabled': true});
-    expect(bare.name, 'مشوار بوقفات');
+    expect(bare.name, 'جيبلي حاجة');
     expect(bare.buyAllowed, isFalse);
   });
 }

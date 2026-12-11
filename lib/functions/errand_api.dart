@@ -16,7 +16,7 @@ class ErrandConfig {
   bool get enabled => raw['enabled'] == true;
   String get name {
     final v = '${raw['name'] ?? ''}'.trim();
-    return v.isNotEmpty ? v : tr('مشوار بوقفات', 'Errand with stops');
+    return v.isNotEmpty ? v : tr('جيبلي حاجة', 'Bring me something');
   }
 
   int get maxStops => ((raw['max_stops'] as num?)?.toInt() ?? 3).clamp(1, 20);

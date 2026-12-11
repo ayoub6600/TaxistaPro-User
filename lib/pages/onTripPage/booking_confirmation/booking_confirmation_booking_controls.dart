@@ -69,6 +69,10 @@ mixin _BookingConfirmationBookingControls
           // «الرحلة لشخص ثاني» (owner 2026-12-11): a ride now on a car, for a friend
           if (choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null)
             const FriendRideRow(),
+          // «🚕 بالعداد» (owner 2026-12-11): a ride now on a fixed-price service of a city with the meter
+          if (choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null &&
+              etaDetails.length > (choosenVehicle as int) && etaDetails[choosenVehicle]['meter'] is Map)
+            MeterChoiceRow(offer: etaDetails[choosenVehicle]['meter'] as Map),
           if (homeFavorites.value == null &&
               choosenTransportType == 0 &&
               widget.type != 1 &&
