@@ -115,7 +115,7 @@ class NextDriverSteps extends StatelessWidget {
     return Row(key: const ValueKey('next-driver-steps'), children: [
       step(done ? Icons.check_circle_rounded : Icons.flag_rounded, done ? 'كمّل رحلته' : 'يكمّل رحلته', next.tripMinutes == null || done ? null : waitingMinutes(next.tripMinutes!), !done),
       const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_forward_rounded, size: 18, color: _muted)),
-      step(Icons.person_pin_circle_rounded, 'يوصلك', (next.eta ?? 0) > 0 ? 'حوالي ${waitingMinutes(next.eta!)}' : null, done),
+      step(Icons.location_on_rounded, 'يوصلك', (next.eta ?? 0) > 0 ? 'حوالي ${waitingMinutes(next.eta!)}' : null, done),
     ]);
   }
 }
