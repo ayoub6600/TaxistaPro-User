@@ -132,6 +132,7 @@ mixin _BookingConfirmationView
                 valueListenable: valueNotifierBook.value,
                 builder: (context, value, child) {
                   _noteWaitingRide();
+                  _noteNextDriver();
                   if (_controller != null) {
                     final isRegularDriverSearch = userRequestData.isNotEmpty &&
                         userRequestData['accepted_at'] == null &&

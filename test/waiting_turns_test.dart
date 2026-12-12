@@ -44,6 +44,13 @@ void main() {
       expect(s.framed, [s.car], reason: 'the camera: the rider and the car that rings');
     });
 
+    test('owner 12-12: a captain finishing a trip near the rider: his minutes left are said, then when he comes', () {
+      final s = WaitingSearch.fromRtdb({..._turn1(), 'busy': 5, 'min': 9})!;
+      expect(s.title(), 'طلبك يرن عند كابتن يكمّل في رحلة قريبة منك');
+      expect(s.subtitle(), 'باقيله 5 دقايق · يوصلك في 9 دقايق');
+      expect(WaitingSearch.fromRtdb(_turn1())!.title(), 'طلبك يرن عند أقرب كابتن', reason: 'a free captain as before');
+    });
+
     test('everyone: how many captains have it, their cars ring, the rest dimmed; a gapped list comes as a map', () {
       final s = WaitingSearch.fromRtdb({
         'v': '1',

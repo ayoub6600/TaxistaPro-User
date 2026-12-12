@@ -66,13 +66,18 @@ mixin _BookingConfirmationMapCanvas
                   compassEnabled: false,
                   initialCameraPosition: initialBookingCameraPosition(),
                   // the waiting screen draws the near cars itself (ringing / dimmed): the live ones step aside
-                  markers: _waitingTurnsOn
+                  markers: _nextDriverOnMap != null
+                      ? {
+                          ...myMarker.whereType<Marker>().where((marker) => !marker.markerId.value.startsWith('car#')),
+                          ..._nextDriverOnMap!.markers(carIcon: pinLocationIcon, endIcon: _nextEndIcon),
+                        }
+                      : _waitingTurnsOn
                       ? myMarker
                           .whereType<Marker>()
                           .where((marker) => !marker.markerId.value.startsWith('car#'))
                           .toSet()
                       : Set<Marker>.from(myMarker),
-                  polylines: polyline,
+                  polylines: _nextDriverOnMap != null ? _nextDriverOnMap!.lines(_nextDriverPickup) : polyline,
                   minMaxZoomPreference: const MinMaxZoomPreference(0.0, 20.0),
                   myLocationButtonEnabled: false,
                   buildingsEnabled: false,

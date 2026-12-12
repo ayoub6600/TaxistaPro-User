@@ -17,6 +17,7 @@ class _SearchStatusCard extends StatelessWidget {
     final fare = next?['fare'];
     // «الكابتن المفضل أول»: his favourite on a trip took it as his next ride
     final favorite = favoriteNextDriverLines(next);
+    final coming = NextDriver.from(next);
     final car = [if ('${next?['car'] ?? ''}'.isNotEmpty) '${next?['car']}', if (fare != null) 'السعر المتفق عليه ${(fare as num) == fare.roundToDouble() ? fare.toInt() : fare}'].join(' · ');
     return Container(
       width: width,
@@ -42,16 +43,17 @@ class _SearchStatusCard extends StatelessWidget {
               Text(
                   next == null
                       ? 'نجهز لك أقرب سائق'
-                      : favorite?.first ?? '$name ينهي مشوار قريب ويوصلك خلال ${next!['eta_minutes']} دقيقة',
+                      : favorite?.first ?? '$name قبل طلبك ✓',
                   style: GoogleFonts.cairo(fontSize: 16, fontWeight: FontWeight.w800, color: const Color(0xff102A56))),
-              if (favorite != null)
-                Text(favorite[1], style: GoogleFonts.cairo(fontSize: 13.5, fontWeight: FontWeight.w700, color: const Color(0xff102A56))),
+              if (coming != null)
+                Text(coming.words, style: GoogleFonts.cairo(fontSize: 13.5, fontWeight: FontWeight.w700, color: const Color(0xff102A56))),
               if (next == null || car.isNotEmpty)
                 Text(next == null ? 'لحظات وتظهر بيانات سيارتك.' : car,
                     style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xff55678A))),
             ]),
           ),
         ]),
+        if (coming != null) ...[const SizedBox(height: 14), NextDriverSteps(coming)],
         if (next != null && onCancel != null) ...[
           const SizedBox(height: 16),
           SizedBox(

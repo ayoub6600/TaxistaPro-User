@@ -258,7 +258,36 @@ mixin _BookingConfirmationController
 
   /// accepted, not arrived yet: the captain and the pickup (owner 2026-11-28: after the accept the map stayed where the
   /// search left it, or zoomed to 20 on a 20 m box — an empty grey map)
+  /// a captain finishing a trip near by comes next: his car, the end of his trip and the way to the rider on the map
+  NextDriver? get _nextDriverOnMap {
+    if (userRequestData.isEmpty || userRequestData['accepted_at'] != null) return null;
+    final next = NextDriver.from(userRequestData['next_driver']);
+    return next?.car == null ? null : next;
+  }
+
+  LatLng? get _nextDriverPickup {
+    final lat = double.tryParse('${userRequestData['pick_lat']}');
+    final lng = double.tryParse('${userRequestData['pick_lng']}');
+    return lat == null || lng == null || (lat == 0 && lng == 0) ? null : LatLng(lat, lng);
+  }
+
+  BitmapDescriptor? _nextEndIcon;
+  String? _nextEndWords;
+
+  /// the bubble over the end of his trip, drawn again only when the minutes change
+  void _noteNextDriver() {
+    final m = _nextDriverOnMap?.tripMinutes;
+    final words = m == null ? 'ينزّل زبونه هنا' : 'ينزّل زبونه هنا بعد ${waitingMinutes(m)}';
+    if (_nextDriverOnMap?.tripEnd == null || m == 0 || words == _nextEndWords) return;
+    _nextEndWords = words;
+    unawaited(nextDriverEndIcon(words).then((icon) {
+      if (mounted && _nextEndWords == words) setState(() => _nextEndIcon = icon);
+    }).catchError((Object _) {}));
+  }
+
   List<LatLng>? _captainComingPoints() {
+    final next = _nextDriverOnMap?.points(_nextDriverPickup);
+    if (next != null) return next;
     if (userRequestData.isEmpty ||
         userRequestData['accepted_at'] == null ||
         userRequestData['arrived_at'] != null ||

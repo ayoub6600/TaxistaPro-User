@@ -5,7 +5,8 @@
 /// something changes (SearchSignal.php):
 ///
 ///   turn      {v: 1, stage: turn, turn: 1|2, seconds, until (unix s),
-///              car: {lat, lng, bearing}, km, min, others: [cars]}
+///              car: {lat, lng, bearing}, km, min, others: [cars],
+///              busy: minutes left of the trip he is on (he finishes it, then comes)}
 ///   everyone  {v: 1, stage: everyone, count, cars: [cars that have it],
 ///              others: [near cars that do not]}
 ///   accepted  {v: 1, stage: accepted, car, km, min}
@@ -56,6 +57,7 @@ class WaitingSearch {
     this.car,
     this.km,
     this.minutes,
+    this.busy,
     this.others = const [],
     this.count = 0,
     this.cars = const [],
@@ -82,6 +84,9 @@ class WaitingSearch {
   final double? km;
   final int? minutes;
 
+  /// The captain is finishing a trip near the rider (owner 2026-12-12): its minutes left. Null = he is free.
+  final int? busy;
+
   /// Near cars the request has not reached (or that do not have it): dimmed.
   final List<WaitingCar> others;
 
@@ -107,6 +112,7 @@ class WaitingSearch {
           car: WaitingCar.from(value['car']),
           km: _num(value['km']),
           minutes: _num(value['min'])?.toInt(),
+          busy: _num(value['busy'])?.toInt(),
           others: others,
         );
       case 'everyone':
@@ -184,6 +190,7 @@ class WaitingSearch {
   String get scene => '${stage.name}:$turn:$until:${framed.length}:${car?.lat}:${car?.lng}';
 
   String title({bool rtl = true}) => switch (stage) {
+        WaitingStage.turn when busy != null => rtl ? 'طلبك يرن عند كابتن يكمّل في رحلة قريبة منك' : 'Ringing a captain finishing a trip near you',
         WaitingStage.turn => turn <= 1
             ? (rtl ? 'طلبك يرن عند أقرب كابتن' : 'Ringing the nearest captain')
             : (rtl ? 'طلبك يرن عند الكابتن اللي بعده' : 'Ringing the next captain'),
@@ -201,6 +208,11 @@ class WaitingSearch {
     if (stage == WaitingStage.choose) return '';
     final k = km;
     final m = minutes;
+    final b = busy;
+    if (stage == WaitingStage.turn && b != null) {
+      final left = rtl ? 'باقيله ${waitingMinutes(b)}' : '$b min left';
+      return m == null ? left : '$left · ${rtl ? 'يوصلك في ${waitingMinutes(m)}' : '$m min to you'}';
+    }
     if (k == null || m == null) return '';
     if (stage == WaitingStage.turn) {
       return rtl ? 'على بعد ${waitingKm(k)} كم · يوصلك في ${waitingMinutes(m)}' : '${waitingKm(k)} km away · $m min to you';
