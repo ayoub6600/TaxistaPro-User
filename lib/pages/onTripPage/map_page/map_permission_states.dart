@@ -122,7 +122,8 @@ extension _MapPermissionStates on _MapsState {
                         onTap: () async {
                           getLocationPermission();
                         },
-                        text: languages[choosenLanguage]['text_next'])),
+                        // Apple 5.1.1(iv): one neutral button before the phone's question, no "allow" in our words
+                        text: languages[choosenLanguage]['text_continue'])),
               ],
             )),
           ],
