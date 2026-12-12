@@ -3,10 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../functions/functions.dart' show addAutoFill, favAddress, geoCoding, geoCodingForLatLng, getAutocomplete, mapType, recentSearchesList;
+import '../../functions/functions.dart' show favAddress, geoCoding, mapType, recentSearchesList;
 import '../../functions/intercity_api.dart' show IcPlace;
 import '../../functions/parcel_saved.dart';
 import '../../functions/tr.dart';
+import '../../places/place_search.dart';
 import '../onTripPage/map_page.dart' show mapStyle;
 import '../intercity/intercity_style.dart';
 import '../onTripPage/trip_location_search.dart';
@@ -146,20 +147,13 @@ class ParcelPlaces extends StatelessWidget {
         initialSelection: TripSelection(pickup: t(pick), destination: drop == null ? null : t(drop)),
         recentPlaces: recents(recentSearchesList),
         favoritePlaces: favs,
-        searchPlaces: (q) async {
-          await getAutocomplete(q, session, near.latitude, near.longitude);
-          return [
-            for (final e in List.of(addAutoFill))
-              if (e is Map && '${e['description'] ?? ''}'.isNotEmpty)
-                TripPlace(address: '${e['description']}', placeId: '${e['place'] ?? ''}', coordinates: TripPlace.parseCoordinates(e['lat'], e['lon'])),
-          ];
-        },
+        searchPlaces: (q) async => [
+          for (final p in await PlaceSearch.find(q, near: near, session: session) ?? const <FoundPlace>[])
+            TripPlace(address: p.address, placeId: p.id, coordinates: p.lat == null || p.lng == null ? null : LatLng(p.lat!, p.lng!)),
+        ],
         resolvePlace: (p) async {
-          final id = p.placeId;
-          if (id == null || id.isEmpty) return null;
-          final at = await geoCodingForLatLng(id, session);
-          final c = at == null ? null : TripPlace.parseCoordinates(at['lat'], at['lng']);
-          return c == null ? null : TripPlace(address: p.address, coordinates: c, placeId: id);
+          final at = await PlaceSearch.locate(FoundPlace(id: p.placeId ?? '', address: p.address), session: session);
+          return at == null ? null : TripPlace(address: p.address, coordinates: at, placeId: p.placeId);
         },
         pickOnMap: (r, current) => Navigator.of(ctx).push<TripPlace?>(MaterialPageRoute(
           builder: (_) => TripMapPicker(

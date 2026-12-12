@@ -3,18 +3,15 @@ part of '../booking_confirmation.dart';
 mixin _BookingConfirmationController
     on State<BookingConfirmation>, WidgetsBindingObserver, TickerProvider {
   void handleBookingBack(BuildContext context) {
-    if (userRequestData.isNotEmpty &&
-        userRequestData['accepted_at'] != null &&
-        userDetails['rider_active_ride_limit']?.toString() != '2') {
-      return;
-    }
+    final leaving = RiderRides.canLeave;
+    if (userRequestData.isNotEmpty && userRequestData['accepted_at'] != null && !leaving) return;
     noDriverFound = false;
     stillSearchingForDriver = false;
     pendingRecoveryDriverOffer = null;
     tripReqError = false;
     serviceNotAvailable = false;
 
-    if (widget.type == null && dropConfirmed) {
+    if (widget.type == null && dropConfirmed && !leaving) {
       setState(() {
         dropConfirmed = false;
         promoStatus = false;
@@ -25,13 +22,15 @@ mixin _BookingConfirmationController
     }
 
     isRentalRide = false;
-    if (userRequestData['accepted_at'] != null &&
-        userDetails['rider_active_ride_limit']?.toString() == '2') {
-      userRequestData.clear();
-      rideStreamUpdate?.cancel();
-      rideStreamStart?.cancel();
-      rideStreamUpdate = null;
-      rideStreamStart = null;
+    if (leaving) {
+      // the ride goes on without this page: its card waits on the home page
+      timers?.cancel();
+      timers = null;
+      timing = null;
+      RiderRides.leave();
+      dropConfirmed = false;
+      polyline.clear();
+      fmpoly.clear();
     }
     ismulitipleride = false;
     isOutStation = false;
@@ -107,14 +106,34 @@ mixin _BookingConfirmationController
   /// «رصيد سابق» before booking (owner 2026-11-25, like Uber): the old negative balance the
   /// captain will collect with this ride (quote field prior_balance_due) when it is paid in cash or
   /// wallet + cash; null otherwise (the wallet alone never collects it)
-  PriorBalanceWords? bookingPriorBalance(int? index) {
+  /// today's gift on service [index], asked once for its card and for the booking button
+  Widget withServiceGift(int index, Widget Function(ServiceGiftQuote? gift) builder) => ServiceGiftLookup(
+        zoneTypeId: etaDetails[index]['zone_type_id']?.toString(),
+        fare: (canAdjustSelectedFare(index) ? chosenFareForService(index) : null) ?? double.tryParse(etaDetails[index]['total']?.toString() ?? '') ?? 0,
+        bidding: RidePricingMode.fromService(etaDetails[index]) != RidePricingMode.fixedFare,
+        coupon: etaDetails[index]['has_discount'] == true,
+        later: confirmRideLater || widget.type == 1 || isOutStation == true || choosenTransportType != 0,
+        builder: (_, gift) => builder(gift),
+      );
+
+  /// What he hands over for the ride itself, as the service's card shows it: a coupon and a gift are off a fixed
+  /// fare (the button said 10 while the card said 8, owner 2026-12-13). A negotiated fare gets its gift after the
+  /// agreement.
+  double fareHePays(int index, {ServiceGiftQuote? gift}) {
+    final service = etaDetails[index];
+    if (canAdjustSelectedFare(index) || RidePricingMode.fromService(service) != RidePricingMode.fixedFare) return chosenFareForService(index);
+    final fare = quotedFareForPayment(service, scheduled: confirmRideLater, discounted: service['has_discount'] == true).toDouble();
+    return fareAfterGift(service, fare > 0 ? fare : chosenFareForService(index), gift);
+  }
+
+  PriorBalanceWords? bookingPriorBalance(int? index, {ServiceGiftQuote? gift}) {
     if (index == null || index < 0 || index >= etaDetails.length) return null;
     try {
       final service = etaDetails[index];
       final split = priorBalanceSplit(
         paymentOpt: paymentOptForSelection(service['payment_type'], payingVia),
         prior: service['prior_balance_due'],
-        fare: chosenFareForService(index),
+        fare: fareHePays(index, gift: gift),
       );
       if (split == null) return null;
       return PriorBalanceWords(split, service['currency'],

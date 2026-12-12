@@ -7,7 +7,7 @@ import '../../functions/parcel_api.dart';
 import '../../functions/service_kind.dart';
 import '../../functions/tr.dart';
 import '../onTripPage/booking_confirmation.dart';
-import '../onTripPage/map_page.dart' show addressList, choosenTransportType, pickupAddressConfirmation, rentalRide, rideWithoutDestination;
+import '../onTripPage/map_page.dart' show addressList, choosenTransportType;
 import '../parcels/parcel_page.dart';
 
 /// «🔁 اطلبها مرة ثانية» from the trip history (owner 2026-11-19): a parcel opens the parcels page
@@ -76,10 +76,7 @@ class HistoryAgain {
       ..add(AddressList(
           id: '1', type: 'pickup', address: p.address, pickup: true, latlng: LatLng(p.lat, p.lng), name: userDetails['name'], number: userDetails['mobile']))
       ..add(AddressList(id: '2', type: 'drop', address: d.address, pickup: false, latlng: LatLng(d.lat, d.lng)));
-    pickupAddressConfirmation = p.address;
     polyList.clear();
-    rideWithoutDestination = false;
-    rentalRide = false;
     choosenTransportType = 0;
     ismulitipleride = false;
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => BookingConfirmation()), (_) => false);

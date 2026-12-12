@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show CameraPosition, LatLng;
 
+import '../widgets/booking_back_button.dart' show AnotherRideButton;
 import 'waiting_camera.dart';
 import 'waiting_map_layer.dart';
 import 'waiting_search.dart';
@@ -25,6 +26,7 @@ class WaitingTurnsScreen extends StatefulWidget {
     this.price,
     this.onMenu,
     this.onSupport,
+    this.onAnother,
     this.onMore,
     this.games,
     this.onSheetHeight,
@@ -50,6 +52,9 @@ class WaitingTurnsScreen extends StatefulWidget {
   final String? price;
   final VoidCallback? onMenu;
   final VoidCallback? onSupport;
+
+  /// «رحلة ثانية»: this search goes on, the home page opens for another ride (null: one ride at a time)
+  final VoidCallback? onAnother;
 
   /// «⋮» on the sheet: the request's menu, where «إلغاء الطلب» is
   final VoidCallback? onMore;
@@ -166,7 +171,7 @@ class _WaitingTurnsScreenState extends State<WaitingTurnsScreen> {
                 label: widget.rtl ? 'خيارات الطلب' : 'Request options',
                 onTap: widget.onMenu,
               ),
-              const Spacer(),
+              Expanded(child: widget.onAnother == null ? const SizedBox.shrink() : Center(child: AnotherRideButton(onPressed: widget.onAnother!))),
               _MapButton(
                 icon: Icons.headset_mic_rounded,
                 label: widget.rtl ? 'الدعم' : 'Support',

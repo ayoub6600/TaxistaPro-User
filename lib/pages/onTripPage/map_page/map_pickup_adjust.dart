@@ -71,7 +71,7 @@ extension _MapPickupAdjust on _MapsState {
       _isPickingLocation = false;
       _pickaddress = false;
       _pickupSearchController.clear();
-      addAutoFill.clear();
+      _found = const [];
       infoMessage = '';
       _sessionToken = null;
       _centerLocation = from;
@@ -132,7 +132,7 @@ extension _MapPickupAdjust on _MapsState {
       _pickupSearchController.clear();
       _pickaddress = true;
       _dropaddress = false;
-      addAutoFill.clear();
+      _found = const [];
       infoMessage = '';
       _sessionToken = null;
     });

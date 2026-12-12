@@ -7,18 +7,16 @@ extension _MapDestinationState on _MapsState {
       addressList.any((element) => element.type == 'drop');
 
   void resetDestinationEntry() {
+    _chosenPlace = null;
     addressList.removeWhere((element) => element.type == 'drop');
     _pickupSearchController.clear();
     dropAddressController.clear();
-    addAutoFill.clear();
+    _found = const [];
     infoMessage = '';
     _sessionToken = null;
-    rideWithoutDestination = false;
-    rentalRide = false;
     _pickaddress = false;
     _dropaddress = true;
     _bottom = 1;
-    _isbottom = -1000;
   }
 
   /// Run a destination-entry tap exclusively: rapid repeat taps while the
@@ -75,7 +73,6 @@ extension _MapDestinationState on _MapsState {
         ),
       );
     }
-    pickupAddressConfirmation = pickupAddress;
     return true;
   }
 
@@ -92,7 +89,7 @@ extension _MapDestinationState on _MapsState {
   }
 
   Future<void> openDropLocationPicker() async {
-    addAutoFill.clear();
+    _found = const [];
     final pickupReady = await ensurePickupForDestination();
     if (!mounted) return;
 
@@ -108,17 +105,18 @@ extension _MapDestinationState on _MapsState {
     final selected = await guardedPush<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => DropLocation(returnSelectionOnly: true),
+        builder: (_) => DropLocation(returnSelectionOnly: true, startAt: _chosenPlace),
       ),
     );
     if (!mounted || selected != true) return;
     final drop = addressList.where((element) => element.type == 'drop');
     if (drop.isNotEmpty) {
       dropAddressController.text = drop.first.address;
+      _chosenPlace = (address: drop.first.address, at: drop.first.latlng);
     }
     _pickaddress = false;
     _dropaddress = false;
-    addAutoFill.clear();
+    _found = const [];
     infoMessage = '';
     setState(() {});
   }
@@ -151,23 +149,7 @@ extension _MapDestinationState on _MapsState {
       return;
     }
 
-    addressList.removeWhere((element) => element.type == 'drop');
-    addressList.add(
-      AddressList(
-        id: '2',
-        type: 'drop',
-        address: address,
-        pickup: false,
-        latlng: destination,
-      ),
-    );
-    polyList.clear();
-    infoMessage = '';
-    dropAddressController.text = address;
-    _dropaddress = false;
-    _pickaddress = false;
-    addAutoFill.clear();
-    setState(() {});
+    _setDestination(address, destination);
     if (navigateAfterSelection) navigateWhenRouteReady();
   }
 
@@ -200,40 +182,32 @@ extension _MapDestinationState on _MapsState {
     if (navigateAfterSelection) navigateWhenRouteReady();
   }
 
-  Future<void> selectAutocompleteSuggestion(
-    Map<dynamic, dynamic> suggestion,
-  ) async {
-    var latitude = _quickCoordinate(suggestion['lat']);
-    var longitude = _quickCoordinate(suggestion['lon']);
-
-    if (latitude == null || longitude == null) {
-      final placeId = suggestion['place']?.toString();
-      if (placeId == null || placeId.isEmpty) return;
-      final resolved = await geoCodingForLatLng(placeId, _sessionToken);
-      _sessionToken = null;
-      if (resolved == null || !mounted) return;
-      latitude = _quickCoordinate(resolved['lat']);
-      longitude = _quickCoordinate(resolved['lng']);
-    }
-    if (latitude == null || longitude == null || !mounted) return;
-
-    final address = (suggestion['description'] ?? suggestion['display_name'])
-            ?.toString()
-            .trim() ??
-        '';
-    if (address.isEmpty) return;
-    final point = LatLng(latitude, longitude);
-
-    if (_pickaddress) {
-      _setPickup(address, point);
+  /// A tap on a search result: the place is found first (its row turns while it is), and a place that cannot be
+  /// found says so instead of doing nothing.
+  Future<void> selectFoundPlace(FoundPlace place) async {
+    if (_openingPlace != null) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _openingPlace = place.id);
+    final point = await PlaceSearch.locate(place, session: _sessionToken);
+    if (!mounted) return;
+    _openingPlace = null;
+    if (point == null) {
+      setState(() => infoMessage = languageDirection == 'rtl'
+          ? 'ما قدرناش نفتحوا المكان هذا. جرّب مرة ثانية أو اختاره من الخريطة.'
+          : 'Could not open this place. Try again or choose it on the map.');
       return;
     }
-
-    _setDestination(address, point);
-    _rememberRecentDestination(address, point);
+    _sessionToken = null;
+    if (_pickaddress) {
+      _setPickup(place.address, point);
+      return;
+    }
+    _setDestination(place.address, point);
+    _rememberRecentDestination(place.address, point);
   }
 
   void _setDestination(String address, LatLng point) {
+    _chosenPlace = (address: address, at: point);
     addressList.removeWhere((element) => element.type == 'drop');
     addressList.add(
       AddressList(
@@ -246,7 +220,7 @@ extension _MapDestinationState on _MapsState {
     );
     dropAddressController.text = address;
     polyList.clear();
-    addAutoFill.clear();
+    _found = const [];
     infoMessage = '';
     _pickaddress = false;
     _dropaddress = false;
@@ -272,13 +246,12 @@ extension _MapDestinationState on _MapsState {
         ..address = address
         ..latlng = point;
     }
-    pickupAddressConfirmation = address;
     center = point;
     _pickupByHand = true;
     polyList.clear();
     _pickupSearchController.clear();
     pickupAddressController.clear();
-    addAutoFill.clear();
+    _found = const [];
     infoMessage = '';
     _pickaddress = false;
     _dropaddress = !addressList.any((element) => element.type == 'drop');

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../functions/rider_rides.dart';
 import '../../functions/functions.dart';
 import '../../update/update_checker.dart';
 import '../../update/update_gate.dart';
@@ -60,22 +61,9 @@ class _LoadingPageState extends State<LoadingPage> {
 
   //navigate
   navigate() async {
-    if (userDetails['rider_active_ride_limit']?.toString() == '2' &&
-        (int.tryParse(userDetails['rider_active_ride_count']?.toString() ??
-                    '0') ??
-                0) >=
-            2) {
-      // With two bookings there is no unique trip to force-open. Start on
-      // the home screen and let the rider select either booking by ID.
-      userRequestData.clear();
-      requestStreamStart?.cancel();
-      requestStreamEnd?.cancel();
-      rideStreamStart?.cancel();
-      rideStreamUpdate?.cancel();
-      requestStreamStart = null;
-      requestStreamEnd = null;
-      rideStreamStart = null;
-      rideStreamUpdate = null;
+    if (RiderRides.many && (int.tryParse('${userDetails['rider_active_ride_count'] ?? 0}') ?? 0) >= 2 && userRequestData['is_completed'] != 1) {
+      // several rides: none of them opens by itself, each has its card on the home page
+      RiderRides.leave();
       Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => const Maps()),

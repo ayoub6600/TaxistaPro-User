@@ -3,9 +3,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 
-import '../functions/functions.dart' show addAutoFill, favAddress, geoCodingForLatLng, getAutocomplete, recentSearchesList;
+import '../functions/functions.dart' show favAddress, recentSearchesList;
 import '../pages/onTripPage/debouncer.dart';
+import '../places/place_search.dart';
 import 'mid_stops.dart' show MidStops;
 import 'open_steps.dart';
 
@@ -127,30 +129,27 @@ class _WhereNowPageState extends State<WhereNowPage> {
 
   Future<List<WhereNowPlace>> _googleSearch(String q) async {
     final car = widget.car;
-    await getAutocomplete(q, _session, car?.lat ?? 0, car?.lng ?? 0, fromCar: car != null);
-    final out = <WhereNowPlace>[
-      for (final e in List.of(addAutoFill))
-        if (e is Map && '${e['description'] ?? ''}'.isNotEmpty)
-          WhereNowPlace(
-            name: '${e['main'] ?? MidStops.short(e['description'])}',
-            address: '${e['secondary'] ?? e['description']}',
-            placeId: '${e['place'] ?? ''}',
-            lat: double.tryParse('${e['lat']}'),
-            lng: double.tryParse('${e['lon']}'),
-            km: e['distance'] is num ? (e['distance'] as num) / 1000 : null,
-          ),
+    final found = await PlaceSearch.find(q, near: LatLng(car?.lat ?? 0, car?.lng ?? 0), session: _session, fromCar: car != null);
+    return [
+      for (final p in found ?? const <FoundPlace>[])
+        WhereNowPlace(
+          name: p.name?.isNotEmpty == true ? p.name! : MidStops.short(p.address),
+          address: p.area?.isNotEmpty == true ? p.area! : p.address,
+          placeId: p.id,
+          lat: p.lat,
+          lng: p.lng,
+          km: p.metres == null ? null : p.metres! / 1000,
+        ),
     ];
-    return out;
   }
 
   Future<WhereNowPlace?> _googleResolve(WhereNowPlace p) async {
     final id = p.placeId;
     if (id == null || id.isEmpty) return null;
-    final at = await geoCodingForLatLng(id, _session);
-    final la = double.tryParse('${at?['lat']}'), ln = double.tryParse('${at?['lng']}');
-    if (la == null || ln == null) return null;
+    final at = await PlaceSearch.locate(FoundPlace(id: id, address: p.address), session: _session);
+    if (at == null) return null;
     final car = widget.car;
-    return p.at(la, ln, km: p.km ?? (car == null ? null : OpenSteps.km(car.lat, car.lng, la, ln)));
+    return p.at(at.latitude, at.longitude, km: p.km ?? (car == null ? null : OpenSteps.km(car.lat, car.lng, at.latitude, at.longitude)));
   }
 
   Future<(bool, String)> _serverSend(WhereNowPlace p) async {

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../functions/functions.dart' show bearerToken, url;
 import '../functions/live_queries.dart' show watchRideLeaves;
+import '../functions/open_ride_sheet.dart' show OpenRideSheet;
 
 /// «🚕 عداد تاكسيستا» (owner 2026-12-11): the ride's `meter` from the server (RideMeter::present) — its state and the
 /// city's rates, the very numbers the bill uses at the end.
@@ -342,58 +343,35 @@ class _MeterAskCardState extends State<MeterAskCard> {
   }
 }
 
-/// «🚕 بالعداد» chosen at booking (a ride now, on a fixed-price service of a city with the meter)
-class MeterChoice {
-  static final ValueNotifier<bool> on = ValueNotifier<bool>(false);
+/// The open ride's price before it is asked (owner 2026-12-13: only there, never on a ride with a destination): the
+/// service's rates from the price list (`open_meter`). Nothing to choose: an open ride always runs on the meter.
+class OpenRideMeterNote extends StatelessWidget {
+  const OpenRideMeterNote({super.key, required this.terms});
 
-  static String withMeter(String body) {
-    if (!on.value) return body;
-    try {
-      final m = jsonDecode(body);
-      if (m is Map) return jsonEncode({...m, 'meter': 1});
-    } catch (_) {}
-    return body;
-  }
-
-  static void clear() => on.value = false;
-}
-
-class MeterChoiceRow extends StatelessWidget {
-  const MeterChoiceRow({super.key, required this.offer});
-
-  /// the service's `meter` from the price list (RideMeter::offer)
-  final Map offer;
+  final Map terms;
 
   @override
   Widget build(BuildContext context) {
-    final t = TaxiMeterTerms.from({...offer, 'state': 'on'})!;
-    return ValueListenableBuilder<bool>(
-      valueListenable: MeterChoice.on,
-      builder: (context, on, _) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: InkWell(
-          key: const ValueKey('meter-choice'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => MeterChoice.on.value = !on,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-                color: on ? _black : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? _yellow : const Color(0xFFE3E9F2))),
-            child: Row(children: [
-              const Text('🚕', style: TextStyle(fontSize: 20)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(on ? 'بالعداد ✓' : 'تبيها بالعداد؟', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: on ? _yellow : const Color(0xFF102A56))),
-                  Text('فتحة ${TaxiMeterMath.money(t.opening)} ${t.currency} تشمل ${TaxiMeterMath.money(t.includedKm)} كم، بعدها ${TaxiMeterMath.money(t.perKm)} للكيلو. السعر هو اللي في العداد.',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: on ? _dim : const Color(0xFF55678A))),
-                ]),
-              ),
-              Switch(value: on, onChanged: (v) => MeterChoice.on.value = v, activeThumbColor: _yellow),
+    final t = TaxiMeterTerms.from(terms)!;
+    final waits = OpenRideSheet.waitLine(terms);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        key: const ValueKey('open-ride-meter'),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: _black, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          const Text('🚕', style: TextStyle(fontSize: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('بالعداد · فتحة ${TaxiMeterMath.money(t.opening)} ${t.currency}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: _yellow)),
+              Text('تشمل ${TaxiMeterMath.money(t.includedKm)} كم، بعدها ${TaxiMeterMath.money(t.perKm)} ${t.currency} للكيلو.${waits == null ? '' : '\n$waits'}',
+                  style: const TextStyle(fontSize: 12, height: 1.5, fontWeight: FontWeight.w600, color: Colors.white)),
             ]),
           ),
-        ),
+        ]),
       ),
     );
   }

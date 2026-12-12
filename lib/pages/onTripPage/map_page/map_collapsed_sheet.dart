@@ -124,16 +124,28 @@ extension _MapCollapsedSheet on _MapsState {
     ];
   }
 
-  /// «رحلة مفتوحة»: the open ride, no destination asked
+  /// «رحلة مفتوحة»: no destination; the one question is where the captain comes (owner 2026-12-13), then the booking.
   Future<void> _openRideWithoutDestination() async {
-    final at = _homePickupPoint;
-    if (!await confirmOpenRide(context, at.latitude, at.longitude) || !mounted) return;
+    final home = _homePickupPoint;
+    if (!await confirmOpenRide(context, home.latitude, home.longitude) || !mounted) return;
+    await ensurePickupForDestination();
+    if (!mounted) return;
+    final rtl = languageDirection == 'rtl';
+    final spot = await guardedPush<dynamic>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DropLocation(
+          selectingPickup: true,
+          pickupNote: rtl ? 'الرحلة مفتوحة: الوجهة تقولها للكابتن لما يوصلك' : 'An open ride: you tell the captain where to go when he arrives',
+        ),
+      ),
+    );
+    if (spot is! ({String address, LatLng at}) || !mounted) return;
+    addressList.removeWhere((element) => element.type == 'drop');
+    _setPickup(spot.address, spot.at);
+    choosenTransportType = 0;
     ismulitipleride = false;
-    setState(() {
-      rideWithoutDestination = true;
-      rentalRide = false;
-    });
-    guardedPush(context, MaterialPageRoute(builder: (_) => PickupLocation()));
+    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => BookingConfirmation(type: 2)), (_) => false);
   }
 
   /// «أماكني»: home, work and the recent destinations (the same actions as the old home cards)
@@ -189,6 +201,7 @@ extension _MapCollapsedSheet on _MapsState {
         padding: const EdgeInsets.only(bottom: 10),
         child: Align(alignment: AlignmentDirectional.centerEnd, child: MapRecenterButton(onTap: recenterMap)),
       )),
+      if (RiderRides.many && RiderRides.live.isNotEmpty) hide(Padding(padding: const EdgeInsets.only(bottom: 10), child: _liveRides())),
       if (bookings != null) hide(bookings),
       // «تبدّل كابتن رحلتك»: a captain handed the booking to another one (nothing without driver_changed)
       hide(DriverChangedHomeCard(rides: DriverChangeState.homeRides, onCancel: _cancelChangedRide)),
@@ -211,14 +224,57 @@ extension _MapCollapsedSheet on _MapsState {
     ]);
   }
 
+  Widget _liveRides() => LiveRidesCard(rides: RiderRides.live, rtl: languageDirection == 'rtl', busy: _openingRide, onOpen: (id) => unawaited(_openLiveRide(id)));
+
+  /// one of his rides from its card: the same page as when the app opens on a ride
+  Future<void> _openLiveRide(String id) async {
+    if (_openingRide != null) return;
+    setState(() => _openingRide = id);
+    final ok = await RiderRides.open(id);
+    if (!mounted) return;
+    setState(() => _openingRide = null);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(languageDirection == 'rtl' ? 'ما قدرناش نفتحوا الرحلة. عاود مرة ثانية.' : 'Could not open the ride. Try again.')));
+      return;
+    }
+    final Widget page;
+    if (userRequestData['is_completed'] == 1) {
+      page = const Invoice();
+    } else {
+      ismulitipleride = true;
+      page = BookingConfirmation(type: userRequestData['is_rental'] == true ? 1 : (userRequestData['drop_address'] == null ? 2 : null));
+    }
+    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => page), (_) => false);
+  }
+
+  /// every second, with the home page in front: the cards are read again every 10 s while a ride goes on, and a ride
+  /// that has just finished shows its bill
+  Future<void> _followLiveRides() async {
+    if (!RiderRides.many || userRequestData.isNotEmpty || ModalRoute.of(context)?.isCurrent != true) return;
+    final done = RiderRides.ended;
+    if (done != null) {
+      RiderRides.ended = null;
+      final id = done;
+      if (await RiderRides.open(id) && mounted && userRequestData['is_completed'] == 1) {
+        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const Invoice()), (_) => false);
+      } else if (userRequestData.isNotEmpty) {
+        RiderRides.leave();
+      }
+      return;
+    }
+    if (_recoveryOfferTickCount % 10 == 0 && RiderRides.live.isNotEmpty) await getActiveRiderBookings();
+  }
+
   /// A booking belongs to the rider, not to the current map camera (it stays while the map moves).
   Widget? _homeBookingsCard(Size media) {
-    if (activeRiderBookings.isEmpty && userDetails['has_ongoing_ride'] != true) return null;
+    // with several rides at once the live ones have their own card above (LiveRidesCard)
+    final rides = RiderRides.many ? RiderRides.booked : activeRiderBookings;
+    if (rides.isEmpty && (RiderRides.many || userDetails['has_ongoing_ride'] != true)) return null;
     final rtl = languageDirection == 'rtl';
-    final allLater = activeRiderBookings.isNotEmpty &&
-        activeRiderBookings.every((item) => item is Map && (item['is_later'] == true || item['is_later'] == 1));
-    final first = activeRiderBookings.isNotEmpty && activeRiderBookings.first is Map ? activeRiderBookings.first as Map : null;
-    final oneLater = activeRiderBookings.length == 1 && first != null && (first['is_later'] == true || first['is_later'] == 1);
+    final allLater = rides.isNotEmpty &&
+        rides.every((item) => item is Map && (item['is_later'] == true || item['is_later'] == 1));
+    final first = rides.isNotEmpty && rides.first is Map ? rides.first as Map : null;
+    final oneLater = rides.length == 1 && first != null && (first['is_later'] == true || first['is_later'] == 1);
     // «بكرة 7:30 ص · كابتنك علي» while the rider has not seen that his captain changed
     final changedTo = oneLater ? DriverChangeState.pendingFor(first['id'])?.name : null;
     return Padding(
@@ -229,7 +285,7 @@ extension _MapCollapsedSheet on _MapsState {
           await guardedPush(
               context,
               MaterialPageRoute(
-                  builder: (context) => activeRiderBookings.isNotEmpty ? const ActiveRiderBookingsPage() : const OnGoingRides()));
+                  builder: (context) => rides.isNotEmpty ? const ActiveRiderBookingsPage() : const OnGoingRides()));
           await getActiveRiderBookings();
         },
         child: Container(
@@ -258,8 +314,8 @@ extension _MapCollapsedSheet on _MapsState {
                   oneLater
                       ? '${_bookingWhen(first)} · ${first['driver_id'] == null ? (rtl ? 'متاحة للسائقين' : 'Available to drivers') : changedTo != null ? (rtl ? 'كابتنك $changedTo' : 'Your captain $changedTo') : (rtl ? 'أكدها السائق' : 'Driver confirmed')}'
                       : (rtl
-                          ? '${activeRiderBookings.length} حجوزات · عرض التفاصيل'
-                          : '${activeRiderBookings.length} bookings · View details'),
+                          ? '${rides.length} حجوزات · عرض التفاصيل'
+                          : '${rides.length} bookings · View details'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Color(0xffDCEBFF), fontSize: 12),

@@ -3,6 +3,78 @@ part of '../drop_loc_select.dart';
 // ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _DropLocationSections1 on _DropLocationView {
+  Future<void> _confirmPlace() async {
+    final address = dropAddressConfirmation, from = widget.from;
+    if (address.isEmpty || _isMapMoving) return;
+    if (widget.selectingPickup) return Navigator.pop(context, (address: address, at: _center));
+
+    final pickups = addressList.where((element) => element.type == 'pickup');
+    if (from != 0 && !isOutStation && pickups.isNotEmpty && !await destinationAllowed(context, pickups.first.latlng, _center)) return;
+    if (!mounted) return;
+
+    if (from != null && choosenTransportType == 0) {
+      if (from == 'favourite') {
+        setState(() {
+          _isLoading = true;
+          favSelectedAddress = address;
+          favLat = _center.latitude;
+          favLng = _center.longitude;
+        });
+        await addFavLocation(favLat, favLng, favSelectedAddress, widget.favName);
+        valueNotifierHome.incrementNotifier();
+      } else if (from == 'add stop') {
+        // the new stop goes before the last one (the destination)
+        addressList.insert(addressList.length - 1,
+            AddressList(id: '${addressList.length + 1}', type: 'drop', address: address, latlng: _center, name: '', number: '', pickup: false));
+      } else {
+        addressList[from]
+          ..name = ''
+          ..number = ''
+          ..address = address
+          ..latlng = _center
+          ..instructions = null;
+      }
+      if (mounted) Navigator.pop(context, true);
+      return;
+    }
+
+    if (from == null) {
+      final drop = addressList.where((element) => element.type == 'drop').firstOrNull;
+      if (drop == null) {
+        addressList.add(AddressList(id: '${addressList.length + 1}', type: 'drop', address: address, latlng: _center, pickup: false));
+      } else {
+        drop
+          ..address = address
+          ..latlng = _center;
+      }
+    }
+    _rememberDestination();
+    if (choosenTransportType == 1) {
+      setState(() => _getDropDetails = true);
+      return;
+    }
+    if (addressList.length < 2) return;
+    ismulitipleride = false;
+    if (widget.returnSelectionOnly) return Navigator.pop(context, true);
+    await Navigator.pushReplacement(context, smoothPageRoute(builder: (_) => BookingConfirmation()));
+  }
+
+  /// the last four destinations, offered again on the home screen
+  void _rememberDestination() {
+    final drop = addressList.where((element) => element.type == 'drop').firstOrNull;
+    if (drop == null || recentSearchesList.any((e) => e is Map && '${e['address']}' == drop.address)) return;
+    if (recentSearchesList.length > 3) recentSearchesList.removeAt(0);
+    polyline.clear();
+    recentSearchesList.add({
+      'address': drop.address,
+      'id': drop.id,
+      'type': drop.type,
+      'pickup': drop.pickup,
+      'latlng': [drop.latlng.latitude, drop.latlng.longitude],
+    });
+    pref.setString('recentsearch', jsonEncode(recentSearchesList));
+  }
+
   Widget _dropAddressSheet(Size media) {
     return Positioned(
         bottom: 0 + MediaQuery.of(context).viewInsets.bottom,
@@ -81,7 +153,7 @@ extension _DropLocationSections1 on _DropLocationView {
                         const SizedBox(height: 18),
                         Text(
                           (widget.selectingPickup || widget.from == 0)
-                              ? (languageDirection == 'rtl' ? 'حدّد موقع الانطلاق' : 'Choose the pickup location')
+                              ? (languageDirection == 'rtl' ? 'وين تبي الكابتن يجيك؟' : 'Where should the captain come?')
                               : (languageDirection == 'rtl'
                                   ? 'ثبّت وجهتك على الخريطة'
                                   : 'Pin your destination on the map'),
@@ -95,9 +167,10 @@ extension _DropLocationSections1 on _DropLocationView {
                         const SizedBox(height: 6),
                         Text(
                           (widget.selectingPickup || widget.from == 0)
-                              ? (languageDirection == 'rtl'
-                                  ? 'حرّك الخريطة وحدد المكان الذي تريد أن يصل إليه السائق'
-                                  : 'Move the map and choose where the driver should arrive')
+                              ? widget.pickupNote ??
+                                  (languageDirection == 'rtl'
+                                      ? 'حرّك الخريطة لين تجي العلامة على المكان اللي تستناه فيه'
+                                      : 'Move the map until the pin is where you will wait')
                               : (languageDirection == 'rtl'
                                   ? 'حرّك الخريطة حتى يكون المؤشر فوق المكان المطلوب'
                                   : 'Move the map until the pin is over the requested place'),
@@ -140,234 +213,9 @@ extension _DropLocationSections1 on _DropLocationView {
                         ),
                         const SizedBox(height: 16),
                         Button(
-                            onTap: () async {
-                              if (dropAddressConfirmation != '') {
-                                final pickups = addressList.where((element) => element.type == 'pickup');
-                                if (!(widget.selectingPickup || widget.from == 0) &&
-                                    !isOutStation &&
-                                    pickups.isNotEmpty &&
-                                    !await destinationAllowed(context, pickups.first.latlng, _center)) {
-                                  return;
-                                }
-                                //remove in envato
-                                if (choosenTransportType == 0 && widget.from == null) {
-                                  debugPrint("---------->1");
-
-                                  if (addressList.where((element) => element.type == 'drop').isEmpty) {
-                                    addressList.add(AddressList(
-                                        id: (addressList.length + 1).toString(),
-                                        type: 'drop',
-                                        address: dropAddressConfirmation,
-                                        latlng: _center,
-                                        pickup: false));
-                                  } else {
-                                    debugPrint("---------->2");
-                                    addressList.firstWhere((element) => element.type == 'drop').address =
-                                        dropAddressConfirmation;
-                                    addressList.firstWhere((element) => element.type == 'drop').latlng = _center;
-                                  }
-                                } else if (choosenTransportType == 0 && widget.from != null) {
-                                  debugPrint("---------->3");
-                                  // setState(() {
-                                  //  // polyline.clear();
-                                  //   // polyline.add(Polyline(
-                                  //   //   polylineId:
-                                  //   //       const PolylineId(
-                                  //   //           "unique_route"), // Ensure the same ID is used
-                                  //   //   points: [
-                                  //   //     LatLng(
-                                  //   //         addressList[widget
-                                  //   //                 .from]
-                                  //   //             .latlng
-                                  //   //             .latitude,
-                                  //   //         addressList[widget
-                                  //   //                 .from]
-                                  //   //             .latlng
-                                  //   //             .longitude),
-                                  //   //     LatLng(
-                                  //   //         _center.latitude,
-                                  //   //         _center
-                                  //   //             .longitude),
-                                  //   //   ],
-                                  //   //   color: Colors.red,
-                                  //   //   width: 5,
-                                  //   // ));
-                                  // });
-
-                                  if (widget.from != null && widget.from != 'add stop' && widget.from != 'favourite') {
-                                    addressList[widget.from].name = '';
-                                    addressList[widget.from].number = '';
-                                    addressList[widget.from].address = dropAddressConfirmation;
-                                    addressList[widget.from].latlng = _center;
-                                    addressList[widget.from].instructions = null;
-                                  } else if (widget.from == 'add stop') {
-                                    var address = addressList[addressList.length - 1].address;
-                                    var type = addressList[addressList.length - 1].type;
-                                    var name = addressList[addressList.length - 1].name;
-                                    var number = addressList[addressList.length - 1].number;
-                                    var instruction = addressList[addressList.length - 1].instructions;
-                                    var pickup = addressList[addressList.length - 1].pickup;
-                                    var id = addressList[addressList.length - 1].id;
-                                    var latlng = addressList[addressList.length - 1].latlng;
-
-                                    addressList[addressList.length - 1].id = (addressList.length + 1).toString();
-                                    addressList[addressList.length - 1].type = 'drop';
-                                    addressList[addressList.length - 1].address = dropAddressConfirmation;
-                                    addressList[addressList.length - 1].latlng = _center;
-                                    addressList[addressList.length - 1].name = '';
-                                    addressList[addressList.length - 1].number = '';
-                                    addressList[addressList.length - 1].instructions = null;
-                                    addressList[addressList.length - 1].pickup = false;
-
-                                    addressList.add(AddressList(
-                                        id: id,
-                                        type: type,
-                                        address: address,
-                                        latlng: latlng,
-                                        name: name,
-                                        number: number,
-                                        instructions: instruction,
-                                        pickup: pickup));
-                                  } else if (widget.from == 'favourite') {
-                                    setState(() {
-                                      _isLoading = true;
-                                      favSelectedAddress = dropAddressConfirmation;
-                                      favLat = _center.latitude;
-                                      favLng = _center.longitude;
-                                    });
-
-                                    await addFavLocation(favLat, favLng, favSelectedAddress, widget.favName);
-                                    valueNotifierHome.incrementNotifier();
-                                  }
-                                  if (!context.mounted) {
-                                    return;
-                                  }
-                                  Navigator.pop(context, true);
-                                } else if (choosenTransportType == 1) {
-                                  if (widget.from == null) {
-                                    debugPrint("---------->4");
-                                    if ((addressList.where((element) => element.id == '2').isEmpty)) {
-                                      addressList.add(AddressList(
-                                          id: (addressList.length + 1).toString(),
-                                          type: 'drop',
-                                          address: dropAddressConfirmation,
-                                          latlng: _center,
-                                          instructions: null,
-                                          pickup: false));
-                                    } else {
-                                      debugPrint("---------->5");
-                                      addressList.firstWhere((element) => element.id == '2').address =
-                                          dropAddressConfirmation;
-                                      addressList.firstWhere((element) => element.id == '2').latlng = _center;
-                                    }
-                                  }
-                                  debugPrint("---------->6");
-                                  if (recentSearchesList.length > 3) {
-                                    recentSearchesList.removeAt(0);
-                                  }
-
-                                  if (recentSearchesList
-                                      .any((mapTested) => mapTested['address'] == addressList[1].address.toString())) {
-                                  } else {
-                                    debugPrint("---------->7");
-                                    recentSearchesList.add({
-                                      'address': addressList[1].address,
-                                      'id': addressList.firstWhere((element) => element.type == 'drop').id,
-                                      'type': addressList.firstWhere((element) => element.type == 'drop').type,
-                                      'pickup': addressList.firstWhere((element) => element.type == 'drop').pickup,
-                                      'latlng': [
-                                        addressList.firstWhere((element) => element.type == 'drop').latlng.latitude,
-                                        addressList.firstWhere((element) => element.type == 'drop').latlng.longitude,
-                                      ]
-                                    });
-                                    pref.setString('recentsearch', jsonEncode(recentSearchesList));
-                                  }
-                                  setState(() {
-                                    _getDropDetails = true;
-                                  });
-                                }
-                                if (addressList.length >= 2 && choosenTransportType == 0 && widget.from == null) {
-                                  ismulitipleride = false;
-
-                                  if (recentSearchesList.length > 3) {
-                                    debugPrint("---------->9");
-                                    recentSearchesList.removeAt(0);
-                                  }
-
-                                  if (recentSearchesList
-                                      .any((mapTested) => mapTested['address'] == addressList[1].address.toString())) {
-                                  } else {
-                                    polyline.clear();
-                                    debugPrint("---------->10");
-                                    recentSearchesList.add({
-                                      'address': addressList[1].address,
-                                      'id': addressList.firstWhere((element) => element.type == 'drop').id,
-                                      'type': addressList.firstWhere((element) => element.type == 'drop').type,
-                                      'pickup': addressList.firstWhere((element) => element.type == 'drop').pickup,
-                                      'latlng': [
-                                        addressList.firstWhere((element) => element.type == 'drop').latlng.latitude,
-                                        addressList.firstWhere((element) => element.type == 'drop').latlng.longitude
-                                      ],
-                                    });
-                                    pref.setString('recentsearch', jsonEncode(recentSearchesList).toString());
-                                  }
-                                  if (widget.returnSelectionOnly) {
-                                    if (context.mounted) {
-                                      Navigator.pop(context, true);
-                                    }
-                                    return;
-                                  }
-                                  var val = await Navigator.pushReplacement(
-                                    // ignore: use_build_context_synchronously
-                                    context,
-                                    smoothPageRoute(
-                                      builder: (_) => BookingConfirmation(),
-                                    ),
-                                  );
-                                  if (val == true) {
-                                    setState(() {});
-                                  }
-                                }
-                                if (addressList.length >= 2 && choosenTransportType == 2 && widget.from == null) {
-                                  debugPrint("---------->12");
-                                  ismulitipleride = false;
-
-                                  if (recentSearchesList.length >= 3) {
-                                    recentSearchesList.removeAt(0);
-                                  }
-
-                                  if (recentSearchesList
-                                      .any((mapTested) => mapTested['address'] == addressList[1].address.toString())) {
-                                  } else {
-                                    debugPrint("---------->13");
-                                    recentSearchesList.add({
-                                      'address': addressList[1].address,
-                                      'id': addressList.firstWhere((element) => element.type == 'drop').id,
-                                      'type': addressList.firstWhere((element) => element.type == 'drop').type,
-                                      'pickup': addressList.firstWhere((element) => element.type == 'drop').pickup,
-                                      'latlng': [
-                                        addressList.firstWhere((element) => element.type == 'drop').latlng.latitude,
-                                        addressList.firstWhere((element) => element.type == 'drop').latlng.longitude
-                                      ]
-                                    });
-                                    pref.setString('recentsearch', jsonEncode(recentSearchesList).toString());
-                                  }
-                                  // ignore: use_build_context_synchronously
-                                  var val = await Navigator.pushReplacement(
-                                    // ignore: use_build_context_synchronously
-                                    context,
-                                    smoothPageRoute(
-                                      builder: (_) => BookingConfirmation(),
-                                    ),
-                                  );
-                                  if (val) {
-                                    setState(() {});
-                                  }
-                                }
-                              }
-                            },
+                            onTap: _confirmPlace,
                             text: (widget.selectingPickup || widget.from == 0)
-                                ? (languageDirection == 'rtl' ? 'تأكيد موقع الانطلاق' : 'Confirm pickup')
+                                ? (languageDirection == 'rtl' ? 'يجيني هنا' : 'Come here')
                                 : languages[choosenLanguage]['text_confirm'],
                             width: double.infinity,
                             height: 56.0,

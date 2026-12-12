@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 
@@ -48,15 +49,13 @@ void main() {
     expect(reloaded, 1);
   });
 
-  testWidgets('owner 12-11: «🚕 بالعداد» at booking adds meter=1 to the ride, and only when chosen', (t) async {
-    MeterChoice.clear();
-    expect(MeterChoice.withMeter(jsonEncode({'pick_lat': 1})), jsonEncode({'pick_lat': 1}));
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: MeterChoiceRow(offer: Map.of(misrata)..remove('state')))));
-    expect(find.text('تبيها بالعداد؟'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('meter-choice')));
-    await t.pump();
-    expect(find.text('بالعداد ✓'), findsOneWidget);
-    expect(jsonDecode(MeterChoice.withMeter(jsonEncode({'pick_lat': 1})))['meter'], 1);
-    MeterChoice.clear();
+  testWidgets('owner 12-13: the open ride alone shows the meter rates, with nothing to choose', (t) async {
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: OpenRideMeterNote(terms: Map.of(misrata)..remove('state')))));
+    expect(find.textContaining('بالعداد · فتحة 11'), findsOneWidget);
+    expect(find.textContaining('تشمل 6 كم، بعدها 1.15 د.ل للكيلو.\nالوقوف: أول دقيقتين ببلاش'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
+    final page = File('lib/pages/onTripPage/booking_confirmation/booking_confirmation_booking_controls.dart').readAsStringSync();
+    expect(page, contains("widget.type == 2 && choosenVehicle != null"));
+    expect(page, isNot(contains("['meter']")), reason: 'never on a ride with a destination');
   });
 }

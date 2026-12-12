@@ -266,7 +266,7 @@ class VehicleServiceCard extends StatelessWidget {
                       ? _formatFare(chosenFare!)
                       : service['total']?.toString() ?? '--',
               discountedTotal: giftOnFare
-                  ? _formatFare((baseFare - gift!.amount).clamp(0, double.infinity))
+                  ? _formatFare(gift!.off(baseFare))
                   : service['automatic_gift_discount'] is num
                       ? service['signup_bonus_payable']?.toString()
                       : hasDiscount

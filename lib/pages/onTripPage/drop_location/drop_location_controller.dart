@@ -7,9 +7,16 @@ mixin _DropLocationController on State<DropLocation>, WidgetsBindingObserver {
   Location location = Location();
   String _state = '';
   bool _isLoading = false;
-  dynamic _sessionToken;
-  LatLng _center = const LatLng(41.4219057, -102.0840772);
-  LatLng _centerLocation = const LatLng(41.4219057, -102.0840772);
+  String? _sessionToken;
+  List<FoundPlace> _found = const [];
+  String? _openingPlace;
+  String _searchNote = '';
+  // the home map's place until getLocs finds a better one
+  LatLng _center = center;
+  LatLng _centerLocation = center;
+
+  /// the place whose address is already known: the map standing on it asks for nothing
+  LatLng? _knownAt;
   TextEditingController search = TextEditingController();
   String favNameText = '';
   bool _locationDenied = false;
@@ -20,7 +27,6 @@ mixin _DropLocationController on State<DropLocation>, WidgetsBindingObserver {
   TextEditingController instructions = TextEditingController();
   final _debouncer = Debouncer(milliseconds: 1000);
   bool useMyDetails = false;
-  bool useMyAddress = false;
   LatLng? _lastRequestedLocation;
   bool _isMapMoving = false;
 
@@ -46,13 +52,19 @@ mixin _DropLocationController on State<DropLocation>, WidgetsBindingObserver {
     }
     _lastRequestedLocation = requestedLocation;
 
-    if (useMyAddress) {
-      setState(() {
-        _center = requestedLocation;
-        useMyAddress = false;
-      });
+    final known = _knownAt;
+    if (known != null &&
+        dropAddressConfirmation.isNotEmpty &&
+        calculateDistance(known.latitude, known.longitude, requestedLocation.latitude, requestedLocation.longitude) < 15) {
+      setState(() => _center = requestedLocation);
       return;
     }
+    // the old address is not this place's: nothing to confirm until the new one is here
+    setState(() {
+      _knownAt = null;
+      _center = requestedLocation;
+      dropAddressConfirmation = '';
+    });
 
     final address = await geoCoding(
       requestedLocation.latitude,
@@ -62,9 +74,8 @@ mixin _DropLocationController on State<DropLocation>, WidgetsBindingObserver {
 
     setState(() {
       _center = requestedLocation;
-      if (address != null && address.trim().isNotEmpty) {
-        dropAddressConfirmation = address.trim();
-      }
+      final found = address?.trim() ?? '';
+      dropAddressConfirmation = found.isNotEmpty ? found : (languageDirection == 'rtl' ? 'نقطة محددة على الخريطة' : 'A point on the map');
     });
   }
 
@@ -116,114 +127,94 @@ mixin _DropLocationController on State<DropLocation>, WidgetsBindingObserver {
     super.dispose();
   }
 
-  getLocs() async {
-    permission = await location.hasPermission();
-    if (!mounted) return;
-
-    if (permission == PermissionStatus.denied ||
-        permission == PermissionStatus.deniedForever) {
-      setState(() {
-        _state = '3';
-        _isLoading = false;
-      });
-    } else if (permission == PermissionStatus.granted ||
-        permission == PermissionStatus.grantedLimited) {
-      var locs = await geolocs.Geolocator.getLastKnownPosition();
-      if (!mounted) return;
-      if (addressList.length != 2 && widget.from == null) {
-        if (locs != null) {
-          setState(() {
-            _center = LatLng(double.parse(locs.latitude.toString()),
-                double.parse(locs.longitude.toString()));
-            _centerLocation = LatLng(double.parse(locs.latitude.toString()),
-                double.parse(locs.longitude.toString()));
-          });
-        } else {
-          var loc = await geolocs.Geolocator.getCurrentPosition(
-              desiredAccuracy: geolocs.LocationAccuracy.low);
-          if (!mounted) return;
-          setState(() {
-            _center = LatLng(double.parse(loc.latitude.toString()),
-                double.parse(loc.longitude.toString()));
-            _centerLocation = LatLng(double.parse(loc.latitude.toString()),
-                double.parse(loc.longitude.toString()));
-          });
-        }
-        setState(() {
-          _center = addressList[0].latlng;
-          dropAddressConfirmation = addressList[0].address;
-        });
-      } else if (widget.from != null &&
-          widget.from != 'add stop' &&
-          widget.from != 'favourite') {
-        setState(() {
-          buyerName.text = addressList[widget.from].name.toString();
-          buyerNumber.text = addressList[widget.from].number.toString();
-          instructions.text = (addressList[widget.from].instructions != null)
-              ? addressList[widget.from].instructions
-              : '';
-          _center = addressList[widget.from].latlng;
-          _centerLocation = addressList[widget.from].latlng;
-          dropAddressConfirmation = addressList[widget.from].address;
-        });
-      } else if (widget.from != null && widget.from == 'favourite') {
-        var loc = await geolocs.Geolocator.getCurrentPosition(
-            desiredAccuracy: geolocs.LocationAccuracy.low);
-        if (!mounted) return;
-        setState(() {
-          _center = LatLng(double.parse(loc.latitude.toString()),
-              double.parse(loc.longitude.toString()));
-          _centerLocation = LatLng(double.parse(loc.latitude.toString()),
-              double.parse(loc.longitude.toString()));
-        });
-      } else if (widget.from == 'add stop') {
-        if (locs != null) {
-          setState(() {
-            _center = LatLng(double.parse(locs.latitude.toString()),
-                double.parse(locs.longitude.toString()));
-            _centerLocation = LatLng(double.parse(locs.latitude.toString()),
-                double.parse(locs.longitude.toString()));
-          });
-        } else {
-          var loc = await geolocs.Geolocator.getCurrentPosition(
-              desiredAccuracy: geolocs.LocationAccuracy.low);
-          if (!mounted) return;
-          setState(() {
-            _center = LatLng(double.parse(loc.latitude.toString()),
-                double.parse(loc.longitude.toString()));
-            _centerLocation = LatLng(double.parse(loc.latitude.toString()),
-                double.parse(loc.longitude.toString()));
-          });
-        }
-        setState(() {
-          _center = addressList.firstWhere((e) => e.type == 'pickup').latlng;
-          _centerLocation =
-              addressList.firstWhere((e) => e.type == 'pickup').latlng;
-          dropAddressConfirmation = addressList
-              .firstWhere((element) => element.type == 'pickup')
-              .address;
-
-          useMyAddress = true;
-        });
-      } else {
-        setState(() {
-          _center = addressList.firstWhere((e) => e.type == 'drop').latlng;
-          _centerLocation =
-              addressList.firstWhere((e) => e.type == 'drop').latlng;
-          if (addressList.length >= 2) {
-            dropAddressConfirmation = addressList
-                .firstWhere((element) => element.type == 'drop')
-                .address;
-          }
-          useMyAddress = true;
-        });
-      }
-
-      setState(() {
-        _state = '3';
-        _isLoading = false;
-      });
+  /// Where the map opens: the place just chosen in the search, the one being edited, the trip's own point, else
+  /// where the phone is.
+  Future<void> getLocs() async {
+    final from = widget.from;
+    AddressList? of(String type) => addressList.where((a) => a.type == type).firstOrNull;
+    final edited = from is int && from < addressList.length ? addressList[from] : null;
+    if (edited != null) {
+      buyerName.text = '${edited.name ?? ''}';
+      buyerNumber.text = '${edited.number ?? ''}';
+      instructions.text = '${edited.instructions ?? ''}';
     }
+    final kept = edited ?? (from == 'favourite' ? null : (widget.selectingPickup || from == 'add stop' ? of('pickup') : of('drop') ?? of('pickup')));
+    final start = widget.startAt ?? (kept == null ? null : (address: kept.address, at: kept.latlng));
+    if (start != null) {
+      _center = _centerLocation = start.at;
+      dropAddressConfirmation = start.address;
+      _knownAt = start.at;
+    } else {
+      permission = await location.hasPermission();
+      if (permission == PermissionStatus.granted || permission == PermissionStatus.grantedLimited) {
+        final here = await geolocs.Geolocator.getLastKnownPosition() ??
+            await geolocs.Geolocator.getCurrentPosition(desiredAccuracy: geolocs.LocationAccuracy.low);
+        _center = _centerLocation = LatLng(here.latitude, here.longitude);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _state = '3';
+      _isLoading = false;
+    });
+  }
+
+  void _moveTo(LatLng at, double zoom) {
+    if (mapType == 'google') {
+      _controller?.animateCamera(CameraUpdate.newLatLngZoom(at, zoom));
+    } else {
+      _fmController.move(fmlt.LatLng(at.latitude, at.longitude), zoom);
+    }
+  }
+
+  void _searchPlaces(String value) {
+    final query = value.trim();
+    if (query.isEmpty) _sessionToken = null;
+    _debouncer.run(() async {
+      if (!mounted || search.text.trim() != query) return;
+      if (query.length < PlaceSearch.minLetters) {
+        setState(() {
+          _found = const [];
+          _searchNote = '';
+        });
+        return;
+      }
+      _sessionToken ??= const Uuid().v4();
+      final found = await PlaceSearch.find(query, near: _center, session: _sessionToken);
+      if (!mounted || search.text.trim() != query) return;
+      setState(() {
+        _found = found ?? const [];
+        _searchNote = _found.isNotEmpty
+            ? ''
+            : languageDirection == 'rtl'
+                ? (found == null ? 'ما قدرناش نبحثوا توا. جرّب مرة ثانية.' : 'ما لقيناش المكان هذا. حرّك الخريطة واختاره.')
+                : (found == null ? 'Could not search now. Try again.' : 'Nothing found. Move the map to choose it.');
+      });
+    });
+  }
+
+  /// the map goes to the chosen result, close enough to pick the street beside it
+  Future<void> _openFound(FoundPlace place) async {
+    if (_openingPlace != null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _openingPlace = place.id);
+    final at = await PlaceSearch.locate(place, session: _sessionToken);
+    if (!mounted) return;
+    setState(() {
+      _openingPlace = null;
+      if (at == null) {
+        _searchNote = languageDirection == 'rtl' ? 'ما قدرناش نفتحوا المكان هذا. جرّب مرة ثانية.' : 'Could not open this place. Try again.';
+        return;
+      }
+      _sessionToken = null;
+      _searchNote = '';
+      _found = const [];
+      search.clear();
+      _center = _centerLocation = at;
+      _knownAt = at;
+      dropAddressConfirmation = place.address;
+    });
+    if (at != null) _moveTo(at, 17);
   }
 
   navigateLogout() {

@@ -47,7 +47,7 @@ createRequest(value, api) async {
     final isRide = api.toString().endsWith('api/v1/request/create');
     pendingBookingId ??= const Uuid().v4();
     final body = isRide
-        ? BookingSend.withBookingId(MeterChoice.withMeter(FriendRide.withFriend(WomenRide.withPassenger(withChosenFavorite(value)))), pendingBookingId!)
+        ? BookingSend.withBookingId(FriendRide.withFriend(WomenRide.withPassenger(withChosenFavorite(value))), pendingBookingId!)
         : value;
     Future<http.Response> post() => http.post(Uri.parse('$url$api'),
         headers: {
@@ -69,7 +69,6 @@ createRequest(value, api) async {
     WomenRide.passenger = null;
     if (response.statusCode == 200 && isRide) {
       FriendRide.clear();
-      MeterChoice.clear();
     }
     if (response.statusCode == 200) {
       chosenFavoriteDriverId = null;

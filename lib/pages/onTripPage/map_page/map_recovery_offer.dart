@@ -38,6 +38,7 @@ extension _MapRecoveryOffer on _MapsState {
       }
 
       _recoveryOfferTickCount++;
+      unawaited(_followLiveRides());
       if (_recoveryOfferTickCount % 20 == 0) {
         final beforeId = pendingRecoveryOfferForRider?['offer_id'];
         await fetchPendingRecoveryOfferForRider();
@@ -61,6 +62,7 @@ extension _MapRecoveryOffer on _MapsState {
 
     if (result == 'success') {
       if (requestId != null && requestId.isNotEmpty) {
+        RiderRides.aside.remove(requestId);
         await refreshUserRequestState(requestId);
       }
       if (!mounted) return;

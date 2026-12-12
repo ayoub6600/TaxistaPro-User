@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../favorites/favorites_first.dart' show FavoritesFirst;
 import 'calls/admin_call_controller.dart';
+import 'rider_rides.dart';
 import 'functions.dart';
 import 'pulse_api.dart';
 import 'recurring_api.dart';
@@ -331,6 +332,8 @@ Future<void> initMessaging() async {
   FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
     // calls: ring / stop ringing (data-only on Android)
     if (await handleCallPush(message.data, appOpen: true)) return;
+    // a ride that waits on the home page moved: its card is read again
+    if (RiderRides.many && RiderRides.live.isNotEmpty && userRequestData.isEmpty) unawaited(getActiveRiderBookings());
     if (RideOfferPush.handles(message.data)) return; // the open search screen already shows the offer
     if (RecurringPush.handles(message.data)) {
       // the app is open: the same question with its two buttons, and the home card refreshes

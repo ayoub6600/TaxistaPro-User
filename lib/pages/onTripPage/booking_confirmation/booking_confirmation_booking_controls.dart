@@ -69,10 +69,9 @@ mixin _BookingConfirmationBookingControls
           // «الرحلة لشخص ثاني» (owner 2026-12-11): a ride now on a car, for a friend
           if (choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null)
             const FriendRideRow(),
-          // «🚕 بالعداد» (owner 2026-12-11): a ride now on a fixed-price service of a city with the meter
-          if (choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null &&
-              etaDetails.length > (choosenVehicle as int) && etaDetails[choosenVehicle]['meter'] is Map)
-            MeterChoiceRow(offer: etaDetails[choosenVehicle]['meter'] as Map),
+          // the open ride alone runs on the meter: its rates (owner 2026-12-13)
+          if (widget.type == 2 && choosenVehicle != null && etaDetails.length > (choosenVehicle as int) && etaDetails[choosenVehicle]['open_meter'] is Map)
+            OpenRideMeterNote(terms: etaDetails[choosenVehicle]['open_meter'] as Map),
           if (homeFavorites.value == null &&
               choosenTransportType == 0 &&
               widget.type != 1 &&
@@ -291,11 +290,11 @@ mixin _BookingConfirmationBookingControls
                 )
               : SizedBox(
                   width: media.width * 0.9,
-                  child: Column(
+                  child: _withChosenGift((gift) => Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // «عليك 4 د.ل من رحلة سابقة…»: said once, calmly, before he books
-                      if (bookingPriorBalance(choosenVehicle) case final prior?) ...[
+                      if (bookingPriorBalance(choosenVehicle, gift: gift) case final prior?) ...[
                         SizedBox(width: media.width * 0.9, child: PriorBalanceBookingNote(words: prior)),
                         SizedBox(height: 8.h),
                       ],
@@ -304,9 +303,9 @@ mixin _BookingConfirmationBookingControls
                         SizedBox(width: media.width * 0.9, child: const AutoAcceptMyPriceRow()),
                         SizedBox(height: 8.h),
                       ],
-                      buildRideRequestButton(media, geo),
+                      buildRideRequestButton(media, geo, gift: gift),
                     ],
-                  ),
+                  )),
                 ),
         ],
       ),
@@ -314,6 +313,11 @@ mixin _BookingConfirmationBookingControls
   }
 
   // ---------------------------------------------------------------- design v3 (owner 2026-11-29)
+
+  Widget _withChosenGift(Widget Function(ServiceGiftQuote? gift) builder) {
+    final i = choosenVehicle;
+    return i is int && i >= 0 && i < etaDetails.length ? withServiceGift(i, builder) : builder(null);
+  }
 
   /// a negotiated ride asked for now (not booked ahead, not between cities, not a rental or delivery)
   bool get _negotiatedNow {

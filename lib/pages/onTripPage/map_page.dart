@@ -27,6 +27,9 @@ import 'package:uuid/uuid.dart';
 import 'package:vector_math/vector_math.dart' as vector;
 
 import '../../functions/functions.dart';
+import '../../functions/rider_rides.dart';
+import 'home/live_rides_card.dart';
+import 'invoice.dart';
 import '../../supply/home_captains.dart';
 import '../../favorites/favorites_first.dart' show FavCaptain;
 import '../../favorites/favorite_map_pins.dart';
@@ -61,6 +64,7 @@ import '../navDrawer/nav_drawer.dart';
 import '../noInternet/noInternet.dart';
 import 'booking_confirmation.dart';
 import 'drop_loc_select.dart';
+import '../../places/place_search.dart';
 import 'home_sheet/home_places_sheet.dart';
 import 'home_sheet/home_services.dart';
 import 'home_sheet/rider_home_sheet.dart';
@@ -74,7 +78,6 @@ import 'map_page/widgets/trip_selection_panel.dart';
 import 'widgets/signup_welcome_gift_dialog.dart';
 import 'map_launch/map_launch_coordinator.dart';
 import 'map_launch/taxi_launch_overlay.dart';
-import 'pick_loc_select.dart';
 import '../../navigation/guarded_navigation.dart';
 import '../../functions/calls/admin_call_controller.dart';
 import '../../update/update_gate.dart' show riderHomeUpdateHook;
@@ -113,7 +116,6 @@ part 'map_page/map_home_overlays.dart';
 part 'map_page/map_home_state.dart';
 part 'map_page/map_location_services.dart';
 part 'map_page/map_main_content.dart';
-part 'map_page/map_mode_sheet.dart';
 part 'map_page/map_permission_states.dart';
 part 'map_page/map_pickup_adjust.dart';
 part 'map_page/map_recovery_offer.dart';
@@ -137,7 +139,6 @@ String mapStyle = '';
 List myMarkers = [];
 Set<Marker> markers = {};
 String dropAddressConfirmation = '';
-String pickupAddressConfirmation = '';
 List<AddressList> addressList = <AddressList>[];
 dynamic favLat;
 dynamic favLng;
@@ -157,8 +158,6 @@ String transportType = 'Taxi';
 bool isOutStation = false;
 bool isRentalRide = false;
 String infoMessage = '';
-bool rideWithoutDestination = false;
-bool rentalRide = false;
 
 TextEditingController pickupAddressController = TextEditingController();
 TextEditingController dropAddressController = TextEditingController();
@@ -175,7 +174,12 @@ class _MapsState extends State<Maps>
   bool ischanged = false;
 
   dynamic animationController;
-  dynamic _sessionToken;
+  String? _sessionToken;
+
+  /// the search's answer under «وين ماشي؟», the row being opened, and the last place he chose there (the map opens on it)
+  List<FoundPlace> _found = const [];
+  String? _openingPlace;
+  ({String address, LatLng at})? _chosenPlace;
   final TextEditingController _pickupSearchController = TextEditingController();
   DateTime? _lastDestinationFieldTapAt;
   bool _loading = false;
@@ -229,13 +233,13 @@ class _MapsState extends State<Maps>
   StreamSink<List<Marker>> get _mapMarkerSink => _mapMarkerSC.sink;
   Stream<List<Marker>> get carMarkerStream => _mapMarkerSC.stream;
 
-  double _isbottom = -1000;
 
   /// Drives the Home recovery-offer card's countdown and its periodic
   /// backend re-check - the Home screen has no other periodic timer to
   /// reuse, and the countdown needs a per-second tick regardless.
   Timer? _recoveryOfferTicker;
   int _recoveryOfferTickCount = 0;
+  String? _openingRide; // a live ride being opened from its card
 
   /// The rider's own first name for the confirmed-pickup bubble, falling
   /// back to a generic greeting if the profile has no name yet.

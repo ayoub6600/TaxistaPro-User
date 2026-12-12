@@ -53,7 +53,9 @@ Future<String> getActiveRiderBookings() async {
       headers: {'Authorization': 'Bearer ${bearerToken[0].token}'},
     ).timeout(const Duration(seconds: 12));
     if (response.statusCode == 200) {
+      final before = activeRiderBookings;
       activeRiderBookings = jsonDecode(response.body)['data'] as List;
+      RiderRides.listed(before, activeRiderBookings);
       userDetails['rider_active_ride_count'] = activeRiderBookings.length;
       userDetails['has_ongoing_ride'] = activeRiderBookings.isNotEmpty;
       valueNotifierHome.incrementNotifier();

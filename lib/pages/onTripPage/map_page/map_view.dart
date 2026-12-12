@@ -70,7 +70,6 @@ extension _MapPageView on _MapsState {
                     children: [
                       buildMapMainContent(media),
                       ...buildMapBlockingOverlays(media),
-                      buildMapModeSheet(media),
                       ...buildMapSystemOverlays(),
                     ],
                   ),

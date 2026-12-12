@@ -13,7 +13,7 @@ extension _DropLocationSections0 on _DropLocationView {
                   onMapCreated: _onMapCreated,
                   initialCameraPosition: CameraPosition(
                     target: _center,
-                    zoom: 14.0,
+                    zoom: _knownAt == null ? 15 : 17,
                   ),
                   onCameraMove: (CameraPosition position) {
                     _centerLocation = position.target;
@@ -21,9 +21,7 @@ extension _DropLocationSections0 on _DropLocationView {
                     if (!_isMapMoving && mounted) {
                       setState(() {
                         _isMapMoving = true;
-                        if (!useMyAddress) {
-                          dropAddressConfirmation = '';
-                        }
+                        if (_knownAt == null) dropAddressConfirmation = '';
                       });
                     }
                   },
@@ -53,9 +51,7 @@ extension _DropLocationSections0 on _DropLocationView {
                         if (movementStarted && !_isMapMoving && mounted) {
                           setState(() {
                             _isMapMoving = true;
-                            if (!useMyAddress) {
-                              dropAddressConfirmation = '';
-                            }
+                            if (_knownAt == null) dropAddressConfirmation = '';
                           });
                         }
                         if (movementEnded) {

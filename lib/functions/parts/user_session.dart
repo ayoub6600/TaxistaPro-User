@@ -14,7 +14,7 @@ bool changeBound = false;
 getUserDetails({id}) async {
   dynamic result;
   try {
-    final requestedRideId = id?.toString().trim();
+    final requestedRideId = RiderRides.reading(id);
     final hasRequestedRide =
         requestedRideId != null && requestedRideId.isNotEmpty;
     var response = await http.get(
@@ -29,6 +29,8 @@ getUserDetails({id}) async {
     if (response.statusCode == 200) {
       userDetails =
           Map<String, dynamic>.from(jsonDecode(response.body)['data']);
+      // «أكثر من رحلة»: the answer is about a ride he left meanwhile; the page he is on stays as it is
+      if (!RiderRides.settle(userDetails, read: requestedRideId, open: RiderRides.idOf(userRequestData))) return true;
       debugPrint('Authenticated API request started');
       print(
           "------>url ${url}api/v1/user${hasRequestedRide ? '?current_ride=$requestedRideId' : ''}");
@@ -118,6 +120,7 @@ getUserDetails({id}) async {
         }
         addMidStopsToRoute(userRequestData);
         MidStopState.fromRide(userRequestData);
+        DestinationChangeState.fromRide(userRequestData);
         // if (userRequestData['accepted_at'] != null) {
         //   getCurrentMessages();
         // }
@@ -522,260 +525,6 @@ getlangid() async {
     }
   }
   return result;
-}
-
-//get address auto fill data
-List storedAutoAddress = [];
-List addAutoFill = [];
-
-/// [fromCar]: «وين ماشي توا؟» — Google also measures each result from [lat],[lng] (the car), same request.
-Future<void> getAutocomplete(input, sessionToken, lat, lng, {bool fromCar = false}) async {
-  final Box cacheBox = Hive.box('autocomplete_cache');
-  final String cacheKey = '$input-$lat-$lng${fromCar ? '-car' : ''}';
-
-  addAutoFill.clear();
-
-  // ✅ تحقق من وجود الكاش وصلاحية البيانات (يوم واحد)
-  if (cacheBox.containsKey(cacheKey)) {
-    final cachedData = cacheBox.get(cacheKey);
-    final int timestamp = cachedData['timestamp'] ?? 0;
-    final DateTime cachedTime = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    if (DateTime.now().difference(cachedTime).inHours < 24) {
-      addAutoFill = List<Map<String, dynamic>>.from(cachedData['data']);
-      valueNotifierHome.incrementNotifier();
-      return;
-    } else {
-      cacheBox.delete(cacheKey); // حذف الكاش المنتهي
-    }
-  }
-
-  try {
-    if (mapType == 'google') {
-      http.Response val;
-
-      Uri url = Uri.parse(
-        // sessiontoken (lowercase, as Google reads it): the typing and the chosen place are one search session
-        'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=$input&key=$mapkey&location=$lat%2C$lng&radius=10000&sessiontoken=$sessionToken${fromCar ? '&origin=$lat%2C$lng' : ''}',
-      );
-
-      Map<String, String> headers = Platform.isAndroid
-          ? {
-              'X-Android-Package': packageName,
-              'X-Android-Cert': signKey,
-            }
-          : {
-              'X-IOS-Bundle-Identifier': packageName,
-            };
-
-      val = await http.get(url, headers: headers);
-
-      if (val.statusCode == 200) {
-        var result = jsonDecode(val.body);
-
-        for (var element in result['predictions']) {
-          final placeId = element['place_id'];
-          final description = element['description'];
-
-          addAutoFill.add({
-            'place': placeId,
-            'description': description,
-            'lat': '',
-            'lon': '',
-            if (fromCar) 'distance': element['distance_meters'],
-            if (fromCar) 'main': element['structured_formatting']?['main_text'],
-            if (fromCar) 'secondary': element['structured_formatting']?['secondary_text'],
-          });
-
-          if (storedAutoAddress.where((e) => e['place'] == placeId).isEmpty) {
-            storedAutoAddress.add({
-              'place': placeId,
-              'description': description,
-              'lat': '',
-              'lon': '',
-            });
-          }
-        }
-
-        // ✅ حفظ في الكاش
-        cacheBox.put(cacheKey, {
-          'timestamp': DateTime.now().millisecondsSinceEpoch,
-          'data': addAutoFill,
-        });
-      }
-
-      pref.setString('autoAddress', jsonEncode(storedAutoAddress));
-    } else {
-      var result = await http.get(Uri.parse(
-          'https://nominatim.openstreetmap.org/search?q=$input&format=json'),
-          headers: nominatimHeaders);
-
-      for (var element in jsonDecode(result.body)) {
-        addAutoFill.add({
-          'place': element['place_id'].toString(),
-          'description': element['display_name'],
-          'secondary': '',
-          'lat': element['lat'],
-          'lon': element['lon'],
-        });
-      }
-
-      // ✅ حفظ في الكاش
-      cacheBox.put(cacheKey, {
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-        'data': addAutoFill,
-      });
-    }
-
-    valueNotifierHome.incrementNotifier();
-  } catch (e) {
-    if (e is SocketException) {
-      internet = false;
-    }
-  }
-}
-
-// getAutocomplete(input, sessionToken, lat, lng) async {
-//   try {
-//     addAutoFill.clear();
-//     if (mapType == 'google') {
-//       http.Response val;
-//       if (Platform.isAndroid) {
-//         val = await http.get(
-//             Uri.parse(
-//                 'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=$input&key=$mapkey&location=$lat%2C$lng&radius=10000&sessionToken=$sessionToken'),
-//             headers: {
-//               'X-Android-Package': packageName,
-//               'X-Android-Cert': signKey
-//             });
-//       } else {
-//         val = await http.get(
-//             Uri.parse(
-//                 'https://maps.googleapis.com/maps/api/place/autocomplete/json?input=$input&key=$mapkey&location=$lat%2C$lng&radius=10000&sessionToken=$sessionToken'),
-//             headers: {'X-IOS-Bundle-Identifier': packageName});
-//       }
-
-//       if (val.statusCode == 200) {
-//         var result = jsonDecode(val.body);
-//         for (var element in result['predictions']) {
-//           addAutoFill.add({
-//             'place': element['place_id'],
-//             'description': element['description'],
-//             'lat': '',
-//             'lon': ''
-//           });
-//           if (storedAutoAddress
-//               .where((element) => element['place'] == element['place_id'])
-//               .isEmpty) {
-//             storedAutoAddress.add({
-//               'place': element['place_id'],
-//               'description': element['description'],
-//               'lat': '',
-//               'lon': ''
-//             });
-//           }
-//         }
-//       }
-
-//       pref.setString('autoAddress', jsonEncode(storedAutoAddress).toString());
-//     } else {
-//       var result = await http.get(Uri.parse(
-//           'https://nominatim.openstreetmap.org/search?q=$input&format=json'));
-//       for (var element in jsonDecode(result.body)) {
-//         addAutoFill.add({
-//           'place': element['place_id'],
-//           'description': element['display_name'],
-//           'secondary': '',
-//           'lat': element['lat'],
-//           'lon': element['lon']
-//         });
-//       }
-//     }
-//     valueNotifierHome.incrementNotifier();
-//   } catch (e) {
-//     if (e is SocketException) {
-//       internet = false;
-//     }
-//   }
-// }
-
-// geoCodingForLatLng(id, sessionToken) async {
-//   try {
-//     http.Response val;
-//     if (Platform.isAndroid) {
-//       val = await http.get(
-//           Uri.parse(
-//               'https://maps.googleapis.com/maps/api/place/details/json?placeid=$id&key=$mapkey&sessionToken=$sessionToken'),
-//           headers: {
-//             'X-Android-Package': packageName,
-//             'X-Android-Cert': signKey
-//           });
-//     } else {
-//       val = await http.get(
-//           Uri.parse(
-//               'https://maps.googleapis.com/maps/api/place/details/json?placeid=$id&key=$mapkey&sessionToken=$sessionToken'),
-//           headers: {'X-IOS-Bundle-Identifier': packageName});
-//     }
-
-//     if (val.statusCode == 200) {
-//       var result = jsonDecode(val.body)['result']['geometry']['location'];
-//       return result;
-//     }
-//   } catch (e) {
-//     debugPrint(e.toString());
-//   }
-// }
-Future<Map<String, dynamic>?> geoCodingForLatLng(
-    String id, String sessionToken) async {
-  final Box cacheBox = Hive.box('geocoding_cache');
-  final String cacheKey = 'place_details_$id';
-
-  // ✅ تحقق من الكاش
-  if (cacheBox.containsKey(cacheKey)) {
-    final cachedData = cacheBox.get(cacheKey);
-    final int timestamp = cachedData['timestamp'] ?? 0;
-    final DateTime cachedTime = DateTime.fromMillisecondsSinceEpoch(timestamp);
-
-    if (DateTime.now().difference(cachedTime).inDays < 7) {
-      return Map<String, dynamic>.from(cachedData['data']);
-    } else {
-      cacheBox.delete(cacheKey); // الكاش منتهي الصلاحية
-    }
-  }
-
-  try {
-    http.Response val;
-
-    Uri url = Uri.parse(
-        // geometry only (the Basic price), in the same search session as the typing
-        'https://maps.googleapis.com/maps/api/place/details/json?placeid=$id&key=$mapkey&fields=geometry&sessiontoken=$sessionToken');
-
-    Map<String, String> headers = Platform.isAndroid
-        ? {
-            'X-Android-Package': packageName,
-            'X-Android-Cert': signKey,
-          }
-        : {
-            'X-IOS-Bundle-Identifier': packageName,
-          };
-
-    val = await http.get(url, headers: headers);
-
-    if (val.statusCode == 200) {
-      var result = jsonDecode(val.body)['result']['geometry']['location'];
-
-      // ✅ تخزين في الكاش
-      cacheBox.put(cacheKey, {
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-        'data': result,
-      });
-
-      return Map<String, dynamic>.from(result);
-    }
-  } catch (e) {
-    debugPrint(e.toString());
-  }
-
-  return null;
 }
 
 //pickup drop address list

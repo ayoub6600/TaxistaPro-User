@@ -470,7 +470,7 @@ void main() {
       for (final file in [
         'lib/pages/onTripPage/map_page.dart',
         'lib/pages/onTripPage/booking_confirmation/booking_confirmation_controller.dart',
-        'lib/pages/onTripPage/pick_loc_select.dart',
+        'lib/pages/onTripPage/drop_location/drop_location_controller.dart',
       ]) {
         final text = read(file);
         expect('addObserver'.allMatches(text).length,

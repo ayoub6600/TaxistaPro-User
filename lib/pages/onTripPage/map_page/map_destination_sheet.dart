@@ -19,7 +19,7 @@ extension _MapDestinationSheet on _MapsState {
       infoMessage: infoMessage,
       searchResults: buildDestinationSearchResults(media),
       places: _tripSelectionPlaces(),
-      hasResults: addAutoFill.isNotEmpty,
+      hasResults: _found.isNotEmpty,
       quickChips: [
         if (!_pickaddress && quickFavorite('Home') != null)
           TripSelectionPlaceData(
@@ -52,7 +52,7 @@ extension _MapDestinationSheet on _MapsState {
       onClearPickup: () {
         setState(() {
           _pickupSearchController.clear();
-          addAutoFill.clear();
+          _found = const [];
           infoMessage = '';
           _sessionToken = null;
         });
@@ -62,8 +62,9 @@ extension _MapDestinationSheet on _MapsState {
       onClearDestination: () {
         setState(() {
           dropAddressController.clear();
+          _chosenPlace = null;
           addressList.removeWhere((element) => element.type == 'drop');
-          addAutoFill.clear();
+          _found = const [];
           infoMessage = '';
           _sessionToken = null;
           _dropaddress = true;
@@ -83,7 +84,7 @@ extension _MapDestinationSheet on _MapsState {
       _pickupSearchController.clear();
       _bottom = 0;
       isOutStation = false;
-      addAutoFill.clear();
+      _found = const [];
       infoMessage = '';
       _sessionToken = null;
       _pickaddress = false;
@@ -128,13 +129,16 @@ extension _MapDestinationSheet on _MapsState {
       _pickupSearchController.clear();
       _pickaddress = false;
       _dropaddress = true;
-      addAutoFill.clear();
+      _found = const [];
       infoMessage = '';
       _sessionToken = null;
     });
   }
 
   void _handleLocationQuery(String value) {
+    // the keyboard closing can repeat the text already there: the chosen destination stays
+    final chosen = addressList.where((element) => element.type == 'drop');
+    if (!_pickaddress && chosen.isNotEmpty && chosen.first.address.trim() == value.trim()) return;
     if (!_pickaddress) {
       setState(() {
         addressList.removeWhere((element) => element.type == 'drop');
@@ -150,15 +154,15 @@ extension _MapDestinationSheet on _MapsState {
 
       if (query.isEmpty) {
         setState(() {
-          addAutoFill.clear();
+          _found = const [];
           infoMessage = '';
         });
         return;
       }
 
-      if (query.length < 4) {
+      if (query.length < PlaceSearch.minLetters) {
         setState(() {
-          addAutoFill.clear();
+          _found = const [];
           infoMessage =
               languages[choosenLanguage]['text_min4_letters']?.toString() ??
                   (languageDirection == 'rtl'
@@ -168,48 +172,21 @@ extension _MapDestinationSheet on _MapsState {
         return;
       }
 
-      final normalized = query.toLowerCase();
-      final storedMatches = storedAutoAddress.where((element) {
-        final description =
-            element['description']?.toString().toLowerCase() ?? '';
-        final displayName =
-            element['display_name']?.toString().toLowerCase() ?? '';
-        return description.contains(normalized) ||
-            displayName.contains(normalized);
-      }).toList();
-
-      if (storedMatches.isNotEmpty) {
-        setState(() {
-          addAutoFill
-            ..clear()
-            ..addAll(storedMatches);
-          infoMessage =
-              languages[choosenLanguage]['text_search_results']?.toString() ??
-                  '';
-        });
-        return;
-      }
-
       setState(() {
         infoMessage =
             languages[choosenLanguage]['text_searching']?.toString() ?? '';
       });
       _sessionToken ??= const Uuid().v4();
-      await getAutocomplete(
-        query,
-        _sessionToken,
-        center.latitude,
-        center.longitude,
-      );
+      final pickup = addressList.where((element) => element.type == 'pickup');
+      final found = await PlaceSearch.find(query,
+          near: pickup.isNotEmpty ? pickup.first.latlng : center, session: _sessionToken);
       if (!mounted || activeController.text.trim() != query) return;
 
       setState(() {
-        infoMessage = addAutoFill.isEmpty
-            ? languages[choosenLanguage]['text_search_no_results']
-                    ?.toString() ??
-                ''
-            : languages[choosenLanguage]['text_search_results']?.toString() ??
-                '';
+        _found = found ?? const [];
+        infoMessage = found == null
+            ? (languageDirection == 'rtl' ? 'ما قدرناش نبحثوا توا. تأكد من النت وجرّب مرة ثانية.' : 'Could not search now. Check your internet and try again.')
+            : languages[choosenLanguage][found.isEmpty ? 'text_search_no_results' : 'text_search_results']?.toString() ?? '';
       });
     });
   }
@@ -251,7 +228,7 @@ extension _MapDestinationSheet on _MapsState {
         TripSelectionPlaceData(
           title: parts.first.trim(),
           subtitle: parts.length > 1 ? parts.skip(1).join(',').trim() : '',
-          icon: Icons.history_rounded,
+          icon: Icons.access_time,
           accent: const Color(0xFF2381E9),
           onTap: () => runDestinationEntryOnce(() => selectRecentDestination(
                 recent,

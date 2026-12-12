@@ -37,7 +37,8 @@ void main() {
     await t.enterText(find.byKey(const ValueKey('friend-phone')), '0912345678');
     await t.tap(find.byKey(const ValueKey('friend-save')));
     await t.pumpAndSettle();
-    expect(find.text('الراكب: سالم · 0912345678'), findsOneWidget);
+    expect(find.text('الراكب: سالم'), findsOneWidget);
+    expect(find.textContaining('0912345678'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('friend-clear')));
     await t.pump();
     expect(find.text('الرحلة لشخص ثاني؟'), findsOneWidget);

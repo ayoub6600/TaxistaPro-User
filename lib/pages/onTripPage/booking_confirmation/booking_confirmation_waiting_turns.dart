@@ -156,6 +156,7 @@ mixin _BookingConfirmationWaitingTurns on State<BookingConfirmation>, _BookingCo
       price: fare == null ? null : moneyText(fare.value, fare.currency, arabic: rtl),
       onMenu: onMenu,
       onSupport: () => guardedPush(context, MaterialPageRoute(builder: (_) => const SupportPage())),
+      onAnother: RiderRides.canLeave ? () => handleBookingBack(context) : null,
       // «⋮» on the sheet opens the same menu as the map's button: «إلغاء الطلب» (owner 2026-12-05)
       onMore: onMenu,
       games: games ? _waitingGames(media) : null,

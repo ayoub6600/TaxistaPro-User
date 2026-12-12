@@ -108,14 +108,7 @@ mixin _BookingConfirmationVehicleServices
                   ),
                 );
               },
-              child: ServiceGiftLookup(
-                zoneTypeId: etaDetails[index]['zone_type_id']?.toString(),
-                fare: (canAdjustSelectedFare(index) ? chosenFareForService(index) : null) ??
-                    double.tryParse(etaDetails[index]['total']?.toString() ?? '') ?? 0,
-                bidding: RidePricingMode.fromService(etaDetails[index]) != RidePricingMode.fixedFare,
-                coupon: etaDetails[index]['has_discount'] == true,
-                later: confirmRideLater || widget.type == 1 || isOutStation == true || choosenTransportType != 0,
-                builder: (context, gift) => VehicleServiceCard(
+              child: withServiceGift(index, (gift) => VehicleServiceCard(
                 gift: gift,
                 service: () {
                   final service =

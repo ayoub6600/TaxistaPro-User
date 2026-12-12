@@ -2,6 +2,7 @@ import '../../widgets/v2_skeleton.dart';
 import 'package:flutter/material.dart';
 
 import '../../functions/functions.dart';
+import '../../functions/rider_rides.dart';
 import '../../functions/schedule_time.dart';
 import '../onTripPage/booking_confirmation.dart';
 import 'upcoming_scheduled_rides.dart';
@@ -52,10 +53,10 @@ class _ActiveRiderBookingsPageState extends State<ActiveRiderBookingsPage> {
 
     setState(() => _opening = true);
     final id = ride['id']?.toString();
-    final result = id == null ? false : await getUserDetails(id: id);
+    final result = id != null && await RiderRides.open(id);
     if (!mounted) return;
     setState(() => _opening = false);
-    if (result != true) {
+    if (!result) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تعذر فتح الرحلة. حاول مجدداً.')),
       );

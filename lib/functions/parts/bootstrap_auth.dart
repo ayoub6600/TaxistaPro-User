@@ -315,10 +315,8 @@ getLocalData() async {
     if (pref.containsKey('lastNotification')) {
       lastNotification = pref.getString('lastNotification');
     }
-    if (pref.containsKey('autoAddress')) {
-      var val = pref.getString('autoAddress');
-      storedAutoAddress = jsonDecode(val);
-    }
+    // every place ever searched was kept here (and read at each start); the search has its own short cache
+    if (pref.containsKey('autoAddress')) unawaited(pref.remove('autoAddress'));
     if (pref.containsKey('outstationpush')) {
       outStationDriver = await loadListFromPrefs();
     }

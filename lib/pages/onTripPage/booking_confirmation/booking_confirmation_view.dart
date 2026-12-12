@@ -52,18 +52,15 @@ mixin _BookingConfirmationView
 
     var media = MediaQuery.of(context).size;
     return PopScope(
-      canPop: popFunction(),
+      canPop: popFunction() && !RiderRides.canLeave,
       onPopInvoked: (did) {
         if (userRequestData.isNotEmpty &&
             userRequestData['accepted_at'] != null &&
             userRequestData['is_completed'] != 1 &&
-            userDetails['rider_active_ride_limit']?.toString() != '2') {
+            !RiderRides.many) {
           return;
         }
-        if (!did &&
-            userRequestData.isNotEmpty &&
-            userRequestData['accepted_at'] != null &&
-            userDetails['rider_active_ride_limit']?.toString() == '2') {
+        if (!did && RiderRides.canLeave) {
           handleBookingBack(context);
           return;
         }

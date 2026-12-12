@@ -2,9 +2,9 @@ part of '../map_page.dart';
 
 extension _MapSearchResults on _MapsState {
   Widget buildDestinationSearchResults(Size media) {
-    if (addAutoFill.isEmpty) return const SizedBox.shrink();
+    if (_found.isEmpty) return const SizedBox.shrink();
 
-    final suggestions = addAutoFill.take(5).toList(growable: false);
+    final suggestions = _found.take(6).toList(growable: false);
     return Container(
       margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
@@ -26,9 +26,8 @@ extension _MapSearchResults on _MapsState {
             Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => selectAutocompleteSuggestion(
-                  suggestions[index] as Map<dynamic, dynamic>,
-                ),
+                key: ValueKey('place-${suggestions[index].id}'),
+                onTap: () => selectFoundPlace(suggestions[index]),
                 borderRadius: BorderRadius.vertical(
                   top: index == 0 ? const Radius.circular(18) : Radius.zero,
                   bottom: index == suggestions.length - 1
@@ -55,19 +54,26 @@ extension _MapSearchResults on _MapsState {
                       ),
                       const SizedBox(width: 11),
                       Expanded(
-                        child: Text(
-                          _suggestionLabel(suggestions[index]),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF10213F),
-                            fontSize: 13,
-                            height: 1.35,
-                            fontWeight: FontWeight.w600,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            suggestions[index].title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFF10213F), fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w700),
                           ),
-                        ),
+                          if (suggestions[index].subtitle.isNotEmpty)
+                            Text(
+                              suggestions[index].subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xFF6B7A90), fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w500),
+                            ),
+                        ]),
                       ),
-                      const Icon(
+                      if (_openingPlace == suggestions[index].id)
+                        const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF0873FF)))
+                      else
+                        const Icon(
                         Icons.north_west_rounded,
                         color: Color(0xFF9AA7B8),
                         size: 18,
@@ -81,12 +87,5 @@ extension _MapSearchResults on _MapsState {
         ],
       ),
     );
-  }
-
-  String _suggestionLabel(dynamic suggestion) {
-    if (suggestion is! Map) return '';
-    return (suggestion['description'] ?? suggestion['display_name'])
-            ?.toString() ??
-        '';
   }
 }

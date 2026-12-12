@@ -30,7 +30,6 @@ import 'booking_send.dart';
 import '../community/community_api.dart';
 import '../women/women_ride.dart';
 import '../friend/friend_ride.dart';
-import '../trips/taxi_meter.dart' show MeterChoice;
 import 'live_queries.dart';
 import 'live_activity.dart';
 import '../utils/scheduled_offers.dart';
@@ -47,6 +46,7 @@ import '../pages/referralcode/referral_code.dart';
 import '../styles/styles.dart';
 
 import 'pulse_api.dart';
+import 'rider_rides.dart';
 import '../trips/destination_change.dart' show DestinationChangeState;
 import '../trips/mid_stops.dart' show MidStops, MidStopState;
 import '../trips/rider_live_share.dart';

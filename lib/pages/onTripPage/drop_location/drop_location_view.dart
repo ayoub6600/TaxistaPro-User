@@ -38,7 +38,7 @@ mixin _DropLocationView on State<DropLocation>, _DropLocationController {
                           ),
                         ),
                       _dropAddressSheet(media),
-                      _dropSavedAddressSheet(media),
+                      _dropSearchPanel(media),
                       _dropSaveAddress(media),
                       _dropLocationPermission(media),
                       (_isLoading == true) ? const Positioned(child: Loading()) : Container(),

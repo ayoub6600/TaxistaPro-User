@@ -59,6 +59,7 @@ import '../parcels/parcel_code_card.dart';
 import '../tow/tow_ride_card.dart';
 import '../freight/freight_ride_card.dart';
 import '../../functions/functions.dart';
+import '../../functions/rider_rides.dart';
 import '../../functions/booking_send.dart';
 import '../../functions/geohash.dart';
 import '../../community/favorite_driver_choice.dart';

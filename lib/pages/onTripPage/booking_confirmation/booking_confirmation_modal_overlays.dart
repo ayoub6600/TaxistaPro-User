@@ -13,18 +13,6 @@ mixin _BookingConfirmationModalOverlays
         _BookingConfirmationActiveRide {
   List<Widget> buildModalOverlays(Size media, Query fdb, GeoHasher geo) {
     return [
-      if (userRequestData.isEmpty ||
-          (userDetails['rider_active_ride_limit']?.toString() == '2' &&
-              userRequestData['accepted_at'] != null &&
-              userRequestData['is_completed'] != 1))
-        PositionedDirectional(
-          top: MediaQuery.of(context).padding.top + 12,
-          start: 18,
-          child: BookingBackButton(
-            enabled: true,
-            onPressed: () => handleBookingBack(context),
-          ),
-        ),
       buildNoDriverOverlay(
         onRetry: () async {
           setState(() {
@@ -76,6 +64,16 @@ mixin _BookingConfirmationModalOverlays
         _buildWaitingAccepted(media)
       else
         buildActiveRideSheet(media),
+      // over the searching screen and the ride's sheet, under the cards that ask him something
+      if (userRequestData.isEmpty || (RiderRides.canLeave && (!_waitingTurnsOn || (userRequestData['accepted_at'] != null && !_showWaitingAccepted))))
+        PositionedDirectional(
+          top: MediaQuery.of(context).padding.top + 12,
+          start: 18,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            BookingBackButton(onPressed: () => handleBookingBack(context)),
+            if (RiderRides.canLeave) ...[const SizedBox(width: 8), AnotherRideButton(onPressed: () => handleBookingBack(context))],
+          ]),
+        ),
       // accepted, not started yet: the pickup point may still move, by agreement with the driver
       if (userRequestData.isNotEmpty &&
           userRequestData['accepted_at'] != null &&
