@@ -9,6 +9,7 @@ import 'package:taxista/translations/translation.dart';
 import '../../functions/functions.dart';
 import '../../functions/money_label.dart';
 import '../../functions/prior_balance.dart';
+import '../../passengers/passenger_count.dart';
 import '../../widgets/prior_balance_widgets.dart';
 import '../../growth/gift_widgets.dart';
 import '../../styles/styles.dart';

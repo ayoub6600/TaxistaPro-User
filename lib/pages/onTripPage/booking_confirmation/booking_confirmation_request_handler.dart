@@ -9,6 +9,8 @@ mixin _BookingConfirmationRequestHandler
   Future<void> handleRideRequest(Size media, GeoHasher geo) async {
     if (isLoading) return;
     if (choosenVehicle == null) return;
+    // «عدد الركاب»: the price for the new count is on its way; he books once it is on the screen
+    if (PassengerCount.busy.value) return;
     final eta = etaDetails[choosenVehicle];
     final selectedService =
         rentalOption.isEmpty ? eta : rentalOption[choosenVehicle];
