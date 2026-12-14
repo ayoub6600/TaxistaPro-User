@@ -182,9 +182,10 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
         } else if (hit != null) {
           over!.words.value = hit.rest;
         }
-        // from the call on, the sentence is over when he pauses
+        // from the call on, the sentence is over when he pauses; a rider who only called gets the time
+        // of a first word to say where he goes
         pause?.cancel();
-        pause = Timer(PhoneEars.pause, () => unawaited(_ears.stop()));
+        pause = Timer(over!.words.value.trim().isEmpty ? PhoneEars.firstWord : PhoneEars.pause, () => unawaited(_ears.stop()));
       },
     );
     gap?.cancel();
@@ -204,6 +205,7 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
     }
     _open = true;
     _stop();
+    setState(() {}); // the dot goes: from here the assistant's page is the one that listens
     try {
       final open = widget.open;
       if (open != null) {

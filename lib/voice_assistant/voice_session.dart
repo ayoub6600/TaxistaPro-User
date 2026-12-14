@@ -141,7 +141,8 @@ class VoiceSession extends ChangeNotifier {
   /// [fast] (the usual way): the microphone opens at once, with the greeting on screen, and the server is
   /// asked in the meantime; the greeting is said aloud only when he says nothing. Not [fast] (a screen
   /// reader is on: it would talk into the open microphone): the greeting first, then the microphone.
-  /// [first]: a sentence that began on the home screen after «يا تاكسيستا».
+  /// [first]: a sentence that began on the home screen after «يا تاكسيستا»; the home's microphone stays his
+  /// until he pauses.
   Future<void> start({bool fast = true, VoiceHandOver? first}) async {
     final run = ++_run;
     _talk++;
@@ -178,7 +179,13 @@ class VoiceSession extends ChangeNotifier {
         heard = rest;
         return _send(rest, run); // no conversation yet: the server opens one for this sentence
       }
-      // he only called: the talk opens as if he had pressed the button
+      // he called and said no more (the home gave him the time of a first word): the greeting aloud, then
+      // the microphone, as after any silent start
+      heard = '';
+      _show(VoicePhase.starting);
+      final answer = await api.hello(here());
+      if (_stale(run)) return;
+      return _take(answer, run);
     }
 
     final talk = ++_talk;

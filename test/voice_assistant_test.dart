@@ -473,12 +473,15 @@ void main() {
       expect(t.announced, [VoiceSession.noNet]);
       expect(t.session.closed, isFalse);
 
-      // «جرّب مرة ثانية» opens the talk the usual way: the microphone at once
+      // «جرّب مرة ثانية» opens the talk the way it was opened (here: the greeting first)
       t.server.answers.add(_hello);
       unawaited(t.session.retry());
       await _settle();
-      expect(t.session.phase, VoicePhase.listening);
+      expect(t.session.phase, VoicePhase.speaking);
       expect(t.server.sent.length, 2);
+      t.mouth.finish();
+      await _settle();
+      expect(t.session.phase, VoicePhase.listening);
 
       // the connection drops in the middle: the conversation is kept, the microphone opens again
       t.server.answers.add(500);
@@ -809,6 +812,7 @@ void main() {
       expect(tester.widget<VoiceMascot>(find.byType(VoiceMascot)).talking, isTrue);
       expect(find.byKey(const ValueKey('voice-yes')), findsNothing);
       expect(find.byKey(const ValueKey('voice-text')), findsNothing, reason: 'the keyboard is behind its small button');
+      expect(find.byKey(const ValueKey('voice-wake-card')), findsNothing, reason: 'the call from the home is not offered on this phone');
 
       mouth.finish();
       await step(tester);
@@ -936,6 +940,127 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('voice-mic')));
       await step(tester);
       expect(server.sent.length, 1);
+    });
+
+    testWidgets('it hears at once: the page opens with the microphone on and the greeting in writing', (tester) async {
+      server.answers.addAll([_hello, _readBack]);
+      await open(tester, fast: null); // the phone decides: no screen reader here
+      await step(tester);
+      expect(ears.open, isTrue);
+      expect(find.text('نسمع فيك…'), findsOneWidget);
+      expect(find.text(VoiceSession.greeting), findsOneWidget);
+      expect(mouth.played, isEmpty, reason: 'nothing is said over the open microphone');
+      expect(tester.widget<VoiceMascot>(find.byType(VoiceMascot)).talking, isFalse);
+
+      ears.partial('نبي نمشي');
+      await tester.pump();
+      expect(find.text('«نبي نمشي»'), findsOneWidget);
+      ears.hear('نبي نمشي لجامعة مصراتة');
+      await step(tester);
+      expect(server.body(1)['session'], 's-1');
+      expect(find.byKey(const ValueKey('voice-yes')), findsOneWidget);
+    });
+
+    testWidgets('with a screen reader on, the greeting comes first and the microphone after it', (tester) async {
+      server.answers.add(_hello);
+      await open(tester, fast: null, screenReader: true);
+      await step(tester);
+      expect(ears.open, isFalse);
+      expect(mouth.played, ['${_clip}ask_to']);
+      mouth.finish();
+      await step(tester);
+      expect(ears.open, isTrue);
+    });
+
+    testWidgets('called from the home: the page opens on his sentence, already listening', (tester) async {
+      final over = VoiceHandOver('نبي نمشي');
+      await open(tester, fast: null, first: over);
+      await step(tester);
+      expect(find.text('نسمع فيك…'), findsOneWidget);
+      expect(find.text('«نبي نمشي»'), findsOneWidget);
+      expect(server.sent, isEmpty);
+      expect(ears.listens, 0, reason: 'the home\'s microphone is still his');
+
+      server.answers.add(_readBack);
+      over.finish('نبي نمشي لجامعة مصراتة');
+      await step(tester);
+      expect(server.body(0)['text'], 'نبي نمشي لجامعة مصراتة');
+      expect(find.text('من مكانك إلى جامعة مصراتة · نأكدوا؟'), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-yes')), findsOneWidget);
+    });
+
+    testWidgets('«اسمعني لما نقول يا تاكسيستا»: off until he reads what it means and says yes', (tester) async {
+      VoiceWake.supported = () => true;
+      server.answers.add(_hello);
+      await open(tester);
+      await step(tester);
+      mouth.finish();
+      await step(tester);
+
+      final card = find.byKey(const ValueKey('voice-wake-card')), toggle = find.byKey(const ValueKey('voice-wake-switch'));
+      Future<void> press(Finder what) async {
+        await tester.ensureVisible(what);
+        await tester.tap(what);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      expect(card, findsOneWidget);
+      expect(find.text('اسمعني لما نقول «يا تاكسيستا»'), findsOneWidget);
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+
+      // «مش توا»: stays off, and he has decided once
+      await press(toggle);
+      expect(find.text('نسمعك لما تقول «يا تاكسيستا»؟'), findsOneWidget);
+      expect(find.textContaining('والتطبيق مفتوح قدامك على الصفحة الرئيسية بس'), findsOneWidget);
+      expect(VoiceWake.on.value, isFalse, reason: 'nothing is on before he accepts');
+      await press(find.byKey(const ValueKey('voice-wake-later')));
+      expect(VoiceWake.on.value, isFalse);
+      expect(VoiceWake.asked, isTrue);
+
+      // «فعّلها»: on, and kept on the phone
+      await press(toggle);
+      await press(find.byKey(const ValueKey('voice-wake-accept')));
+      expect(VoiceWake.on.value, isTrue);
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect((await SharedPreferences.getInstance()).getBool('voice_wake_on'), isTrue);
+
+      // off again with one press, no question
+      await press(toggle);
+      expect(VoiceWake.on.value, isFalse);
+      expect(find.byKey(const ValueKey('voice-wake-accept')), findsNothing);
+      expect((await SharedPreferences.getInstance()).getBool('voice_wake_on'), isFalse);
+
+      // the read-back stays alone on the page
+      server.answers.add(_readBack);
+      ears.hear('جامعة مصراتة');
+      await step(tester);
+      expect(find.byKey(const ValueKey('voice-order')), findsOneWidget);
+      expect(card, findsNothing);
+    });
+
+    testWidgets('the phone refuses the microphone: the switch stays off and he is told', (tester) async {
+      VoiceWake.supported = () => true;
+      ears.allowed = false;
+      server.answers.add(_hello);
+      await open(tester);
+      await step(tester);
+      mouth.finish();
+      await step(tester);
+
+      final toggle = find.byKey(const ValueKey('voice-wake-switch'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('voice-wake-accept')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(VoiceWake.on.value, isFalse);
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(find.descendant(of: find.byType(SnackBar), matching: find.text(VoiceSession.noMic)), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
     });
   });
 
@@ -1186,16 +1311,22 @@ void main() {
       expect(t.server.body(2), containsPair('text', 'نعم'));
     });
 
-    test('he only called («يا تاكسيستا» and no more): the talk opens as if he had pressed the button', () async {
+    test('he only called («يا تاكسيستا» and no more): the captain greets him aloud, then listens', () async {
       final t = _Talk();
       final over = VoiceHandOver('');
       t.server.answers.add(_hello);
       unawaited(t.session.start(first: over));
       await _settle();
+      expect(t.session.phase, VoicePhase.listening, reason: 'the home\'s microphone is still his');
       expect(t.server.sent, isEmpty);
       over.finish('');
       await _settle();
       expect(t.server.sent.single.method, 'GET');
+      expect(t.session.phase, VoicePhase.speaking);
+      expect(t.mouth.played, ['${_clip}ask_to']);
+      expect(t.ears.listens, 0);
+      t.mouth.finish();
+      await _settle();
       expect(t.session.phase, VoicePhase.listening);
       expect(t.ears.listens, 1);
     });
@@ -1312,7 +1443,6 @@ void main() {
       ears = FakeEars();
       call = ValueNotifier(false);
       opened = [];
-      page = Completer<void>();
       userDetails['voice_assistant'] = {'available': true};
       VoiceWake.supported = () => true;
     });
@@ -1328,12 +1458,18 @@ void main() {
                 inCall: () => call.value,
                 open: (context, first) {
                   opened.add(first);
-                  return page.future;
+                  return (page = Completer<void>()).future; // made here: inside the test's own clock
                 },
               ),
             ),
           ),
         );
+
+    /// he turned the switch on (the home reads it from the phone when it opens)
+    void turnOn() {
+      SharedPreferences.setMockInitialValues({'voice_wake_on': true, 'voice_wake_asked': true});
+      VoiceWake.on.value = true;
+    }
 
     /// the home waits a breath before it listens
     Future<void> breathe(WidgetTester tester) async {
@@ -1365,7 +1501,7 @@ void main() {
     });
 
     testWidgets('on: «يا تاكسيستا نبي نمشي للجامعة» opens the assistant, and the rest is his first sentence', (tester) async {
-      VoiceWake.on.value = true;
+      turnOn();
       await tester.pumpWidget(home());
       await breathe(tester);
       expect(ears.listens, 1);
@@ -1407,8 +1543,39 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('he only calls: he gets the time of a first word to say where he goes', (tester) async {
+      turnOn();
+      await tester.pumpWidget(home());
+      await breathe(tester);
+      ears.partial('يا تاكسيستا');
+      await tester.pump();
+      final over = opened.single!;
+      await tester.pump(PhoneEars.pause + const Duration(seconds: 1));
+      expect(ears.stops, 0, reason: 'not cut at the pause after his call');
+      expect(over.finished, isFalse);
+
+      ears.partial('يا تاكسيستا وصلني للسوق');
+      expect(over.words.value, 'وصلني للسوق');
+      await tester.pump(PhoneEars.pause);
+      await tester.pump();
+      expect(ears.stops, 1);
+      expect(await over.done, 'وصلني للسوق');
+      await leave(tester);
+
+      // and when he says no more at all, the page is told so
+      await tester.pumpWidget(home());
+      await breathe(tester);
+      ears.partial('يا تاكسيستا');
+      await tester.pump();
+      await tester.pump(PhoneEars.firstWord);
+      await tester.pump();
+      expect(ears.stops, 2);
+      expect(await opened.last!.done, '');
+      await leave(tester);
+    });
+
     testWidgets('«نبي تاكسي للجامعة» calls too', (tester) async {
-      VoiceWake.on.value = true;
+      turnOn();
       await tester.pumpWidget(home());
       await breathe(tester);
       ears.partial('نبي تاكسي');
@@ -1421,7 +1588,7 @@ void main() {
     });
 
     testWidgets('«تاكسيستا» calls only as the first word of what he says: after a pause, a new start', (tester) async {
-      VoiceWake.on.value = true;
+      turnOn();
       await tester.pumpWidget(home());
       await breathe(tester);
       ears.partial('أمس مشيت مع تاكسيستا');
@@ -1435,7 +1602,7 @@ void main() {
     });
 
     testWidgets('the microphone closes when the home is covered, in a call, and when the app leaves the front', (tester) async {
-      VoiceWake.on.value = true;
+      turnOn();
       await tester.pumpWidget(home());
       await breathe(tester);
       expect(ears.open, isTrue);
@@ -1492,7 +1659,7 @@ void main() {
     });
 
     testWidgets('it listens again by itself when the phone ends a session; a recogniser that will not start is left alone', (tester) async {
-      VoiceWake.on.value = true;
+      turnOn();
       await tester.pumpWidget(home());
       await breathe(tester);
       // a long quiet session ends (the phone allows about a minute): the next one starts quietly
@@ -1503,12 +1670,18 @@ void main() {
       expect(ears.listens, 2);
       expect(ears.open, isTrue);
 
-      // sessions that end at once: slower, then not at all
-      for (var i = 0; i < 6; i++) {
+      // sessions that end at once: slower each time, then not at all
+      for (final wait in const [1500, 3000, 4500]) {
         ears.silence();
         await tester.pump();
-        await tester.pump(const Duration(seconds: 7));
+        await tester.pump(Duration(milliseconds: wait - 100));
+        expect(ears.open, isFalse, reason: 'not before $wait ms');
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+        expect(ears.open, isTrue);
       }
+      ears.silence();
+      await tester.pump();
       expect(ears.open, isFalse);
       final listens = ears.listens;
       expect(listens, 5);
@@ -1526,10 +1699,11 @@ void main() {
     });
 
     testWidgets('never without the permission, on a phone where it is not offered, or for a rider without the assistant', (tester) async {
-      VoiceWake.on.value = true;
+      turnOn();
       ears.granted = false; // he took the microphone back in the phone's settings
       await tester.pumpWidget(home());
       await breathe(tester);
+      expect(VoiceWake.on.value, isTrue);
       expect(ears.listens, 0);
       expect(ears.asked, 0);
       await leave(tester);
@@ -1538,6 +1712,7 @@ void main() {
       VoiceWake.supported = () => false;
       await tester.pumpWidget(home());
       await breathe(tester);
+      expect(VoiceWake.on.value, isTrue);
       expect(ears.listens, 0);
       await leave(tester);
 
@@ -1546,6 +1721,13 @@ void main() {
       await tester.pumpWidget(home());
       await breathe(tester);
       expect(ears.listens, 0);
+      await leave(tester);
+
+      // the same rider, the same phone, once all three are there: it listens
+      userDetails['voice_assistant'] = {'available': true};
+      await tester.pumpWidget(home());
+      await breathe(tester);
+      expect(ears.listens, 1);
       await leave(tester);
     });
   });
@@ -1635,6 +1817,35 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
 
+    testWidgets('the next sentence waits until the one before has really ended, and never takes its last words', (tester) async {
+      plug(tester);
+      String? first;
+      unawaited(PhoneEars.shared.listen(onWords: (_) {}).then((s) => first = s));
+      await tester.pump();
+      await words(tester, 'جامعة مصراتة');
+      await tester.pump(PhoneEars.pause);
+      expect(first, 'جامعة مصراتة');
+      expect(methods().where((m) => m == 'listen').length, 1);
+
+      // the answer came at once: the microphone is asked for again right away
+      final seen = <String>[];
+      String? second;
+      unawaited(PhoneEars.shared.listen(onWords: seen.add).then((s) => second = s));
+      await tester.pump(const Duration(milliseconds: 300));
+      await words(tester, 'جامعة مصراتة', last: true); // the first sentence's last words, late
+      await tester.pump();
+      expect(methods().where((m) => m == 'listen').length, 1, reason: 'not started yet');
+      expect(seen, isEmpty);
+      expect(second, isNull);
+      await tester.pump(PhoneEars.afterStop);
+      expect(methods().where((m) => m == 'listen').length, 2);
+      await words(tester, 'نعم', last: true);
+      await tester.pump();
+      expect(second, 'نعم');
+      await PhoneEars.shared.cancel();
+      await tester.pump(const Duration(seconds: 3));
+    });
+
     testWidgets('silence ends the sentence empty; the recogniser\'s own last word ends it at once', (tester) async {
       plug(tester);
       String? sentence;
@@ -1646,10 +1857,11 @@ void main() {
 
       String? next;
       unawaited(PhoneEars.shared.listen(onWords: (_) {}).then((s) => next = s));
-      await tester.pump();
+      await tester.pump(PhoneEars.afterCancel);
       await words(tester, 'جامعة مصراتة', last: true);
       await tester.pump();
       expect(next, 'جامعة مصراتة');
+      await PhoneEars.shared.cancel(); // what the next sentence does first
       await tester.pump(const Duration(seconds: 3));
     });
 

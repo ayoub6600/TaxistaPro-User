@@ -44,6 +44,10 @@ class PhoneEars implements VoiceEars {
   /// the sentence is over this long after his last word («send as soon as he pauses»)
   static const pause = Duration(milliseconds: 1200);
 
+  /// A sentence that was just ended still sends its last words and its «done» for a moment (and on iPhone
+  /// its late end closes whatever is listening then): the next sentence starts after them.
+  static const afterStop = Duration(milliseconds: 1000), afterCancel = Duration(milliseconds: 500);
+
   final SpeechToText _stt = SpeechToText();
 
   /// the phone is asked for on-device recognition while the home waits for the call (tests read it)
@@ -51,8 +55,10 @@ class PhoneEars implements VoiceEars {
   bool _ready = false;
   String? _locale;
   Completer<String>? _sentence;
+  bool _open = false; // the recogniser is on this sentence: what it says now is about it
   String _last = '';
   Timer? _pause;
+  Completer<void>? _settling; // the sentence before is still ending
 
   /// the wake listening asks the phone to recognise on the device itself; a phone that cannot is not asked again
   bool _onDevice = true;
@@ -73,7 +79,12 @@ class PhoneEars implements VoiceEars {
   Future<bool> ready() async {
     if (_ready) return true;
     try {
-      final ok = await _stt.initialize(onStatus: _status, onError: (_) => _finish(_sentence), finalTimeout: const Duration(milliseconds: 700));
+      final ok = await _stt.initialize(
+          onStatus: _status,
+          onError: (_) {
+            if (_open) _finish(_sentence);
+          },
+          finalTimeout: const Duration(milliseconds: 700));
       if (!ok) return false;
       List<String> ids = const [];
       try {
@@ -107,6 +118,11 @@ class PhoneEars implements VoiceEars {
     final sentence = _sentence = Completer<String>();
     _last = '';
     final wake = mode == VoiceListen.wake;
+    final settling = _settling;
+    if (settling != null) {
+      await settling.future;
+      if (_sentence != sentence) return sentence.future; // cancelled while it waited
+    }
 
     Future<void> start(bool onDevice) => _stt.listen(
           onResult: (r) {
@@ -119,7 +135,7 @@ class PhoneEars implements VoiceEars {
             _pause?.cancel();
             _pause = Timer(pause, () {
               _finish(sentence);
-              unawaited(_quiet(_stt.stop));
+              unawaited(_end(_stt.stop, afterStop));
             });
           },
           listenOptions: SpeechListenOptions(
@@ -138,9 +154,10 @@ class PhoneEars implements VoiceEars {
       // nobody talks: the sentence is empty (the recogniser does not always say so by itself)
       _pause = Timer(firstWord + const Duration(milliseconds: 800), () {
         _finish(sentence);
-        unawaited(_quiet(_stt.cancel));
+        unawaited(_end(_stt.cancel, afterCancel));
       });
     }
+    _open = true;
     try {
       await start(wake && _onDevice);
     } catch (_) {
@@ -160,41 +177,60 @@ class PhoneEars implements VoiceEars {
     }
     // the recogniser always ends by itself; this is only for a phone whose recogniser never says so
     return sentence.future.timeout(Duration(seconds: wake ? 65 : 40), onTimeout: () {
-      if (_sentence == sentence) _sentence = null;
-      _pause?.cancel();
-      unawaited(_quiet(_stt.cancel));
+      if (_sentence == sentence) {
+        _sentence = null;
+        _open = false;
+        _pause?.cancel();
+        unawaited(_end(_stt.cancel, afterCancel));
+      }
       return _last;
     });
   }
 
   void _status(String status) {
-    if (status == SpeechToText.doneStatus) _finish(_sentence);
+    if (status == SpeechToText.doneStatus && _open) _finish(_sentence);
   }
 
   void _finish(Completer<String>? sentence) {
     if (sentence == null || sentence.isCompleted) return;
     if (_sentence == sentence) {
       _sentence = null;
+      _open = false;
       _pause?.cancel();
     }
     sentence.complete(_last);
   }
 
+  /// tells the recogniser to end, and keeps the next sentence away until its last words have come
+  Future<void> _end(Future<void> Function() how, Duration settle) {
+    final settling = _settling = Completer<void>();
+    Timer(settle, () {
+      if (_settling == settling) _settling = null;
+      settling.complete();
+    });
+    return _quiet(how);
+  }
+
   @override
   Future<void> stop() async {
     final sentence = _sentence;
-    await _quiet(_stt.stop);
+    if (sentence == null) return;
+    if (!_open) return _finish(sentence); // the recogniser had not started on it: nothing was said
+    await _end(_stt.stop, afterStop);
     // the final words normally follow at once; a recogniser that stays silent still ends the sentence
-    if (sentence != null) unawaited(Future<void>.delayed(const Duration(milliseconds: 900), () => _finish(sentence)));
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 900), () => _finish(sentence)));
   }
 
   @override
   Future<void> cancel() async {
     final sentence = _sentence;
+    final open = _open;
     _sentence = null;
+    _open = false;
     _pause?.cancel();
     if (sentence != null && !sentence.isCompleted) sentence.complete('');
-    await _quiet(_stt.cancel);
+    // a sentence the recogniser was on is waited after; else this only clears what the plugin kept
+    await (open ? _end(_stt.cancel, afterCancel) : _quiet(_stt.cancel));
   }
 
   static Future<void> _quiet(Future<void> Function() call) async {

@@ -232,7 +232,8 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                   if (s.note != null) ...[const SizedBox(height: 10), _note(s.note!)],
                   if (!s.order.empty) ...[const SizedBox(height: 12), _orderCard(s.order)],
                   if (s.heard.isNotEmpty) ...[const SizedBox(height: 12), _heard(s.heard)],
-                  if (VoiceWake.supported() && !s.closed) ...[const SizedBox(height: 14), _wakeCard()],
+                  // his switch for the call from the home; the read-back stays alone on the page
+                  if (VoiceWake.supported() && !s.closed && s.order.empty) ...[const SizedBox(height: 14), _wakeCard()],
                 ]),
               ),
             ),
