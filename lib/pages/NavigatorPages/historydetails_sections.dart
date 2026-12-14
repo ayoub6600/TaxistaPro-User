@@ -541,7 +541,7 @@ extension _HistoryDetailSections on _HistoryDetailsState {
                                                 height: media.width * 0.02,
                                               ),
                                               MyText(
-                                                text: myHistory[selectedHistory]['total_distance'] +
+                                                text: TidyNumbers.km(myHistory[selectedHistory]['total_distance']) +
                                                     ' ' +
                                                     myHistory[selectedHistory]['unit'],
                                                 size: media.width * twelve,
@@ -565,7 +565,7 @@ extension _HistoryDetailSections on _HistoryDetailsState {
                                               ),
                                               MyText(
                                                 text:
-                                                    '${myHistory[selectedHistory]['total_time']} ${languages[choosenLanguage]['text_mins']}',
+                                                    '${TidyNumbers.minutes(myHistory[selectedHistory]['total_time'])} ${languages[choosenLanguage]['text_mins']}',
                                                 size: media.width * twelve,
                                                 fontweight: FontWeight.w700,
                                               )
@@ -825,9 +825,7 @@ extension _HistoryDetailSections on _HistoryDetailsState {
                                                                     ' (' +
                                                                     _historyMoney(myHistory[selectedHistory]['requestBill']['data']['waiting_charge_per_min']) +
                                                                     ' x ' +
-                                                                    myHistory[selectedHistory]['requestBill']['data']
-                                                                            ['calculated_waiting_time']
-                                                                        .toString() +
+                                                                    TidyNumbers.minutes(myHistory[selectedHistory]['requestBill']['data']['calculated_waiting_time']) +
                                                                     ' ' +
                                                                     languages[choosenLanguage]['text_mins'] +
                                                                     ')',

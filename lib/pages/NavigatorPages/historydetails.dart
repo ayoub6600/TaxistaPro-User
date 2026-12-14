@@ -1,3 +1,4 @@
+import '../../utils/tidy_numbers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/trip_contact_actions.dart';
