@@ -86,7 +86,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Taxista uses your location to show nearby drivers, set your pickup point and follow your trip on the map.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Taxista uses the microphone only during voice calls with your driver or the Taxista administration, and for voice messages you choose to record.</string>
+	<string>تاكسيستا يستعمل المايك في مكالماتك مع الكابتن أو الإدارة، وفي الرسائل الصوتية اللي تسجّلها، وباش يسمعك لما تقول وين تبي تمشي (ولما تفعّل «يا تاكسيستا» والتطبيق مفتوح قدامك). Taxista uses the microphone for voice calls with your driver or the Taxista administration, for voice messages you choose to record, and to hear you say where you want to go (and, if you turn it on, to hear "Ya Taxista" while the app is open in front of you).</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>تاكسيستا يحوّل كلامك لنص باش يفهم وين تبي تمشي ويجهّزلك المشوار. ما نحتفظوش بالتسجيل. Taxista turns your speech into text to understand where you want to go and prepare your ride. Taxista does not keep the recording.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Taxista accesses your photos only when you choose a picture for your profile.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

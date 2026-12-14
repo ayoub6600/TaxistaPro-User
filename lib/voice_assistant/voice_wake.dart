@@ -1,0 +1,149 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The rest of the sentence after the call («يا تاكسيستا نبي نمشي للجامعة» → «نبي نمشي للجامعة»).
+class VoiceWakeHit {
+  const VoiceWakeHit(this.rest);
+  final String rest;
+}
+
+/// A sentence that starts on the home screen and ends on the assistant's page: the words so far, live,
+/// and the whole of it when he pauses.
+class VoiceHandOver {
+  VoiceHandOver(String rest) : words = ValueNotifier<String>(rest);
+
+  final ValueNotifier<String> words;
+  final _done = Completer<String>();
+
+  Future<String> get done => _done.future;
+  bool get finished => _done.isCompleted;
+
+  void finish(String rest) {
+    if (!_done.isCompleted) _done.complete(rest);
+  }
+}
+
+/// «اسمعني لما نقول يا تاكسيستا» (owner 2026-12-14): the rider's own switch, kept on the phone and off until
+/// he turns it on, and the words that call the assistant.
+class VoiceWake {
+  static const _prefOn = 'voice_wake_on', _prefAsked = 'voice_wake_asked';
+
+  /// he turned the hands-free call on
+  static final on = ValueNotifier<bool>(false);
+
+  /// he has seen the switch and decided once (the page stops pointing at it)
+  static bool asked = false;
+
+  /// Where the hands-free call is offered. iPhone only for now: Android's recogniser makes its own sound
+  /// every time it starts, and a home screen that listens would beep every few seconds. Tests replace it.
+  static bool Function() supported = () => Platform.isIOS;
+
+  static Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      asked = prefs.getBool(_prefAsked) ?? false;
+      on.value = prefs.getBool(_prefOn) ?? false;
+    } catch (_) {
+      // no store: off
+    }
+  }
+
+  static Future<void> set(bool value) async {
+    asked = true;
+    on.value = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefAsked, true);
+      await prefs.setBool(_prefOn, value);
+    } catch (_) {
+      // kept for this run of the app only
+    }
+  }
+
+  // ------------------------------------------------------------------ the words
+
+  static final _marks = RegExp('[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]');
+  static final _notLetters = RegExp(r'[^\p{L}\p{N}\s]+', unicode: true);
+  static final _arabicName = RegExp(r'^[تط]ا?ك+س+ي?ا?س+[تط][اهي]?$');
+  static final _latinName = RegExp(r'^ta(x|ks|kc|cs|qs)i?s+t[ae]?$');
+  static const _fold = {'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ؤ': 'و', 'ئ': 'ي', 'ء': ''};
+  static const _greetings = {'مرحبا', 'اهلا', 'اهلين', 'الو', 'هاي', 'سلام', 'السلام', 'عليكم', 'صباح', 'مساء', 'الخير'};
+  static const _want = {'نبي', 'نبغي', 'نبغا', 'نبا', 'ابي', 'ابغي', 'ابغا', 'نبو', 'نريد', 'اريد', 'بدي', 'عايز', 'عاوز', 'نطلب', 'اطلب', 'اطلبلي', 'احجزلي', 'جيبلي', 'ابعثلي'};
+  static const _taxi = {'تاكسي', 'تكسي', 'طاكسي', 'تاكس', 'التاكسي', 'taxi'};
+
+  /// the words of a sentence as the phone wrote them, without marks and punctuation
+  static List<String> words(String text) =>
+      [for (final w in text.replaceAll(_marks, '').replaceAll(_notLetters, ' ').split(RegExp(r'\s+'))) if (w.isNotEmpty) w];
+
+  /// a word made comparable (the server's VoiceText::norm)
+  static String norm(String word) {
+    final b = StringBuffer();
+    for (final rune in word.replaceAll(_marks, '').runes) {
+      final c = String.fromCharCode(rune);
+      b.write(_fold[c] ?? c);
+    }
+    return b.toString().toLowerCase();
+  }
+
+  /// «تاكسيستا» as a phone may write it: تكسيستا, تاكسستا, تاكسيسته, طاكسيستا, taxista, or one letter off.
+  /// Never «تاكسي».
+  static bool isTaxista(String normed) {
+    if (normed.isEmpty) return false;
+    if (_latinName.hasMatch(normed) || _arabicName.hasMatch(normed)) return true;
+    final n = normed.runes.length;
+    return n >= 7 && n <= 9 && (normed.startsWith('ت') || normed.startsWith('ط')) && distance(normed, 'تاكسيستا') <= 1;
+  }
+
+  /// how many letters apart two short words are
+  static int distance(String a, String b) {
+    final x = a.runes.toList(), y = b.runes.toList();
+    var row = [for (var j = 0; j <= y.length; j++) j];
+    for (var i = 0; i < x.length; i++) {
+      final next = [i + 1];
+      for (var j = 0; j < y.length; j++) {
+        final change = row[j] + (x[i] == y[j] ? 0 : 1);
+        final least = [row[j + 1] + 1, next[j] + 1, change].reduce((p, q) => p < q ? p : q);
+        next.add(least);
+      }
+      row = next;
+    }
+    return row[y.length];
+  }
+
+  /// The call in what was just said, and what follows it: «يا تاكسيستا» anywhere, «تاكسيستا» as the first
+  /// word (after a greeting or not), or «نبي تاكسي» (kept in the rest: it is the request itself). Null when
+  /// nobody called. «مع تاكسيستا» in the middle of talk is not a call.
+  static VoiceWakeHit? match(String said) {
+    final w = words(said), n = [for (final x in w) norm(x)];
+
+    // how many words from i on are the name: 1 («تاكسيستا»), 2 («تاكسي ستا»), 0 when they are not
+    int name(int i) {
+      if (i >= n.length) return 0;
+      if (isTaxista(n[i])) return 1;
+      return i + 1 < n.length && n[i + 1].runes.length <= 4 && !isTaxista(n[i + 1]) && _arabicName.hasMatch(n[i] + n[i + 1]) ? 2 : 0;
+    }
+
+    String rest(int from) => w.skip(from).join(' ');
+
+    var first = 0;
+    while (first < n.length && _greetings.contains(n[first])) {
+      first++;
+    }
+    for (var i = 0; i < n.length; i++) {
+      if (n[i] == 'يا' || n[i] == 'ya') {
+        final k = name(i + 1);
+        if (k > 0) return VoiceWakeHit(rest(i + 1 + k));
+      } else if (n[i].startsWith('يا') && isTaxista(n[i].substring(2))) {
+        return VoiceWakeHit(rest(i + 1));
+      } else if (i == first) {
+        final k = name(i);
+        if (k > 0) return VoiceWakeHit(rest(i + k));
+      }
+      if (_want.contains(n[i]) && i + 1 < n.length && _taxi.contains(n[i + 1])) return VoiceWakeHit(rest(i));
+    }
+    return null;
+  }
+}

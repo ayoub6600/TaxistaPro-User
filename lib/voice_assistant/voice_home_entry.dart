@@ -1,0 +1,223 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import '../functions/calls/admin_call_controller.dart';
+import 'voice_assistant_page.dart';
+import 'voice_booking.dart';
+import 'voice_ears.dart';
+import 'voice_home_button.dart';
+import 'voice_wake.dart';
+
+/// «احكي مع تاكسيستا» on the rider's home: the button, and (owner 2026-12-14) the hands-free call. When the
+/// rider turned «اسمعني لما نقول يا تاكسيستا» on, the home screen listens with the phone's own recogniser and
+/// opens the assistant the moment it hears «يا تاكسيستا» or «نبي تاكسي»; what he says after the call is the
+/// first sentence of the talk.
+///
+/// The microphone is open only while this home screen is what he sees and the app is in front: it closes
+/// when another page, a sheet or a dialog covers the home (every chat, the voice-message recorder, the games
+/// and the videos are such pages, and so is the assistant itself), during a call, when the app leaves the
+/// foreground, and when this widget goes.
+class VoiceHomeEntry extends StatefulWidget {
+  const VoiceHomeEntry({super.key, required this.here, required this.near, this.ears, this.open, this.calls, this.inCall});
+
+  /// the phone's own position (null: not known)
+  final LatLng? Function() here;
+
+  /// where the place search looks: his position, else the map's centre
+  final LatLng Function() near;
+
+  // tests give their own
+  final VoiceEars? ears;
+  final Future<void> Function(BuildContext context, VoiceHandOver? first)? open;
+  final Listenable? calls;
+  final bool Function()? inCall;
+
+  /// what comes after a silence this long is a new utterance («تاكسيستا» calls only as its first word)
+  static const gap = Duration(milliseconds: 1500);
+
+  /// the wait before the home starts listening
+  static const breath = Duration(milliseconds: 600);
+
+  @override
+  State<VoiceHomeEntry> createState() => _VoiceHomeEntryState();
+}
+
+class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObserver {
+  late final VoiceEars _ears = widget.ears ?? PhoneEars.shared;
+  late final Listenable _calls = widget.calls ?? AdminCallController.instance;
+
+  bool _front = true; // the app is in front
+  bool _current = true; // the home is the screen he sees
+  bool _open = false; // the assistant's page is open
+  bool _gaveUp = false; // the recogniser would not start: not again until he comes back to the app
+  bool _listening = false;
+  int _gen = 0; // every stop makes the running loop stale
+  VoiceHandOver? _over; // a call on its way to the page
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _front = state == null || state == AppLifecycleState.resumed;
+    VoiceWake.on.addListener(_sync);
+    _calls.addListener(_sync);
+    unawaited(VoiceWake.load());
+    // prepared ahead for a rider who already allowed the microphone: his first press has nothing to wait for
+    unawaited(_ears.warm());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _current = ModalRoute.of(context)?.isCurrent ?? true;
+    scheduleMicrotask(_sync); // after this build: starting or stopping redraws the button's dot
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _front = state == AppLifecycleState.resumed;
+    if (_front) _gaveUp = false;
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    VoiceWake.on.removeListener(_sync);
+    _calls.removeListener(_sync);
+    _gen++;
+    // never a microphone after the home screen (a sentence already handed to the page ends there)
+    if (_listening && (_over == null || _over!.finished)) unawaited(_ears.cancel());
+    super.dispose();
+  }
+
+  bool get _inCall => (widget.inCall ?? () => AdminCallController.instance.busy)();
+
+  /// the home may listen for the call now
+  bool get _may =>
+      mounted && VoiceBooking.available && VoiceWake.supported() && VoiceWake.on.value && _front && _current && !_open && !_gaveUp && !_inCall;
+
+  void _sync() {
+    if (!mounted) return;
+    if (_may) {
+      if (!_listening) unawaited(_loop());
+    } else {
+      _stop();
+    }
+  }
+
+  void _stop() {
+    _gen++;
+    if (!_listening) return;
+    // a sentence on its way to the assistant's page is left to end by itself
+    if (_over != null && !_over!.finished) return;
+    unawaited(_ears.cancel());
+  }
+
+  void _show(bool listening) {
+    _listening = listening;
+    if (mounted) setState(() {});
+  }
+
+  /// one quiet session after another, until something stops it
+  Future<void> _loop() async {
+    final gen = _gen;
+    _show(true);
+    var quick = 0;
+    try {
+      // a breath first: the page that just closed lets go of the microphone
+      await Future<void>.delayed(VoiceHomeEntry.breath);
+      if (!mounted || gen != _gen) return;
+      if (!await _ears.warm()) {
+        _gaveUp = true; // the permission was taken back in the phone's settings
+        return;
+      }
+      while (mounted && gen == _gen) {
+        var long = false;
+        final timer = Timer(const Duration(milliseconds: 1500), () => long = true);
+        final called = await _once(gen);
+        timer.cancel();
+        if (called || !mounted || gen != _gen) break;
+        // a session that ends at once is a recogniser that will not start: slower, then not at all
+        quick = long ? 0 : quick + 1;
+        if (quick >= 4) {
+          _gaveUp = true;
+          break;
+        }
+        await Future<void>.delayed(Duration(milliseconds: quick == 0 ? 350 : 1500 * quick));
+      }
+    } finally {
+      _listening = false;
+      if (mounted) {
+        setState(() {});
+        if (gen != _gen) _sync(); // stopped and allowed again while the last session was ending
+      }
+    }
+  }
+
+  /// one session: true when he called (the page is opening with the rest of his sentence)
+  Future<bool> _once(int gen) async {
+    VoiceHandOver? over;
+    Timer? gap, pause;
+    var before = 0; // the words of the utterances before this one
+    var count = 0;
+    final all = await _ears.listen(
+      mode: VoiceListen.wake,
+      onWords: (said) {
+        final words = VoiceWake.words(said);
+        count = words.length;
+        if (before > count) before = 0; // the recogniser wrote its text again
+        final hit = VoiceWake.match(words.skip(before).join(' '));
+        if (over == null) {
+          if (gen != _gen) return;
+          gap?.cancel();
+          gap = Timer(VoiceHomeEntry.gap, () => before = count);
+          if (hit == null) return;
+          gap?.cancel();
+          over = _over = VoiceHandOver(hit.rest);
+          unawaited(_openPage(first: over));
+        } else if (hit != null) {
+          over!.words.value = hit.rest;
+        }
+        // from the call on, the sentence is over when he pauses
+        pause?.cancel();
+        pause = Timer(PhoneEars.pause, () => unawaited(_ears.stop()));
+      },
+    );
+    gap?.cancel();
+    pause?.cancel();
+    final called = over;
+    if (called == null) return false;
+    final hit = VoiceWake.match(VoiceWake.words(all).skip(before).join(' '));
+    called.finish(hit?.rest ?? called.words.value);
+    return true;
+  }
+
+  /// the assistant's page: by the button ([first] null) or by the call
+  Future<void> _openPage({VoiceHandOver? first}) async {
+    if (_open || !mounted) {
+      first?.finish(first.words.value);
+      return;
+    }
+    _open = true;
+    _stop();
+    try {
+      final open = widget.open;
+      if (open != null) {
+        await open(context, first);
+      } else {
+        await VoiceAssistantPage.open(context, here: widget.here(), near: widget.near(), first: first);
+      }
+    } finally {
+      _open = false;
+      if (_over == first) _over = null;
+      _sync();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => VoiceHomeButton(onTap: _openPage, listening: _listening && _over == null);
+}

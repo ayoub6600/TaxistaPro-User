@@ -29,6 +29,7 @@ import 'api_guard.dart';
 import 'booking_send.dart';
 import '../community/community_api.dart';
 import '../women/women_ride.dart';
+import '../voice_assistant/voice_booking.dart' show VoiceBooking;
 import '../friend/friend_ride.dart';
 import 'live_queries.dart';
 import 'live_activity.dart';

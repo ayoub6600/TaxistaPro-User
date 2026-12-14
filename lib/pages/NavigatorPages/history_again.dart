@@ -68,17 +68,25 @@ class HistoryAgain {
         size: parcel['size'] is String ? parcel['size'] as String : null);
   }
 
-  /// the same globals the home screen fills before it opens the booking (map_destination_state.dart)
-  static void _ride(BuildContext context, Map ride) {
-    final p = pick(ride)!, d = drop(ride)!;
+  /// the same globals the home screen fills before it opens the booking (map_destination_state.dart);
+  /// [stops] go between the pickup and the destination, the way «أضف وقفة» puts them. Also what
+  /// «احكي مع تاكسيستا» fills after the rider says yes (voice_assistant/voice_booking.dart).
+  static void fill(IcPlace p, IcPlace d, {List<IcPlace> stops = const []}) {
     addressList
       ..clear()
       ..add(AddressList(
-          id: '1', type: 'pickup', address: p.address, pickup: true, latlng: LatLng(p.lat, p.lng), name: userDetails['name'], number: userDetails['mobile']))
-      ..add(AddressList(id: '2', type: 'drop', address: d.address, pickup: false, latlng: LatLng(d.lat, d.lng)));
+          id: '1', type: 'pickup', address: p.address, pickup: true, latlng: LatLng(p.lat, p.lng), name: userDetails['name'], number: userDetails['mobile']));
+    for (final s in stops) {
+      addressList.add(AddressList(id: '${addressList.length + 1}', type: 'drop', address: s.address, pickup: false, latlng: LatLng(s.lat, s.lng), name: '', number: ''));
+    }
+    addressList.add(AddressList(id: '${addressList.length + 1}', type: 'drop', address: d.address, pickup: false, latlng: LatLng(d.lat, d.lng)));
     polyList.clear();
     choosenTransportType = 0;
     ismulitipleride = false;
+  }
+
+  static void _ride(BuildContext context, Map ride) {
+    fill(pick(ride)!, drop(ride)!);
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => BookingConfirmation()), (_) => false);
   }
 }

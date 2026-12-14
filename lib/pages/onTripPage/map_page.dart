@@ -102,6 +102,8 @@ import '../NavigatorPages/referral.dart';
 import '../NavigatorPages/support.dart';
 import '../../contests/contests_pages.dart';
 import '../../chatflex/chatflex_link.dart';
+import '../../voice_assistant/voice_booking.dart';
+import '../../voice_assistant/voice_home_entry.dart';
 // ignore: depend_on_referenced_packages
 
 part 'map_page/map_animation.dart';

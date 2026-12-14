@@ -1,0 +1,413 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import 'voice_assistant_api.dart';
+import 'voice_ears.dart';
+import 'voice_mouth.dart';
+import 'voice_wake.dart';
+
+/// Where the talk stands on the phone.
+enum VoicePhase {
+  /// the greeting is on its way
+  starting,
+
+  /// the assistant's line is being said
+  speaking,
+
+  /// the microphone is open
+  listening,
+
+  /// the sentence is with the server (or a place is being looked up)
+  thinking,
+
+  /// waiting for the rider: the microphone button, the keyboard, or the two buttons of the read-back
+  idle,
+
+  /// confirmed: the booking screen opens
+  done,
+
+  /// the server could not be reached, or the assistant is not open for this rider
+  failed,
+}
+
+/// One conversation of «احكي مع تاكسيستا» (owner 2026-12-13/14): the assistant says its line (its clip, or the
+/// words alone), the phone listens to one sentence, the server understands it, and so on until the rider says
+/// yes to the read-back. Then [onDone] gets the order: the page fills the app's own booking with it.
+///
+/// It hears at once (owner 2026-12-14): the microphone opens the moment the page does, with the greeting on
+/// screen and the server asked in the meantime. The greeting is said aloud only to a rider who stays silent.
+/// A sentence that began on the home screen («يا تاكسيستا نبي نمشي…») is taken over where it is.
+///
+/// Speech, sound, the server and the place search all come in from outside, so the whole talk runs in tests.
+class VoiceSession extends ChangeNotifier {
+  VoiceSession({
+    required this.api,
+    required this.ears,
+    required this.mouth,
+    required this.find,
+    required this.here,
+    required this.onDone,
+    this.announce,
+    this.quiet,
+    this.cue,
+  });
+
+  final VoiceAssistantApi api;
+  final VoiceEars ears;
+  final VoiceMouth mouth;
+
+  /// the app's own place search, for a place the city has not learned yet (null: not found)
+  final Future<VoiceFound?> Function(String query) find;
+
+  /// the phone's own position now (null: not known)
+  final LatLng? Function() here;
+
+  /// the confirmed order: open the booking
+  final void Function(VoiceOrder order) onDone;
+
+  /// a line that has no clip: told to the screen reader
+  final void Function(String text)? announce;
+
+  /// how long to wait after such a line before the microphone opens (a screen reader is reading it)
+  final Duration Function(String text)? quiet;
+
+  /// the microphone has just opened: a tick he can feel (no sound: the microphone would hear it)
+  final void Function()? cue;
+
+  /// the first line, on screen before the server answers (the server's own greeting, word for word)
+  static const greeting = 'أهلين! معاك تاكسيستا. لوين تبي تمشي؟';
+
+  /// the server asks for a place at most this many times in a row (pickup, destination, three stops)
+  static const maxFinds = 6;
+
+  /// the longest sentence the server reads
+  static const maxWords = 300;
+
+  static const noNet = 'ما قدرناش نوصلوا توا. تأكد من النت وجرّب مرة ثانية.';
+  static const notOpen = '«احكي مع تاكسيستا» مش مفتوحة لحسابك توا.';
+  static const noMic = 'المايك مقفول. اكتبلي وين تبي تمشي، ولا افتحه من إعدادات التليفون.';
+  static const nothingHeard = 'ما سمعتش حاجة. اضغط على المايك واحكي.';
+
+  VoicePhase phase = VoicePhase.starting;
+
+  /// the assistant's line on screen
+  String say = '';
+
+  /// the rider's words, live while he talks
+  String heard = '';
+
+  /// the server's stage of the last answer
+  String stage = '';
+  VoiceOrder order = const VoiceOrder();
+
+  /// null until the phone was asked for the microphone
+  bool? micOk;
+
+  /// a line of the app itself under the assistant's (no microphone, nothing heard)
+  String? note;
+
+  /// a place is being looked up (the «thinking» of a find)
+  bool looking = false;
+
+  /// the clip is playing: the mascot's mouth moves
+  bool talking = false;
+
+  /// the assistant is not open for this rider: nothing to try again
+  bool closed = false;
+
+  String? _session;
+  int _run = 0; // every new action makes the older ones stale
+  int _talk = 0; // every greeting is a new conversation
+  int _finds = 0;
+  bool _fast = true;
+  bool _hearing = false; // the microphone is open for this talk
+  bool _disposed = false;
+
+  bool get waitsForYes => stage == 'confirm' && phase != VoicePhase.thinking && phase != VoicePhase.done && phase != VoicePhase.failed;
+  bool get busy => phase == VoicePhase.starting || phase == VoicePhase.thinking || phase == VoicePhase.done;
+
+  bool _stale(int run) => _disposed || run != _run;
+
+  void _show(VoicePhase to) {
+    phase = to;
+    if (to != VoicePhase.thinking) looking = false;
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Opens the talk (again after a failure).
+  ///
+  /// [fast] (the usual way): the microphone opens at once, with the greeting on screen, and the server is
+  /// asked in the meantime; the greeting is said aloud only when he says nothing. Not [fast] (a screen
+  /// reader is on: it would talk into the open microphone): the greeting first, then the microphone.
+  /// [first]: a sentence that began on the home screen after «يا تاكسيستا».
+  Future<void> start({bool fast = true, VoiceHandOver? first}) async {
+    final run = ++_run;
+    _talk++;
+    _fast = fast;
+    _session = null;
+    _finds = 0;
+    heard = '';
+    note = null;
+    closed = false;
+    talking = false;
+    stage = 'ask_to';
+    order = const VoiceOrder();
+    say = greeting;
+
+    if (first != null) {
+      // the home screen is already listening to him: the same sentence goes on here
+      micOk = true;
+      void live() {
+        if (_stale(run)) return;
+        heard = first.words.value;
+        notifyListeners();
+      }
+
+      heard = first.words.value;
+      first.words.addListener(live);
+      _show(VoicePhase.listening);
+      _hearing = true;
+      var rest = (await first.done).trim();
+      first.words.removeListener(live);
+      if (_stale(run)) return;
+      _hearing = false;
+      if (rest.length > maxWords) rest = rest.substring(0, maxWords);
+      if (rest.isNotEmpty) {
+        heard = rest;
+        return _send(rest, run); // no conversation yet: the server opens one for this sentence
+      }
+      // he only called: the talk opens as if he had pressed the button
+    }
+
+    final talk = ++_talk;
+    final hello = api.hello(here());
+    // whoever sends the first sentence (the microphone, the keyboard) uses the conversation the greeting opened
+    unawaited(hello.then((answer) {
+      if (!_disposed && talk == _talk && _session == null && answer.reply != null) _session = answer.reply!.session;
+    }));
+    if (!fast) {
+      _show(VoicePhase.starting);
+      final answer = await hello;
+      if (_stale(run)) return;
+      return _take(answer, run);
+    }
+
+    // a server that says no (closed for him, no connection) ends the listening at once
+    var refused = false;
+    unawaited(hello.then((answer) {
+      if (answer.reply != null || _stale(run)) return;
+      refused = true;
+      if (phase == VoicePhase.listening) unawaited(ears.cancel());
+    }));
+    final words = await _hear(run, first: true, skip: () => refused);
+    if (_stale(run)) return;
+    final spoke = words != null && words.isNotEmpty;
+    if (spoke) heard = words;
+    _show(spoke ? VoicePhase.thinking : VoicePhase.starting);
+    final answer = await hello;
+    if (_stale(run)) return;
+    if (answer.reply == null) return _fail(answer.closed);
+    if (!spoke) return _take(answer, run); // silent, or no microphone: the greeting aloud, then as usual
+    _session = answer.reply!.session;
+    await _send(words, run);
+  }
+
+  Future<void> _take(VoiceAnswer answer, int run) async {
+    final reply = answer.reply;
+    if (reply == null) return _fail(answer.closed);
+    _session = reply.session;
+    stage = reply.stage;
+    order = reply.order;
+
+    if (reply.stage == 'find' && reply.findQuery != null) {
+      if (++_finds > maxFinds) return _fail(false);
+      looking = true;
+      _show(VoicePhase.thinking);
+      VoiceFound? place;
+      try {
+        place = await find(reply.findQuery!);
+      } catch (_) {
+        place = null;
+      }
+      if (_stale(run)) return;
+      final next = await api.found(reply.session, reply.findQuery!, place, here());
+      if (_stale(run)) return;
+      return _take(next, run);
+    }
+    _finds = 0;
+
+    // his own words stay on screen under the answer until the microphone opens again
+    say = reply.say;
+    note = null;
+    await _speak(reply, run);
+    if (_stale(run)) return;
+
+    if (reply.stage == 'done') {
+      _show(VoicePhase.done);
+      onDone(reply.order);
+      return;
+    }
+    if (reply.stage == 'limit') return _show(VoicePhase.idle);
+    await _listen(run, auto: true);
+  }
+
+  void _fail(bool notForHim) {
+    closed = notForHim;
+    say = notForHim ? notOpen : noNet;
+    note = null;
+    talking = false;
+    _show(VoicePhase.failed);
+    announce?.call(say);
+  }
+
+  Future<void> _speak(VoiceReply reply, int run) async {
+    final clip = reply.audio;
+    talking = clip != null;
+    _show(VoicePhase.speaking);
+    var played = false;
+    if (clip != null) {
+      try {
+        played = await mouth.play(clip);
+      } catch (_) {
+        played = false;
+      }
+      if (_stale(run)) return;
+      talking = false;
+      if (!_disposed) notifyListeners();
+    }
+    if (played) return;
+    // no clip (or it would not play): the words are on screen, and the screen reader says them
+    announce?.call(reply.say);
+    final wait = quiet?.call(reply.say) ?? Duration.zero;
+    if (wait > Duration.zero) await Future<void>.delayed(wait);
+  }
+
+  /// One sentence from the microphone: null when there is no microphone (he is told), '' for silence.
+  Future<String?> _hear(int run, {bool auto = false, bool first = false, bool Function()? skip}) async {
+    if (micOk != true) {
+      micOk = await ears.ready();
+      if (_stale(run)) return null;
+    }
+    if (micOk != true) {
+      if (first) return null; // the greeting comes next; the note follows it
+      note = noMic;
+      if (!auto) announce?.call(noMic);
+      _show(VoicePhase.idle);
+      return null;
+    }
+    if (skip?.call() ?? false) return '';
+    heard = '';
+    note = null;
+    _show(VoicePhase.listening);
+    cue?.call();
+    String words;
+    _hearing = true;
+    try {
+      words = (await ears.listen(onWords: (w) {
+        if (_stale(run) || phase != VoicePhase.listening) return;
+        heard = w;
+        notifyListeners();
+      }))
+          .trim();
+    } catch (_) {
+      words = '';
+    }
+    if (!_stale(run)) _hearing = false;
+    // the recogniser writes long; the server reads 300 letters
+    return words.length > maxWords ? words.substring(0, maxWords) : words;
+  }
+
+  Future<void> _listen(int run, {bool auto = false}) async {
+    final words = await _hear(run, auto: auto);
+    if (_stale(run) || words == null) return;
+    if (words.isEmpty) {
+      // silence: the microphone does not open by itself again, he presses it when he is ready
+      note = nothingHeard;
+      if (!auto) announce?.call(nothingHeard);
+      return _show(VoicePhase.idle);
+    }
+    heard = words;
+    await _send(words, run);
+  }
+
+  Future<void> _send(String text, int run) async {
+    _show(VoicePhase.thinking);
+    final answer = await api.turn(_session, text, here());
+    if (_stale(run)) return;
+    await _take(answer, run);
+  }
+
+  /// the big button: opens the microphone, or ends the sentence when it is open; while the assistant
+  /// talks it cuts the clip and listens
+  Future<void> micTap() async {
+    switch (phase) {
+      case VoicePhase.listening:
+        return ears.stop();
+      case VoicePhase.speaking:
+      case VoicePhase.idle:
+        final run = ++_run;
+        talking = false;
+        await mouth.stop();
+        if (_stale(run)) return;
+        return _listen(run);
+      case VoicePhase.failed:
+        return retry();
+      case VoicePhase.starting:
+      case VoicePhase.thinking:
+      case VoicePhase.done:
+        return;
+    }
+  }
+
+  /// a typed sentence (the keyboard button, or no microphone)
+  Future<void> type(String text) async {
+    final words = text.trim();
+    if (words.isEmpty || busy || closed) return;
+    final run = ++_run;
+    talking = false;
+    _hearing = false;
+    await Future.wait([ears.cancel(), mouth.stop()]);
+    if (_stale(run)) return;
+    heard = words;
+    note = null;
+    await _send(words, run);
+  }
+
+  /// «نأكدوا ✅»
+  Future<void> confirm() async {
+    final session = _session;
+    if (!waitsForYes || session == null) return;
+    final run = ++_run;
+    talking = false;
+    _show(VoicePhase.thinking);
+    _hearing = false;
+    await Future.wait([ears.cancel(), mouth.stop()]);
+    if (_stale(run)) return;
+    final answer = await api.confirm(session);
+    if (_stale(run)) return;
+    await _take(answer, run);
+  }
+
+  /// «لا، عاود»
+  Future<void> refuse() => waitsForYes ? type('لا') : Future<void>.value();
+
+  /// after a failure: the greeting again when there is no conversation, else the microphone
+  Future<void> retry() async {
+    if (closed) return;
+    if (_session == null) return start(fast: _fast);
+    final run = ++_run;
+    return _listen(run);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _run++;
+    // only its own listening: the home screen may already be listening for «يا تاكسيستا» again
+    if (_hearing) unawaited(ears.cancel());
+    unawaited(mouth.stop().whenComplete(mouth.dispose));
+    super.dispose();
+  }
+}
