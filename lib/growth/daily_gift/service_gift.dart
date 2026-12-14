@@ -41,6 +41,10 @@ class ServiceGiftLookup extends StatefulWidget {
   final bool later;
   final Widget Function(BuildContext, ServiceGiftQuote?) builder;
 
+  /// Tests answer here in place of the server.
+  @visibleForTesting
+  static Future<Map<String, dynamic>?> Function()? preview;
+
   @override
   State<ServiceGiftLookup> createState() => _ServiceGiftLookupState();
 }
@@ -78,7 +82,13 @@ class _ServiceGiftLookupState extends State<ServiceGiftLookup> {
       if (mounted) setState(() => _quote = kept.$1);
       return;
     }
-    final d = await (_asking[key] ??= GrowthApi.preview(zoneTypeId: widget.zoneTypeId!, fare: widget.fare, pricingMode: widget.bidding ? 'bidding' : 'fixed', coupon: widget.coupon).whenComplete(() => _asking.remove(key)));
+    final ask = ServiceGiftLookup.preview ??
+        () => GrowthApi.preview(zoneTypeId: widget.zoneTypeId!, fare: widget.fare, pricingMode: widget.bidding ? 'bidding' : 'fixed', coupon: widget.coupon);
+    final d = await (_asking[key] ??= ask().whenComplete(() {
+      // a block, never an arrow: an arrow returns the removed future - this very one - and whenComplete then
+      // waits for itself, so the gift line never came (the captain app's voice notes hung the same way, 2026-12-14)
+      _asking.remove(key);
+    }));
     if (d == null) return; // a gift is never in the way of a ride
     final minor = (d['gift_minor'] as num?)?.toInt() ?? 0;
     final quote = minor > 0 ? ServiceGiftQuote(minor: minor, words: d['gift_words']?.toString() ?? d['gift']?.toString() ?? '') : null;
