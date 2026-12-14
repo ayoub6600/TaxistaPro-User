@@ -81,4 +81,10 @@
         <!-- the buttons on a notification (the evening reminder of a recurring ride): answered in the background -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
     </application>
+    <!-- «احكي مع تاكسيستا»: the phone's own speech recogniser (Android 11+ hides it from an app that does not ask) -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 </manifest>

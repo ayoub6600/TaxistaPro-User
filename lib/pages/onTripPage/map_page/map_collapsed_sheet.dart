@@ -199,7 +199,15 @@ extension _MapCollapsedSheet on _MapsState {
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       hide(Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Align(alignment: AlignmentDirectional.centerEnd, child: MapRecenterButton(onTap: recenterMap)),
+        // «احكي مع تاكسيستا» at the start of the row, only for a rider the server gave it to; the map's own
+        // button stays where it was. The talk starts from the phone's own place (never the map's centre:
+        // «من هنا» must be where he stands)
+        child: Row(children: [
+          if (VoiceBooking.available)
+            VoiceHomeEntry(here: () => currentLocation is LatLng ? currentLocation as LatLng : null, near: () => _homePickupPoint),
+          const Spacer(),
+          MapRecenterButton(onTap: recenterMap),
+        ]),
       )),
       if (RiderRides.many && RiderRides.live.isNotEmpty) hide(Padding(padding: const EdgeInsets.only(bottom: 10), child: _liveRides())),
       if (bookings != null) hide(bookings),

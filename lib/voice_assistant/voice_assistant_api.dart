@@ -1,0 +1,156 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:http/http.dart' as http;
+
+import '../functions/functions.dart' show bearerToken, url;
+
+/// One end of the order the assistant has understood so far.
+class VoicePlace {
+  const VoicePlace({required this.name, required this.address, required this.lat, required this.lng, this.here = false});
+
+  final String name, address;
+  final double lat, lng;
+
+  /// the rider's own position («من هنا», or no pickup said)
+  final bool here;
+
+  /// what a booking page shows for it
+  String get text => address.trim().isNotEmpty ? address.trim() : name.trim();
+
+  static VoicePlace? parse(Object? v) {
+    if (v is! Map) return null;
+    final lat = double.tryParse('${v['lat']}'), lng = double.tryParse('${v['lng']}');
+    if (lat == null || lng == null) return null;
+    return VoicePlace(name: '${v['name'] ?? ''}', address: '${v['address'] ?? ''}', lat: lat, lng: lng, here: v['here'] == true);
+  }
+}
+
+/// The order so far: the service (taxi, moto, tow, parcel, freight), where from, where to, the stops.
+class VoiceOrder {
+  const VoiceOrder({this.service = 'taxi', this.from, this.to, this.stops = const []});
+
+  final String service;
+  final VoicePlace? from, to;
+  final List<VoicePlace> stops;
+
+  bool get empty => from == null && to == null && stops.isEmpty;
+
+  static VoiceOrder parse(Object? v) {
+    if (v is! Map) return const VoiceOrder();
+    return VoiceOrder(
+      service: '${v['service'] ?? 'taxi'}',
+      from: VoicePlace.parse(v['from']),
+      to: VoicePlace.parse(v['to']),
+      stops: [for (final s in (v['stops'] is List ? v['stops'] as List : const [])) if (VoicePlace.parse(s) case final p?) p],
+    );
+  }
+}
+
+/// One answer of the assistant.
+class VoiceReply {
+  const VoiceReply({required this.session, required this.stage, required this.say, this.audio, this.order = const VoiceOrder(), this.findSlot, this.findQuery});
+
+  final String session;
+
+  /// ask_to | ask_from | confirm | done | unclear | find | limit
+  final String stage;
+
+  /// the line, as text (always there)
+  final String say;
+
+  /// the same line in the assistant's voice, or null (the app shows the words and tells the screen reader)
+  final String? audio;
+  final VoiceOrder order;
+
+  /// stage find: the place the phone looks up with its own search (see VoiceFinder)
+  final String? findSlot, findQuery;
+
+  static VoiceReply? parse(Object? v) {
+    if (v is! Map || '${v['session'] ?? ''}'.isEmpty || '${v['stage'] ?? ''}'.isEmpty) return null;
+    final find = v['find'];
+    final audio = '${v['audio'] ?? ''}';
+    return VoiceReply(
+      session: '${v['session']}',
+      stage: '${v['stage']}',
+      say: '${v['say'] ?? ''}',
+      audio: audio.startsWith('http') ? audio : null,
+      order: VoiceOrder.parse(v['order']),
+      findSlot: find is Map ? '${find['slot'] ?? ''}' : null,
+      findQuery: find is Map && '${find['query'] ?? ''}'.trim().isNotEmpty ? '${find['query']}'.trim() : null,
+    );
+  }
+}
+
+/// What the server said: [reply] is null when it could not answer ([status] 0: no connection; 403: the
+/// assistant is not open for this rider).
+class VoiceAnswer {
+  const VoiceAnswer(this.status, this.reply);
+
+  final int status;
+  final VoiceReply? reply;
+
+  bool get closed => status == 403;
+}
+
+/// The place the phone found for a «find»: what the rider said, and where it is.
+class VoiceFound {
+  const VoiceFound({required this.name, required this.address, required this.lat, required this.lng});
+
+  final String name, address;
+  final double lat, lng;
+}
+
+/// «احكي مع تاكسيستا»: the three calls. The server understands the sentence with its own rules, keeps the
+/// order of the conversation and books nothing.
+class VoiceAssistantApi {
+  VoiceAssistantApi({http.Client? client, Map<String, String> Function()? headers})
+      : _client = client ?? http.Client(),
+        _headers = headers ??
+            (() => {
+                  'Authorization': 'Bearer ${bearerToken.isEmpty ? '' : bearerToken[0].token}',
+                  'Content-Type': 'application/json',
+                  'Accept': 'application/json',
+                });
+
+  final http.Client _client;
+  final Map<String, String> Function() _headers;
+
+  static const _timeout = Duration(seconds: 15);
+
+  Uri _uri(String path, [Map<String, String>? query]) => Uri.parse('${url}api/v1/user/voice/$path').replace(queryParameters: query == null || query.isEmpty ? null : query);
+
+  static Map<String, Object> _at(LatLng? at) => at == null ? const {} : {'lat': at.latitude, 'lng': at.longitude};
+
+  /// the greeting and a new conversation
+  Future<VoiceAnswer> hello(LatLng? at) =>
+      _answer(() => _client.get(_uri('hello', at == null ? null : {'lat': '${at.latitude}', 'lng': '${at.longitude}'}), headers: _headers()));
+
+  /// what the phone heard, or what the rider typed
+  Future<VoiceAnswer> turn(String? session, String text, LatLng? at) => _post('turn', {if (session != null) 'session': session, 'text': text, ..._at(at)});
+
+  /// the place the phone found for the server's «find» ([place] null: nothing found)
+  Future<VoiceAnswer> found(String session, String query, VoiceFound? place, LatLng? at) => _post('turn', {
+        'session': session,
+        'found': place == null ? {'query': query, 'none': true} : {'query': query, 'name': place.name, 'address': place.address, 'lat': place.lat, 'lng': place.lng},
+        ..._at(at),
+      });
+
+  /// «نأكدوا»
+  Future<VoiceAnswer> confirm(String session) => _post('confirm', {'session': session});
+
+  Future<VoiceAnswer> _post(String path, Map<String, Object?> body) => _answer(() => _client.post(_uri(path), headers: _headers(), body: jsonEncode(body)));
+
+  Future<VoiceAnswer> _answer(Future<http.Response> Function() ask) async {
+    try {
+      final r = await ask().timeout(_timeout);
+      if (r.statusCode != 200) return VoiceAnswer(r.statusCode, null);
+      final body = jsonDecode(utf8.decode(r.bodyBytes));
+      final reply = body is Map ? VoiceReply.parse(body['data']) : null;
+      return VoiceAnswer(reply == null ? 0 : 200, reply);
+    } catch (_) {
+      return const VoiceAnswer(0, null);
+    }
+  }
+}

@@ -601,6 +601,8 @@ etaRequest({transport, outstation}) async {
                   .isNotEmpty)
               ? etaDetails.indexWhere((element) => element['is_default'] == true)
               : 0); // never a «قريبًا» service
+      // «نبي موتو» said to «احكي مع تاكسيستا» a moment ago: the screen opens on it (else nothing changes)
+      choosenVehicle = VoiceBooking.pick(etaDetails, choosenVehicle);
       result = true;
       valueNotifierBook.incrementNotifier();
       valueNotifierHome.incrementNotifier();
