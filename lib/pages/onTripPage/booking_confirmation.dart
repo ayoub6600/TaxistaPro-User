@@ -87,6 +87,7 @@ import 'invoice.dart';
 import 'map_page.dart';
 import 'widgets/booking_status_sheet.dart';
 import 'booking_confirmation/widgets/booking_back_button.dart';
+import 'booking_confirmation/widgets/trip_support_button.dart';
 import 'booking_confirmation/models/ride_pricing_mode.dart';
 import '../../growth/daily_gift/agreed_gift_sheet.dart';
 import '../../growth/daily_gift/service_gift.dart';

@@ -266,6 +266,11 @@ mixin _BookingConfirmationActiveRide
                                 _activeRouteCard(media),
                               const SizedBox(height: 12),
                               _activePaymentCard(media),
+                              // «خدمة العملاء»: a problem in the middle of the ride is one tap from Taxista
+                              if ('${userRequestData['id'] ?? ''}'.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                SizedBox(width: media.width * 0.9, child: TripSupportButton(rideId: '${userRequestData['id']}')),
+                              ],
                               if (userRequestData['is_trip_start'] != 1) ...[
                                 const SizedBox(height: 12),
                                 _cancelPolicyNote(media),

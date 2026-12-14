@@ -14,6 +14,14 @@ class TripChatApi {
 
   static Uri _u(String path) => Uri.parse('${url}api/v1/request/$path');
 
+  /// «خدمة العملاء» tapped on this ride's screen: the admins are told at once which ride it is (never awaited by
+  /// the screen, never shown as an error: the chat opens either way).
+  static Future<void> supportFromRide(String requestId) async {
+    try {
+      await http.post(_u('support-from-ride'), headers: _headers, body: jsonEncode({'request_id': requestId})).timeout(const Duration(seconds: 10));
+    } catch (_) {}
+  }
+
   /// Oldest first; null when it could not be loaded.
   static Future<List<Map<String, dynamic>>?> history(String requestId) async {
     try {
