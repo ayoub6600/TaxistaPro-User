@@ -190,6 +190,17 @@ mixin _BookingConfirmationActiveRide
                           ),
                           SizedBox(height: media.width * 0.03),
                         ],
+                        // «عدد الركاب» this ride was booked with (two or more)
+                        if (PassengerChip.words(userRequestData) != null) ...[
+                          SizedBox(
+                            width: media.width * 0.9,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: PassengerChip(ride: userRequestData, arabic: languageDirection == 'rtl'),
+                            ),
+                          ),
+                          SizedBox(height: media.width * 0.03),
+                        ],
                       ],
                       _activeDriverCard(media),
                       // «العب وأنت تستنى» while the driver is coming: the same box as on the search screen

@@ -231,6 +231,9 @@ mixin _BookingConfirmationBookingControls
                   ),
                 )
               : Container(),
+          // «عدد الركاب» (owner 2026-12-14): only on a service whose quote offers it (the server decides who sees it)
+          if (_passengersShown)
+            PassengerCountRow(service: chosenServiceQuote, arabic: languageDirection == 'rtl'),
           // design v3 (owner 2026-11-29): «الدفع» and «الوقت» side by side in one row, «التفضيلات» and the coupon
           // behind «⋯», smaller tiles, so the services above get the room
           Row(
@@ -311,6 +314,16 @@ mixin _BookingConfirmationBookingControls
       ),
     );
   }
+
+  /// «عدد الركاب»: a ride with a destination on a car service; never a rental, a trip between cities, an open
+  /// ride or a delivery
+  bool get _passengersShown =>
+      choosenTransportType == 0 &&
+      widget.type == null &&
+      isOutStation != true &&
+      rentalOption.isEmpty &&
+      addressList.any((e) => e.type == 'drop') &&
+      PassengerOffer.of(chosenServiceQuote()) != null;
 
   // ---------------------------------------------------------------- design v3 (owner 2026-11-29)
 

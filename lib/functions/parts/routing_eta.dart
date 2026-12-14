@@ -429,6 +429,18 @@ Map<String, dynamic> etaPickupTime() {
   return {'trip_start_time': at.toString().substring(0, 19)};
 }
 
+/// The coupon in force on the prices shown (typed and accepted: the field keeps it until «إزالة»), so asking the
+/// prices again for a new time or a new passenger count keeps its discount.
+String? etaAppliedPromo() {
+  if (promoCode.toString().isNotEmpty && addCoupon) return promoCode.toString();
+  final typed = promoKey.text.trim();
+  return promoStatus == 1 && typed.isNotEmpty ? typed : null;
+}
+
+/// «عدد الركاب»: the count he chose, so each service answers with the price for it. Nothing for one passenger
+/// or a delivery; an older server ignores it.
+Map<String, dynamic> etaPassengers() => choosenTransportType == 0 ? PassengerCount.etaInput() : const {};
+
 /// the «لاحقًا» time the booking screens chose (they own that choice and wire this up); null = now
 DateTime? Function() etaLaterPickup = () => null;
 
@@ -452,8 +464,9 @@ Future<void> refreshEtaPrices() async {
               'women_passenger_supported': 1,
               'coming_soon_supported': 1,
               'transport_type': (choosenTransportType == 0) ? 'taxi' : 'delivery',
-              if (promoCode.toString().isNotEmpty && addCoupon) 'promo_code': promoCode,
+              if (etaAppliedPromo() case final promo?) 'promo_code': promo,
               ...etaPickupTime(),
+              ...etaPassengers(),
             }))
         .timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) return;
@@ -517,6 +530,7 @@ etaRequest({transport, outstation}) async {
                     : transport,
                 'is_outstation': outstation,
                 ...etaPickupTime(),
+                ...etaPassengers(),
               })
             : (shouldSendStopsForEta(addressList.length, dropStopList.length) &&
                     addressList
@@ -548,6 +562,7 @@ etaRequest({transport, outstation}) async {
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation,
                     ...etaPickupTime(),
+                    ...etaPassengers(),
                   })
                 : jsonEncode({
                     'pick_lat': addressList
@@ -566,6 +581,7 @@ etaRequest({transport, outstation}) async {
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation,
                     ...etaPickupTime(),
+                    ...etaPassengers(),
                   }));
 
     if (response.statusCode == 200) {
@@ -672,6 +688,7 @@ etaRequestWithPromo({outstation}) async {
                     (choosenTransportType == 0) ? 'taxi' : 'delivery',
                 'is_outstation': outstation,
                 ...etaPickupTime(),
+                ...etaPassengers(),
               })
             : (shouldSendStopsForEta(addressList.length, dropStopList.length) &&
                     addressList
@@ -704,6 +721,7 @@ etaRequestWithPromo({outstation}) async {
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation,
                     ...etaPickupTime(),
+                    ...etaPassengers(),
                   })
                 : jsonEncode({
                     'pick_lat': addressList
@@ -723,6 +741,7 @@ etaRequestWithPromo({outstation}) async {
                         (choosenTransportType == 0) ? 'taxi' : 'delivery',
                     'is_outstation': outstation,
                     ...etaPickupTime(),
+                    ...etaPassengers(),
                   }));
 
     if (response.statusCode == 200) {
