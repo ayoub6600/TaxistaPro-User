@@ -143,7 +143,8 @@ class _OffersV2OverlayState extends State<_OffersV2Overlay> with SingleTickerPro
     userRequestData['offerred_ride_fare'] = fare;
     _raise = null;
     _restartSearch();
-    _say('سعرك صار ${OffersV2.money(fare)} $_currency، وبعتناه من جديد للكباتن القريبين.');
+    // «وكأنه عمل حاجة قوية»: the new price and how many captains just saw it, for two seconds
+    RaiseSentBurst.show(context, fare: OffersV2.money(fare), currency: _currency, told: int.tryParse('${r.data['told'] ?? ''}'));
   }
 
   void _restartSearch() {
