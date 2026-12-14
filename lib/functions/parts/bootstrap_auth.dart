@@ -302,9 +302,22 @@ phoneAuth(String phone) async {
 String lastNotification = '';
 List recentSearchesList = [];
 
+/// A saved sign-in at startup: only the server's own «401» means he is signed out. No answer in time, a server
+/// error or a busy server is tried once more, and then he gets the page with «حاول مرة أخرى» — never the login
+/// page (riders found themselves signed out after opening the app on a weak connection, owner 2026-12-14).
+Future<String> startSignedIn(Future<dynamic> Function() ask, {Duration wait = const Duration(seconds: 1)}) async {
+  for (var attempt = 0; attempt < 2; attempt++) {
+    final answer = await ask();
+    if (answer == true) return '3';
+    if (answer == 'logout') return '2';
+    if (attempt == 0) await Future.delayed(wait);
+  }
+  return 'retry';
+}
+
 getLocalData() async {
   dynamic result;
-  bearerToken.clear;
+  bearerToken.clear();
   var connectivityResult = await (Connectivity().checkConnectivity());
   if (connectivityResult == ConnectivityResult.none) {
     internet = false;
@@ -329,12 +342,7 @@ getLocalData() async {
           var tokens = pref.getString('Bearer');
           if (tokens != null) {
             bearerToken.add(BearerClass(type: 'Bearer', token: tokens));
-            var responce = await getUserDetails();
-            if (responce == true) {
-              result = '3';
-            } else {
-              result = '2';
-            }
+            result = await startSignedIn(() => getUserDetails());
           } else {
             result = '2';
           }

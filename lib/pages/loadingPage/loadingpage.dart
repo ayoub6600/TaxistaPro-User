@@ -214,6 +214,10 @@ class _LoadingPageState extends State<LoadingPage> {
 
       if (val == '3') {
         navigate();
+      } else if (val == 'retry' || val == 'no internet') {
+        // he is signed in but the server did not answer: the page with «حاول مرة أخرى», never the login page
+        if (!mounted) return;
+        setState(() => internet = false);
       } else if (choosenLanguage.isEmpty) {
         Navigator.pushReplacement(
             context, MaterialPageRoute(builder: (_) => const Languages()));
