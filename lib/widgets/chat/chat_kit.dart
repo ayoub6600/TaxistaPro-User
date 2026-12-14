@@ -510,7 +510,12 @@ class ChatComposer extends StatelessWidget {
                 focusNode: focusNode,
                 minLines: 1,
                 maxLines: 5,
-                keyboardType: TextInputType.multiline,
+                // Enter sends, as in WhatsApp (owner 2026-12-14); the keyboard stays for the next message
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.send,
+                onEditingComplete: () {
+                  if (controller.text.trim().isNotEmpty) onSend();
+                },
                 textCapitalization: TextCapitalization.sentences,
                 textDirection: chatTextDirection(controller.text),
                 inputFormatters: [LengthLimitingTextInputFormatter(1000)],

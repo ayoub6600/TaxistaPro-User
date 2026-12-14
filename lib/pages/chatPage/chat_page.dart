@@ -2,12 +2,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../functions/app_sounds.dart';
 import '../../functions/calls/admin_call_controller.dart';
 import '../../functions/functions.dart';
 import '../../styles/styles.dart';
 import '../../widgets/call_options.dart';
 import '../../widgets/chat/chat_kit.dart';
 import '../../widgets/chat/chat_photos.dart';
+import '../../widgets/chat/trip_stickers.dart';
 import '../../widgets/voice/voice_bubble.dart';
 import '../../widgets/voice/voice_send.dart';
 
@@ -43,14 +45,28 @@ class _ChatPageState extends State<ChatPage> {
     return d is Map && d['data'] is Map ? d['data'] as Map : const {};
   }
 
+  /// how many of the driver's messages are here: one more plays the «came in» sound
+  int _theirs = -1;
+
+  int _countTheirs() => chatList.whereType<Map>().where((m) => '${m['from_type']}' != '1').length;
+
+  void _heard() {
+    final n = _countTheirs();
+    if (_theirs >= 0 && n > _theirs) AppSounds.play(AppSounds.received);
+    _theirs = n;
+  }
+
   @override
   void initState() {
     super.initState();
+    _theirs = _countTheirs();
+    valueNotifierBook.value.addListener(_heard);
     getCurrentMessages();
   }
 
   @override
   void dispose() {
+    valueNotifierBook.value.removeListener(_heard);
     _input.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
@@ -61,20 +77,22 @@ class _ChatPageState extends State<ChatPage> {
     if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
   }
 
-  Future<void> _sendText([_Outgoing? retry]) async {
-    final text = retry?.text ?? _input.text.trim();
+  /// [ready]: a sticker's line (the message box keeps what he was typing)
+  Future<void> _sendText([_Outgoing? retry, String? ready]) async {
+    final text = retry?.text ?? ready ?? _input.text.trim();
     if (text.isEmpty) return;
     final item = retry ?? _Outgoing(text);
     setState(() {
       item.failed = false;
       if (retry == null) {
         _outgoing.add(item);
-        _input.clear();
+        if (ready == null) _input.clear();
       }
     });
     _toBottom();
     final result = await sendMessage(text);
     if (!mounted) return;
+    if (result == 'success') AppSounds.play(AppSounds.sent);
     setState(() {
       if (result == 'success') {
         _outgoing.remove(item);
@@ -150,6 +168,8 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
           ),
+          // «ستيكرات الرحلة» (owner 2026-12-14): one tap says it
+          Container(color: p.background, child: TripStickerPicker(side: 'rider', strip: true, onPick: (line) => _sendText(null, line))),
           ChatComposer(
             palette: p,
             controller: _input,
@@ -166,6 +186,24 @@ class _ChatPageState extends State<ChatPage> {
       ),
     );
   }
+
+  /// a sticker in the conversation: his own on the right as the bubbles are, the time under it
+  Widget _stickerRow(ChatPalette p, TripSticker s, int? minutes, bool mine, DateTime? at, {bool seen = false, bool fresh = false, required String id}) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: Column(textDirection: ui.TextDirection.ltr, crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            TripStickerArt(key: ValueKey('sticker-msg-$id'), sticker: s, minutes: minutes, pop: fresh),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(at != null ? ChatTime.clock(at, _ar) : '', style: p.text(11, color: p.sub)),
+                if (mine) ...[const SizedBox(width: 4), Icon(seen ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: seen ? theme : p.sub)],
+              ]),
+            ),
+          ]),
+        ),
+      );
 
   Widget _body(ChatPalette p) {
     final messages = chatList.whereType<Map>().toList();
@@ -205,6 +243,12 @@ class _ChatPageState extends State<ChatPage> {
         day = at;
       }
       final mine = '${m['from_type']}' == '1';
+      final sticker = ChatPhotos.of(m).isEmpty && VoiceBubble.fromMessage(m, mine: mine) == null ? TripStickers.read(m['message']) : null;
+      if (sticker != null) {
+        rows.add(_stickerRow(p, sticker.sticker, sticker.minutes, mine, at, seen: '${m['seen']}' == '1',
+            fresh: at != null && DateTime.now().difference(at).inSeconds.abs() < 8, id: '${m['id'] ?? i}'));
+        continue;
+      }
       rows.add(Padding(
         padding: EdgeInsets.only(top: sameRun(i > 0 ? messages[i - 1] : null, m) ? 2 : 10),
         child: ChatBubble(
@@ -221,6 +265,11 @@ class _ChatPageState extends State<ChatPage> {
       ));
     }
     for (final o in _outgoing) {
+      final sticker = o.failed ? null : TripStickers.read(o.text);
+      if (sticker != null) {
+        rows.add(_stickerRow(p, sticker.sticker, sticker.minutes, true, o.at, fresh: true, id: 'out-${o.at.microsecondsSinceEpoch}'));
+        continue;
+      }
       rows.add(Padding(
         padding: const EdgeInsets.only(top: 10),
         child: ChatBubble(
