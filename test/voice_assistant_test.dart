@@ -25,6 +25,7 @@ import 'package:taxista/voice_assistant/voice_home_entry.dart';
 import 'package:taxista/voice_assistant/voice_mascot.dart';
 import 'package:taxista/voice_assistant/voice_mouth.dart';
 import 'package:taxista/voice_assistant/voice_session.dart';
+import 'package:taxista/voice_assistant/voice_route_map.dart';
 import 'package:taxista/voice_assistant/voice_wake.dart';
 
 /// «احكي مع تاكسيستا» in the rider app. The phone's recogniser, the audio player, the server and the place
@@ -225,7 +226,10 @@ class _Talk {
 }
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    VoiceRouteMap.tiles = false;
+  });
 
   setUp(() {
     userDetails = {'id': 7, 'name': 'سالم', 'mobile': '0910000000'};
@@ -1378,6 +1382,15 @@ void main() {
       u.session.dispose();
       expect(u.ears.cancels, cancels);
     });
+  });
+
+  test('the route on the map: a soft curve from his place through the stops to the destination', () {
+    const a = VoicePlace(name: 'مكانك', address: '', lat: 32.37, lng: 15.09), b = VoicePlace(name: 'جزيرة العلم', address: '', lat: 32.38, lng: 15.10);
+    final line = VoiceRouteMap.curve([a, b]);
+    expect(line.length, 33);
+    expect([line.first.latitude, line.first.longitude, line.last.latitude, line.last.longitude], [32.37, 15.09, 32.38, 15.10]);
+    expect(VoiceRouteMap.curve([a, b, a]).length, 65, reason: 'a leg shares its first point with the one before');
+    expect(VoiceRouteMap.stopsOf(const VoiceOrder(from: a, to: VoicePlace(name: 'x', address: '', lat: 0, lng: 0))).length, 1);
   });
 
   group('the call («يا تاكسيستا», «نبي تاكسي»)', () {

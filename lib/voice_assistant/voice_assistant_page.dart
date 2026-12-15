@@ -14,6 +14,7 @@ import 'voice_finder.dart';
 import 'voice_mascot.dart';
 import 'voice_mouth.dart';
 import 'voice_session.dart';
+import 'voice_route_map.dart';
 import 'voice_wake.dart';
 
 /// «احكي مع تاكسيستا» (owner 2026-12-13/14): the captain asks where the rider goes; the rider answers by voice
@@ -234,7 +235,7 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                   const SizedBox(height: 14),
                   _saying(s),
                   if (s.note != null) ...[const SizedBox(height: 10), _note(s.note!)],
-                  if (!s.order.empty) ...[const SizedBox(height: 12), _orderCard(s.order)],
+                  if (!s.order.empty) ...[const SizedBox(height: 12), VoiceRouteMap(order: s.order), const SizedBox(height: 10), _orderCard(s.order)],
                   if (s.heard.isNotEmpty) ...[const SizedBox(height: 12), _heard(s.heard)],
                   // his switch for the call from the home; the read-back stays alone on the page
                   if (VoiceWake.supported() && !s.closed && s.order.empty) ...[const SizedBox(height: 14), _wakeCard()],
@@ -358,6 +359,13 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                     on ? 'قول «${VoiceWake.callWord}» ولا «يا كابتن» ولا «نبي تاكسي» والتطبيق مفتوح قدامك، ونفتحولك على طول.' : 'تنادي تاكسيستا بصوتك من الصفحة الرئيسية، بلا ما تضغط على حاجة.',
                     style: _font(12.5, FontWeight.w500, _muted, height: 1.45),
                   ),
+                  if (on)
+                    TextButton(
+                      key: const ValueKey('voice-wake-word'),
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 40), alignment: AlignmentDirectional.centerStart),
+                      onPressed: () => unawaited(_editWord()),
+                      child: Text('كلمة النداء: «${VoiceWake.callWord}» · غيّرها', style: _font(13, FontWeight.w700, _blue, height: 1.3)),
+                    ),
                 ]),
               ),
               SizedBox(
@@ -368,6 +376,56 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
           ),
         ),
       );
+
+  /// his own words for the call (owner 2026-12-15): kept on the phone; the usual words keep working
+  Future<void> _editWord() async {
+    final field = TextEditingController(text: VoiceWake.word.value);
+    final saved = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).padding.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('كلمة النداء متاعك', style: _font(17, FontWeight.w800, _navy)),
+            const SizedBox(height: 4),
+            Text('اكتب الكلمة اللي تحب تناديني بيها، مثلًا «يا صاحبي». «يا تاكسيستا» و«يا كابتن» يخدموا ديما.',
+                style: _font(13, FontWeight.w500, _muted)),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('voice-wake-word-field'),
+              controller: field,
+              autofocus: true,
+              maxLength: VoiceWake.maxWord,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (v) => Navigator.of(ctx).pop(v),
+              decoration: InputDecoration(hintText: 'يا تاكسيستا', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  key: const ValueKey('voice-wake-word-save'),
+                  style: FilledButton.styleFrom(backgroundColor: _blue, minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => Navigator.of(ctx).pop(field.text),
+                  child: Text('احفظ', style: _font(15, FontWeight.w800, Colors.white)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(''), child: Text('رجّع العادية', style: _font(14, FontWeight.w700, _muted))),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    field.dispose();
+    if (saved == null) return;
+    await VoiceWake.setWord(saved);
+    if (mounted) setState(() {});
+  }
 
   static const _services = {'moto': 'موتو', 'tow': 'ساحبة', 'parcel': 'توصيل', 'freight': 'نقل'};
 
