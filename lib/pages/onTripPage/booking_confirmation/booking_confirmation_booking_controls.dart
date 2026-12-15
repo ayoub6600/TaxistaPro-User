@@ -67,8 +67,12 @@ mixin _BookingConfirmationBookingControls
           // "سواقيني": a favourite driver free and near for this car type (ride now only). Where
           // «الكابتن المفضل أول» is on, the rider chooses after booking instead (owner 2026-12-04)
           // «الرحلة لشخص ثاني» (owner 2026-12-11): a ride now on a car, for a friend
-          if (choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null)
-            const FriendRideRow(),
+          // owner 2026-12-15: behind «⋯»; on the page only once a friend is chosen
+          if (_friendShown)
+            ValueListenableBuilder(
+              valueListenable: FriendRide.friend,
+              builder: (context, friend, _) => friend == null ? const SizedBox.shrink() : const FriendRideRow(),
+            ),
           // the open ride alone runs on the meter: its rates (owner 2026-12-13)
           if (widget.type == 2 && choosenVehicle != null && etaDetails.length > (choosenVehicle as int) && etaDetails[choosenVehicle]['open_meter'] is Map)
             OpenRideMeterNote(terms: etaDetails[choosenVehicle]['open_meter'] as Map),
@@ -233,7 +237,11 @@ mixin _BookingConfirmationBookingControls
               : Container(),
           // «عدد الركاب» (owner 2026-12-14): only on a service whose quote offers it (the server decides who sees it)
           if (_passengersShown)
-            PassengerCountRow(service: chosenServiceQuote, arabic: languageDirection == 'rtl'),
+            ValueListenableBuilder<int>(
+              valueListenable: PassengerCount.chosen,
+              builder: (context, n, _) =>
+                  n > 1 ? PassengerCountRow(service: chosenServiceQuote, arabic: languageDirection == 'rtl') : const SizedBox.shrink(),
+            ),
           // design v3 (owner 2026-11-29): «الدفع» and «الوقت» side by side in one row, «التفضيلات» and the coupon
           // behind «⋯», smaller tiles, so the services above get the room
           Row(
@@ -270,7 +278,7 @@ mixin _BookingConfirmationBookingControls
                   ),
                 )),
               ],
-              if (_preferencesShown || _couponShown) ...[
+              if (_preferencesShown || _couponShown || _friendShown || _passengersShown) ...[
                 const SizedBox(width: 8),
                 _moreButton(colors),
               ],
@@ -302,10 +310,6 @@ mixin _BookingConfirmationBookingControls
                         SizedBox(height: 8.h),
                       ],
                       // «تاكسيستا مفاوضة»: his own «قبول تلقائي لو كابتن قبل سعري» (shown only while the admin allows it)
-                      if (_negotiatedNow) ...[
-                        SizedBox(width: media.width * 0.9, child: const AutoAcceptMyPriceRow()),
-                        SizedBox(height: 8.h),
-                      ],
                       buildRideRequestButton(media, geo, gift: gift),
                     ],
                   )),
@@ -333,14 +337,8 @@ mixin _BookingConfirmationBookingControls
   }
 
   /// a negotiated ride asked for now (not booked ahead, not between cities, not a rental or delivery)
-  bool get _negotiatedNow {
-    if (choosenVehicle == null || confirmRideLater == true || isOutStation || widget.type != null || choosenTransportType != 0) return false;
-    try {
-      return RidePricingMode.fromService(etaDetails[choosenVehicle] as Map) == RidePricingMode.riderOffer;
-    } catch (_) {
-      return false;
-    }
-  }
+  /// «الرحلة لشخص ثاني» (owner 2026-12-11): a ride now on a car, for a friend
+  bool get _friendShown => choosenTransportType == 0 && widget.type != 1 && isOutStation != true && choosenVehicle != null;
 
   bool get _preferencesShown => choosenTransportType == 0 &&
       (userDetails['enable_driver_preference_for_user'] == '1' ||
@@ -430,6 +428,8 @@ mixin _BookingConfirmationBookingControls
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_friendShown) ...[const FriendRideRow(), const SizedBox(height: 8)],
+                if (_passengersShown) ...[PassengerCountRow(service: chosenServiceQuote, arabic: languageDirection == 'rtl'), const SizedBox(height: 8)],
                 if (_preferencesShown)
                   ListTile(
                     key: const ValueKey('booking-more-preferences'),

@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../negotiation/auto_accept_my_price.dart';
+
 import '../../../../growth/daily_gift/gift_box.dart';
 import '../../../../growth/daily_gift/service_gift.dart';
 import '../models/ride_pricing_mode.dart';
@@ -24,10 +26,14 @@ class VehicleServiceCard extends StatelessWidget {
     this.isArabic = true,
     this.gift,
     this.priorBalanceLine,
+    this.autoAccept = false,
   });
 
   /// «+ 4 د.ل رصيد سابق عليك» under the price: the old balance the captain collects with a cash ride
   final String? priorBalanceLine;
+
+  /// «قبول تلقائي لو كابتن قبل سعري» inside the chosen «مفاوضة» card (owner 2026-12-15)
+  final bool autoAccept;
 
   /// today's gift on this service, when there is one
   final ServiceGiftQuote? gift;
@@ -286,6 +292,10 @@ class VehicleServiceCard extends StatelessWidget {
         if (!soon && SurchargeInfo.from(service['surcharge']) != null) ...[
           const SizedBox(height: 6),
           Align(alignment: AlignmentDirectional.centerEnd, child: SurchargeChip(raw: service['surcharge'])),
+        ],
+        if (autoAccept) ...[
+          const SizedBox(height: 8),
+          const AutoAcceptMyPriceRow(),
         ],
         if (selected &&
             onFareStep != null &&

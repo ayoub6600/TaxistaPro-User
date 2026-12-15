@@ -215,21 +215,26 @@ mixin _BookingConfirmationVehicleOptions
                 (choosenLanguage == 'ar'
                     ? 'اختر السيارة والسعر الأنسب لرحلتك'
                     : 'Choose the best car and fare for your trip'),
-            children: [
-              ...uniqueServices(etaDetails)
-                  .map((i, value) => MapEntry(
-                        i,
-                        buildVehicleServiceOption(
-                          context: context,
-                          driverQuery: fdb,
-                          media: media,
-                          index: i,
-                          isOneWay: isOneWayTrip,
-                          bookingType: widget.type,
-                        ),
-                      ))
-                  .values,
-            ],
+            // owner 2026-12-15: the two main services as cards, the others in one row that scrolls; the chosen
+            // one is always a card
+            children: () {
+              final all = uniqueServices(etaDetails).keys.toList();
+              final chosen = choosenVehicle is int ? choosenVehicle as int : null;
+              final cards = [...all.take(2), if (chosen != null && all.indexOf(chosen) >= 2) chosen];
+              final rest = [for (final i in all) if (!cards.contains(i)) i];
+              return [
+                for (final i in cards)
+                  buildVehicleServiceOption(
+                    context: context,
+                    driverQuery: fdb,
+                    media: media,
+                    index: i,
+                    isOneWay: isOneWayTrip,
+                    bookingType: widget.type,
+                  ),
+                if (rest.isNotEmpty) ServiceStrip(indexes: rest, onPick: (i) => pickStripService(context, i)),
+              ];
+            }(),
           ),
         )
       else

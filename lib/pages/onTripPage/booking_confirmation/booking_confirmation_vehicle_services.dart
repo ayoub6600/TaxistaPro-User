@@ -64,6 +64,28 @@ mixin _BookingConfirmationVehicleServices
     return Map<int, dynamic>.fromEntries(ordered);
   }
 
+  /// «تاكسيستا مفاوضة» booked now: the place of «قبول تلقائي لو كابتن قبل سعري»
+  bool _offerNow(int index) {
+    if (confirmRideLater == true || isOutStation || widget.type != null || choosenTransportType != 0) return false;
+    try {
+      return RidePricingMode.fromService(etaDetails[index] as Map) == RidePricingMode.riderOffer;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// a service from the row that scrolls: chosen like a card (the women's «قريبًا» asks to be told instead)
+  void pickStripService(BuildContext context, int index) {
+    if (WomenRide.isSoon(etaDetails[index])) {
+      WomenSoon.show(context, Map<String, dynamic>.from(etaDetails[index] as Map)).then((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() => choosenVehicle = index);
+    myMarker.removeWhere((marker) => marker.markerId.toString().contains('car'));
+  }
+
   Widget buildVehicleServiceOption({
     required BuildContext context,
     required Query driverQuery,
@@ -110,6 +132,7 @@ mixin _BookingConfirmationVehicleServices
               },
               child: withServiceGift(index, (gift) => VehicleServiceCard(
                 gift: gift,
+                autoAccept: choosenVehicle == index && _offerNow(index),
                 service: () {
                   final service =
                       Map<String, dynamic>.from(etaDetails[index] as Map);
