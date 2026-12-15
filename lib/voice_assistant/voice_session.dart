@@ -54,6 +54,7 @@ class VoiceSession extends ChangeNotifier {
     this.cue,
     this.onBye,
     this.quote,
+    this.favourite,
     this.onBook,
   });
 
@@ -86,15 +87,24 @@ class VoiceSession extends ChangeNotifier {
   /// empty: the price screen opens as before
   final Future<List<VoiceChoice>> Function(VoiceOrder order)? quote;
 
-  /// his service is chosen: the app books it with its own button
-  final void Function(VoiceOrder order, VoiceChoice choice)? onBook;
+  /// his favourite captain near and free (null: none), looked up with the prices
+  final Future<VoiceFav?> Function(VoiceOrder order)? favourite;
+
+  /// his service is chosen: the app books it with its own button; [fav] his favourite first (its id), 0
+  /// he said no, null he was not asked
+  final void Function(VoiceOrder order, VoiceChoice choice, int? fav)? onBook;
 
   /// the line once booked (also the clip's words)
   static const booked = 'تمام، طلبتلك. ندوروا في كابتن توا.';
 
   /// the services offered now (stage choose), on screen as buttons
   List<VoiceChoice> choices = const [];
-  String? _bookedAudio;
+  String? _bookedAudio, _favAudio;
+
+  /// stage fav: his favourite captain, on the map and in the question
+  VoiceFav? fav;
+  Future<VoiceFav?>? _favLookup;
+  VoiceChoice? _chosen;
 
   /// the first line, on screen before the server answers (the server's own greeting, word for word)
   static const greeting = 'أهلين! معاك تاكسيستا. لوين تبي تمشي؟';
@@ -182,6 +192,9 @@ class VoiceSession extends ChangeNotifier {
     _asked = null;
     _silent = 0;
     choices = const [];
+    fav = null;
+    _favLookup = null;
+    _chosen = null;
     heard = '';
     note = null;
     closed = false;
@@ -421,6 +434,8 @@ class VoiceSession extends ChangeNotifier {
   Future<void> _choose(VoiceReply reply, int run) async {
     final quote = this.quote;
     var got = const <VoiceChoice>[];
+    // his favourite is looked up while the prices come
+    _favLookup = favourite?.call(reply.order).catchError((Object _) => null);
     if (quote != null) {
       _show(VoicePhase.thinking);
       try {
@@ -437,6 +452,7 @@ class VoiceSession extends ChangeNotifier {
     }
     choices = got;
     _bookedAudio = reply.bookedAudio;
+    _favAudio = reply.favAudio;
     final one = got.length == 1;
     final ask = VoiceReply(
       session: reply.session,
@@ -455,6 +471,14 @@ class VoiceSession extends ChangeNotifier {
   }
 
   Future<void> _answer(String text, int run) async {
+    if (stage == 'fav') {
+      final c = _chosen!;
+      if (VoiceChoice.refused(text)) return _booking(c, 0, run);
+      if (VoiceChoice.yes(text)) return _booking(c, fav!.id, run);
+      note = 'قول «ايوا» ولا «لا».';
+      announce?.call(note!);
+      return _listen(run, auto: true);
+    }
     final c = VoiceChoice.heard(text, choices);
     if (c != null) return _book(c, run);
     if (VoiceChoice.refused(text)) {
@@ -467,8 +491,35 @@ class VoiceSession extends ChangeNotifier {
     return _listen(run, auto: true);
   }
 
+  /// the service is his: his favourite near is asked first, then it is booked
   Future<void> _book(VoiceChoice c, int run) async {
+    VoiceFav? near;
+    final lookup = _favLookup;
+    _favLookup = null;
+    if (lookup != null) {
+      _show(VoicePhase.thinking);
+      // a slow answer never holds his booking: 3 seconds at most
+      near = await Future.any([lookup, Future<VoiceFav?>.delayed(const Duration(seconds: 3))]);
+      if (_stale(run)) return;
+    }
+    if (near == null) return _booking(c, null, run);
     choices = const [];
+    _chosen = c;
+    fav = near;
+    stage = 'fav';
+    final ask = VoiceReply(session: _session ?? '', stage: 'fav', say: near.line, audio: _favAudio, bye: _asked?.bye, order: order);
+    say = ask.say;
+    note = null;
+    heard = '';
+    await _speak(ask, run);
+    if (_stale(run)) return;
+    _asked = ask;
+    await _listen(run, auto: true);
+  }
+
+  Future<void> _booking(VoiceChoice c, int? favId, int run) async {
+    choices = const [];
+    _chosen = null;
     _asked = null;
     heard = '';
     note = null;
@@ -476,7 +527,19 @@ class VoiceSession extends ChangeNotifier {
     await _speak(VoiceReply(session: _session ?? '', stage: 'booked', say: booked, audio: _bookedAudio), run);
     if (_stale(run)) return;
     _show(VoicePhase.done);
-    onBook?.call(order, c);
+    onBook?.call(order, c, favId);
+  }
+
+  /// «ايوا، هو» / «لا، أي كابتن»
+  Future<void> favAnswer(bool yes) async {
+    final c = _chosen, f = fav;
+    if (stage != 'fav' || c == null || f == null || phase == VoicePhase.done) return;
+    final run = ++_run;
+    talking = false;
+    _hearing = false;
+    await Future.wait([ears.cancel(), mouth.stop()]);
+    if (_stale(run)) return;
+    return _booking(c, yes ? f.id : 0, run);
   }
 
   /// a service button
@@ -491,7 +554,7 @@ class VoiceSession extends ChangeNotifier {
   }
 
   Future<void> _send(String text, int run) async {
-    if (stage == 'choose' && choices.isNotEmpty) return _answer(text, run);
+    if ((stage == 'choose' && choices.isNotEmpty) || (stage == 'fav' && _chosen != null)) return _answer(text, run);
     _silent = 0;
     _show(VoicePhase.thinking);
     final answer = await api.turn(_session, text, here());

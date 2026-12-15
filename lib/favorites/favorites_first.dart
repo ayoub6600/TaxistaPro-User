@@ -26,6 +26,25 @@ class FavoritesFirst {
   /// The 4-step bar once the rider's favourites are part of the search.
   static const stepLabels = ['كابتنك المفضل', 'الأقرب', 'كل الكباتن', 'قبول'];
   static const stepLabelsEn = ['Your favourite', 'Nearest', 'Everyone', 'Accepted'];
+
+  /// said to «احكي مع تاكسيستا» before booking (owner 2026-12-15): his favourite first (its id) or no (0);
+  /// the search's choice then happens by itself, once
+  static int? _voice;
+  static DateTime? _voiceAt;
+
+  static void voice(int? driverId) {
+    _voice = driverId;
+    _voiceAt = driverId == null ? null : DateTime.now();
+  }
+
+  static bool get hasVoice => _voice != null;
+
+  static int? takeVoice() {
+    final id = _voice, at = _voiceAt;
+    voice(null);
+    if (id == null || at == null || DateTime.now().difference(at) > const Duration(minutes: 3)) return null;
+    return id;
+  }
 }
 
 int? _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
@@ -428,6 +447,16 @@ class FavoritesFirstController extends ChangeNotifier {
     }
     final ringing = _picked.where((p) => p.ringing).map((p) => p.secondsLeft).fold<int>(0, (a, b) => a > b ? a : b);
     if (ringing > 0) _ringLeft = ringing;
+    if (phase == FavPhase.choosing && FavoritesFirst.hasVoice) {
+      final id = FavoritesFirst.takeVoice();
+      if (id == 0) return dismiss(); // «لا»: the nearest at once
+      if (id != null && _favorites.any((f) => f.id == id && !f.picked)) {
+        _selected
+          ..clear()
+          ..add(id);
+        unawaited(send());
+      }
+    }
     final now = phase;
     if (now == FavPhase.missed || now == FavPhase.accepted) {
       _close(); // the end of the favourites' part: nothing more to ask

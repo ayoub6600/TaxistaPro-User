@@ -25,6 +25,7 @@ import 'package:taxista/voice_assistant/voice_home_entry.dart';
 import 'package:taxista/voice_assistant/voice_mascot.dart';
 import 'package:taxista/voice_assistant/voice_mouth.dart';
 import 'package:taxista/voice_assistant/voice_session.dart';
+import 'package:taxista/favorites/favorites_first.dart';
 import 'package:taxista/voice_assistant/voice_route_map.dart';
 import 'package:taxista/voice_assistant/voice_wake.dart';
 
@@ -187,7 +188,7 @@ Future<void> _settle() async {
 }
 
 class _Talk {
-  _Talk({LatLng? here = _here, Future<VoiceFound?> Function(String query)? find, Future<List<VoiceChoice>> Function(VoiceOrder order)? quote}) {
+  _Talk({LatLng? here = _here, Future<VoiceFound?> Function(String query)? find, Future<List<VoiceChoice>> Function(VoiceOrder order)? quote, Future<VoiceFav?> Function(VoiceOrder order)? favourite}) {
     session = VoiceSession(
       api: server.api,
       ears: ears,
@@ -202,11 +203,16 @@ class _Talk {
       announce: announced.add,
       cue: () => cues++,
       quote: quote,
-      onBook: (o, c) => booked.add(c),
+      favourite: favourite,
+      onBook: (o, c, f) {
+        booked.add(c);
+        favs.add(f);
+      },
     );
   }
 
   final booked = <VoiceChoice>[];
+  final favs = <int?>[];
 
   int cues = 0;
 
@@ -755,6 +761,19 @@ void main() {
       expect(await VoiceBooking.open(ctx, VoiceOrder(service: 'tow', from: VoicePlace.parse(_mine))), isFalse);
       expect(opened, 0);
       expect(addressList, isEmpty);
+    });
+
+    testWidgets('«مشوار مفتوح»: his pickup alone, the open ride\'s own screen, its own button pressed once', (tester) async {
+      final ctx = await context(tester);
+      var openRides = 0;
+      VoiceBooking.openOpenRide = (_) => openRides++;
+      final order = VoiceReply.parse(_reply('done', 'x', from: _mine, service: 'open'))!.order;
+      expect(await VoiceBooking.open(ctx, order), isTrue);
+      expect([openRides, opened], [1, 0]);
+      expect([for (final a in addressList) a.type], ['pickup']);
+      expect(VoiceBooking.pick(const [{'name': 'تاكسي'}], 0), 0);
+      expect(VoiceBooking.takePress(), isTrue);
+      expect(VoiceBooking.takePress(), isFalse);
     });
 
     testWidgets('chosen by voice: the screen opens on that service and presses its own button, once', (tester) async {
@@ -1491,6 +1510,78 @@ void main() {
       t.mouth.finish();
       await _settle();
       expect(t.booked, [fixed]);
+    });
+
+    test('his favourite near: asked first with his name and the place, a yes books it to him first', () async {
+      const salem = VoiceFav(id: 77, lat: 32.377, lng: 15.093, name: 'سالم', minutes: 4, near: 'سوق منير');
+      final t = _Talk(quote: (_) async => const [fixed, offer], favourite: (_) async => salem);
+      await t.greeted();
+      t.server.answers.add({
+        ...choose,
+        'more': {'one': null, 'booked': '${_clip}booked', 'fav': '${_clip}fav'},
+      });
+      t.ears.hear('ايوا');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      t.ears.hear('اقتصادي');
+      await _settle();
+      await _settle();
+      expect(t.session.stage, 'fav');
+      expect(t.session.fav, salem);
+      expect(t.session.say, 'كابتنك المفضّل سالم قريب منك، قريب من سوق منير، 4 دقايق. نطلبوه هو الأول؟');
+      expect(t.mouth.played.last, '${_clip}fav');
+      t.mouth.finish();
+      await _settle();
+      t.ears.hear('ايوا هو');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      expect(t.booked, [fixed]);
+      expect(t.favs, [77]);
+
+      // «لا»: booked as usual, the favourites' wait skipped
+      final no = _Talk(quote: (_) async => const [fixed], favourite: (_) async => salem);
+      await no.greeted();
+      no.server.answers.add(choose);
+      no.ears.hear('ايوا');
+      await _settle();
+      no.mouth.finish();
+      await _settle();
+      no.ears.hear('ايوا');
+      await _settle();
+      await _settle();
+      no.mouth.finish();
+      await _settle();
+      unawaited(no.session.favAnswer(false));
+      await _settle();
+      no.mouth.finish();
+      await _settle();
+      expect(no.favs, [0]);
+      expect(const VoiceFav(id: 1, lat: 0, lng: 0).line, 'كابتنك المفضّل قريب منك. نطلبوه هو الأول؟', reason: 'a hidden name, no place known');
+    });
+
+    test('the favourite asked about: free, placed, within 3 km, nearest first', () async {
+      final order = VoiceReply.parse(_reply('choose', 'x', from: _mine, to: _uni))!.order;
+      Map<String, dynamic> f(int id, double km, {bool busy = false, bool far = false, bool hidden = false}) =>
+          {'driver_id': id, 'first_name': 'ك$id', 'name_hidden': hidden, 'distance_km': km, 'eta_minutes': 5, 'busy': busy, 'far': far, 'lat': 32.37, 'lng': 15.09};
+      final asked = <String>[];
+      Future<String?> near(double a, double b) async {
+        asked.add('$a,$b');
+        return 'سوق منير';
+      }
+
+      final got = await VoiceBooking.favourite(order,
+          around: (_, __) async => {
+                'favorites': [f(1, 1.0, busy: true), f(2, 0.8, far: true), f(3, 2.5, hidden: true), f(4, 1.0)]
+              },
+          near: near);
+      expect([got!.id, got.name, got.near, got.minutes], [3, null, 'سوق منير', 5]);
+      expect(await VoiceBooking.favourite(order, around: (_, __) async => {'favorites': [f(5, 3.4)]}, near: near), isNull);
+      expect(await VoiceBooking.favourite(order, around: (_, __) async => null, near: near), isNull);
+      FavoritesFirst.voice(77);
+      expect(FavoritesFirst.takeVoice(), 77);
+      expect(FavoritesFirst.takeVoice(), isNull, reason: 'once');
     });
 
     test('his words for a service', () {

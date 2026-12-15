@@ -81,8 +81,9 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       onDone: _done,
       // after the yes: the prices, then his word books it (owner 2026-12-15)
       quote: (order) => VoiceBooking.quote(order),
-      onBook: (order, choice) {
-        if (mounted) VoiceBooking.book(context, order, choice);
+      favourite: (order) => VoiceBooking.favourite(order),
+      onBook: (order, choice, fav) {
+        if (mounted) VoiceBooking.book(context, order, choice, fav: fav);
       },
       announce: _announce,
       quiet: widget.quiet ?? _quiet,
@@ -241,7 +242,7 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                   const SizedBox(height: 14),
                   _saying(s),
                   if (s.note != null) ...[const SizedBox(height: 10), _note(s.note!)],
-                  if (!s.order.empty) ...[const SizedBox(height: 12), VoiceRouteMap(order: s.order), const SizedBox(height: 10), _orderCard(s.order)],
+                  if (!s.order.empty) ...[const SizedBox(height: 12), VoiceRouteMap(order: s.order, captain: s.stage == 'fav' ? s.fav : null), const SizedBox(height: 10), _orderCard(s.order)],
                   if (s.heard.isNotEmpty) ...[const SizedBox(height: 12), _heard(s.heard)],
                   // his switch for the call from the home; the read-back stays alone on the page
                   if (VoiceWake.supported() && !s.closed && s.order.empty) ...[const SizedBox(height: 14), _wakeCard()],
@@ -520,6 +521,14 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
           boxShadow: [BoxShadow(color: Color(0x140B2A5B), blurRadius: 20, offset: Offset(0, -6))]),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (s.stage == 'fav' && s.fav != null && s.phase != VoicePhase.done) ...[
+          Row(children: [
+            Expanded(child: _wideButton('ايوا، هو ⭐', spoken: 'ايوا، هو', key: const ValueKey('voice-fav-yes'), filled: true, onTap: () => s.favAnswer(true))),
+            const SizedBox(width: 12),
+            Expanded(child: _wideButton('لا، أي كابتن', key: const ValueKey('voice-fav-no'), filled: false, onTap: () => s.favAnswer(false))),
+          ]),
+          const SizedBox(height: 14),
+        ],
         if (s.stage == 'choose' && s.choices.isNotEmpty && s.phase != VoicePhase.done) ...[
           Row(children: [
             for (final (i, c) in s.choices.indexed) ...[

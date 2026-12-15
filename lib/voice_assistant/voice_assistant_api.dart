@@ -62,6 +62,7 @@ class VoiceReply {
       this.bye,
       this.oneAudio,
       this.bookedAudio,
+      this.favAudio,
       this.order = const VoiceOrder(),
       this.findSlot,
       this.findQuery});
@@ -86,7 +87,7 @@ class VoiceReply {
   final String? bye;
 
   /// stage choose (owner 2026-12-15): «نطلبوه؟» when one service fits, and «تمام، طلبتلك…» once booked
-  final String? oneAudio, bookedAudio;
+  final String? oneAudio, bookedAudio, favAudio;
   final VoiceOrder order;
 
   /// stage find: the place the phone looks up with its own search (see VoiceFinder)
@@ -110,6 +111,7 @@ class VoiceReply {
       bye: bye.startsWith('http') ? bye : null,
       oneAudio: link(more['one']),
       bookedAudio: link(more['booked']),
+      favAudio: link(more['fav']),
       order: VoiceOrder.parse(v['order']),
       findSlot: find is Map ? '${find['slot'] ?? ''}' : null,
       findQuery: find is Map && '${find['query'] ?? ''}'.trim().isNotEmpty ? '${find['query']}'.trim() : null,
@@ -142,8 +144,36 @@ class VoiceChoice {
     return null;
   }
 
+  /// a yes («ايوا», «اطلبه», «هو»)
+  static bool yes(String said) {
+    final s = ' ${said.replaceAll(RegExp('[أإآ]'), 'ا').replaceAll(RegExp(r'[^\p{L}\p{N} ]', unicode: true), ' ')} ';
+    return RegExp(r' (اي|ايوا|ايوه|ايه|نعم|اطلب|اطلبه|اطلبوه|تمام|باهي|اوكي|يلا|هيا|اكيد|هو|هوا|هوه) ').hasMatch(s);
+  }
+
   /// «لا» alone, or a sentence that starts with it
   static bool refused(String said) => RegExp(r'^\s*(لا|لاء|لأ)(\s|$|[،,.!])').hasMatch(said);
+}
+
+/// His favourite captain near the pickup, free now (owner 2026-12-15): asked first before booking.
+class VoiceFav {
+  const VoiceFav({required this.id, required this.lat, required this.lng, this.name, this.minutes, this.near});
+
+  final int id;
+  final double lat, lng;
+
+  /// his first name (null: hidden)
+  final String? name;
+  final int? minutes;
+
+  /// «سوق منير»: the closest place the city knows
+  final String? near;
+
+  String get line {
+    final who = name == null ? 'كابتنك المفضّل' : 'كابتنك المفضّل $name';
+    final where = near == null ? '' : '، قريب من $near';
+    final time = minutes == null || minutes! <= 0 ? '' : (minutes == 1 ? '، دقيقة' : (minutes! <= 10 ? '، $minutes دقايق' : '، $minutes دقيقة'));
+    return '$who قريب منك$where$time. نطلبوه هو الأول؟';
+  }
 }
 
 /// What the server said: [reply] is null when it could not answer ([status] 0: no connection; 403: the
@@ -204,6 +234,19 @@ class VoiceAssistantApi {
       });
 
   /// «نأكدوا»
+  /// the closest place the city taught the assistant (null: none, or no answer)
+  Future<String?> near(double lat, double lng) async {
+    try {
+      final r = await _client.get(_uri('near', {'lat': '$lat', 'lng': '$lng'}), headers: _headers()).timeout(const Duration(seconds: 4));
+      if (r.statusCode != 200) return null;
+      final d = (jsonDecode(r.body) as Map)['data'];
+      final n = d is Map ? '${d['near'] ?? ''}'.trim() : '';
+      return n.isEmpty ? null : n;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<VoiceAnswer> confirm(String session) => _post('confirm', {'session': session, 'auto': true});
 
   Future<VoiceAnswer> _post(String path, Map<String, Object?> body) => _answer(() => _client.post(_uri(path), headers: _headers(), body: jsonEncode(body)));

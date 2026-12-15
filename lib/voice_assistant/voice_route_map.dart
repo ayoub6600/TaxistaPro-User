@@ -8,9 +8,12 @@ import 'voice_assistant_api.dart';
 /// place to the destination, a taxi rides along it, and the pin drops at the end. Played again when the
 /// places change. A phone that asks for less motion gets the finished drawing.
 class VoiceRouteMap extends StatefulWidget {
-  const VoiceRouteMap({super.key, required this.order, this.height = 190});
+  const VoiceRouteMap({super.key, required this.order, this.captain, this.height = 190});
 
   final VoiceOrder order;
+
+  /// his favourite captain near (stage fav): his car on the map, the view taking it in
+  final VoiceFav? captain;
   final double height;
 
   /// the map's pictures come from OpenStreetMap; tests draw the route without them
@@ -50,7 +53,8 @@ class _VoiceRouteMapState extends State<VoiceRouteMap> with TickerProviderStateM
   String _key(List<VoicePlace> p) => [for (final x in p) '${x.lat.toStringAsFixed(5)},${x.lng.toStringAsFixed(5)}'].join('|');
 
   void _play() {
-    final key = _key(VoiceRouteMap.stopsOf(widget.order));
+    final c = widget.captain;
+    final key = _key(VoiceRouteMap.stopsOf(widget.order)) + (c == null ? '' : '|captain ${c.lat},${c.lng}');
     if (key == _drawn) return;
     _drawn = key;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
@@ -87,7 +91,14 @@ class _VoiceRouteMapState extends State<VoiceRouteMap> with TickerProviderStateM
     final places = VoiceRouteMap.stopsOf(widget.order);
     if (places.isEmpty) return const SizedBox.shrink();
     final line = VoiceRouteMap.curve(places);
-    final fit = places.length == 1 ? null : fm.CameraFit.coordinates(coordinates: [...line], padding: const EdgeInsets.fromLTRB(34, 46, 34, 30), maxZoom: 16);
+    final captain = widget.captain == null ? null : ll.LatLng(widget.captain!.lat, widget.captain!.lng);
+    final fit = places.length == 1 && captain == null
+        ? null
+        : fm.CameraFit.coordinates(
+            coordinates: [...line, if (line.isEmpty) _p(places.first), if (captain != null) captain],
+            padding: const EdgeInsets.fromLTRB(34, 46, 34, 30),
+            maxZoom: 16,
+          );
     return Semantics(
       label: 'المشوار على الخريطة',
       excludeSemantics: true,
@@ -148,6 +159,32 @@ class _VoiceRouteMapState extends State<VoiceRouteMap> with TickerProviderStateM
                         child: Container(
                             decoration:
                                 BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF667085), border: Border.all(color: Colors.white, width: 2))),
+                      ),
+                    // his favourite captain (stage fav): a gold car with its star, breathing
+                    if (captain != null)
+                      fm.Marker(
+                        point: captain,
+                        width: 52,
+                        height: 52,
+                        child: Stack(alignment: Alignment.center, children: [
+                          Container(
+                            width: 24 + 26 * ring,
+                            height: 24 + 26 * ring,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFF5B800).withValues(alpha: .30 * (1 - ring))),
+                          ),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(color: const Color(0xFFF5B800), width: 2),
+                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 6)],
+                            ),
+                            child: const Icon(Icons.local_taxi_rounded, size: 19, color: Color(0xFFF5B800)),
+                          ),
+                          const Positioned(top: 2, right: 6, child: Icon(Icons.star_rounded, size: 15, color: Color(0xFFF5B800))),
+                        ]),
                       ),
                     if (places.length > 1 && pin > 0)
                       fm.Marker(

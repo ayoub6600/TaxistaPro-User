@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../functions/freight_api.dart';
 import '../functions/functions.dart' show userDetails, etaDetails, etaRequest;
+import '../pages/onTripPage/map_page.dart' show addressList;
 import '../functions/money_label.dart';
 import '../functions/intercity_api.dart' show IcPlace;
 import '../functions/parcel_api.dart';
@@ -10,6 +11,8 @@ import '../pages/NavigatorPages/history_again.dart';
 import '../pages/freight/freight_page.dart';
 import '../pages/onTripPage/booking_confirmation.dart';
 import '../pages/onTripPage/booking_confirmation/models/ride_pricing_mode.dart';
+import '../favorites/favorites_first.dart';
+import '../supply/supply_api.dart';
 import '../women/women_ride.dart';
 import '../pages/parcels/parcel_page.dart';
 import '../pages/tow/tow_page.dart';
@@ -28,6 +31,10 @@ class VoiceBooking {
   /// tests replace it (the real screen needs the map and the server)
   static void Function(BuildContext context) openBooking =
       (context) => Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => BookingConfirmation()), (_) => false);
+
+  /// «مشوار مفتوح» (owner 2026-12-15): the open ride's own screen, booked by itself; tests replace it
+  static void Function(BuildContext context) openOpenRide =
+      (context) => Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => BookingConfirmation(type: 2)), (_) => false);
 
   /// tests move the clock
   static DateTime Function() now = DateTime.now;
@@ -56,6 +63,10 @@ class VoiceBooking {
     want(null);
     _auto = false;
     if (wanted == null || at == null || now().difference(at) > const Duration(minutes: 1)) return chosen;
+    if (wanted == 'open') {
+      _press = auto; // the open ride keeps the screen's own service
+      return chosen;
+    }
     if (wanted == 'moto' && !auto) {
       final i = services.indexWhere((s) => isMoto(s) && !(s is Map && s['coming_soon'] == true));
       return i >= 0 ? i : chosen;
@@ -105,12 +116,36 @@ class VoiceBooking {
   }
 
   /// his word after the prices: the booking screen opens on that service and books it with its own button
-  static void book(BuildContext context, VoiceOrder order, VoiceChoice c) {
+  /// his favourite captain free within 3 km of the pickup, nearest first, and the place it is near
+  static Future<VoiceFav?> favourite(VoiceOrder order,
+      {Future<Map<String, dynamic>?> Function(double, double)? around, Future<String?> Function(double, double)? near}) async {
+    final from = order.from;
+    if (from == null || order.service != 'taxi') return null;
+    final d = await (around ?? SupplyApi.mapAround)(from.lat, from.lng);
+    final list = d?['favorites'];
+    if (list is! List) return null;
+    for (final f in list.map(FavCaptain.from).whereType<FavCaptain>()) {
+      final km = f.km;
+      if (f.busy || f.far || f.lat == null || f.lng == null || km == null || km > 3) continue;
+      return VoiceFav(
+        id: f.id,
+        lat: f.lat!,
+        lng: f.lng!,
+        name: f.nameHidden ? null : f.firstName,
+        minutes: f.eta,
+        near: await (near ?? VoiceAssistantApi().near)(f.lat!, f.lng!),
+      );
+    }
+    return null;
+  }
+
+  static void book(BuildContext context, VoiceOrder order, VoiceChoice c, {int? fav}) {
     final from = order.from, to = order.to;
     if (from == null || to == null) return;
     HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
     want(c.key);
     _auto = true;
+    FavoritesFirst.voice(fav);
     if (context.mounted) openBooking(context);
   }
 
@@ -136,6 +171,15 @@ class VoiceBooking {
         if (home == null || !home.enabled || !nav.mounted) return false;
         nav.pop();
         await FreightPage.open(nav.context, home: home, pick: pick);
+        return true;
+      case 'open':
+        // his pickup only: the destination is told to the captain
+        HistoryAgain.fill(pick, pick);
+        addressList.removeWhere((a) => a.type == 'drop');
+        want('open');
+        _auto = true;
+        if (!context.mounted) return false;
+        openOpenRide(context);
         return true;
       case 'parcel':
         if (ParcelApi.notifier.value == null) await ParcelApi.refresh(pick.lat, pick.lng);
