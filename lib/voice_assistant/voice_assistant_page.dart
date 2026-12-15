@@ -79,6 +79,11 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       find: widget.find ?? (query) => VoiceFinder.find(query, widget.near),
       here: () => widget.here,
       onDone: _done,
+      // after the yes: the prices, then his word books it (owner 2026-12-15)
+      quote: (order) => VoiceBooking.quote(order),
+      onBook: (order, choice) {
+        if (mounted) VoiceBooking.book(context, order, choice);
+      },
       announce: _announce,
       quiet: widget.quiet ?? _quiet,
       // a tick he can feel when the microphone opens (a sound would be heard by the microphone itself)
@@ -177,7 +182,8 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
             ),
             FilledButton(
               key: const ValueKey('voice-wake-accept'),
-              style: FilledButton.styleFrom(backgroundColor: _blue, minimumSize: const Size(110, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+              style: FilledButton.styleFrom(
+                  backgroundColor: _blue, minimumSize: const Size(110, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
               onPressed: () => Navigator.of(context).pop(true),
               child: Text('فعّلها', style: _font(15, FontWeight.w800, Colors.white, height: 1.2)),
             ),
@@ -356,7 +362,9 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                   Text('اسمعني لما نقول «${VoiceWake.callWord}»', style: _font(15, FontWeight.w800, _navy, height: 1.35)),
                   const SizedBox(height: 2),
                   Text(
-                    on ? 'قول «${VoiceWake.callWord}» ولا «يا كابتن» ولا «نبي تاكسي» والتطبيق مفتوح قدامك، ونفتحولك على طول.' : 'تنادي تاكسيستا بصوتك من الصفحة الرئيسية، بلا ما تضغط على حاجة.',
+                    on
+                        ? 'قول «${VoiceWake.callWord}» ولا «يا كابتن» ولا «نبي تاكسي» والتطبيق مفتوح قدامك، ونفتحولك على طول.'
+                        : 'تنادي تاكسيستا بصوتك من الصفحة الرئيسية، بلا ما تضغط على حاجة.',
                     style: _font(12.5, FontWeight.w500, _muted, height: 1.45),
                   ),
                   if (on)
@@ -392,8 +400,7 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('كلمة النداء متاعك', style: _font(17, FontWeight.w800, _navy)),
             const SizedBox(height: 4),
-            Text('اكتب الكلمة اللي تحب تناديني بيها، مثلًا «يا صاحبي». «يا تاكسيستا» و«يا كابتن» يخدموا ديما.',
-                style: _font(13, FontWeight.w500, _muted)),
+            Text('اكتب الكلمة اللي تحب تناديني بيها، مثلًا «يا صاحبي». «يا تاكسيستا» و«يا كابتن» يخدموا ديما.', style: _font(13, FontWeight.w500, _muted)),
             const SizedBox(height: 12),
             TextField(
               key: const ValueKey('voice-wake-word-field'),
@@ -502,14 +509,29 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       VoicePhase.listening => 'نسمع فيك…',
       VoicePhase.thinking => s.looking ? 'ندوّر على المكان…' : 'لحظة…',
       VoicePhase.starting => 'لحظة…',
-      VoicePhase.done => 'نفتحولك في السعر…',
+      VoicePhase.done => s.say == VoiceSession.booked ? 'نطلبولك…' : 'نفتحولك في السعر…',
       VoicePhase.failed => '',
       _ => s.micOk == false ? 'اكتب وابعث' : 'اضغط واحكي',
     };
     return Container(
       padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.paddingOf(context).bottom),
-      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26)), boxShadow: [BoxShadow(color: Color(0x140B2A5B), blurRadius: 20, offset: Offset(0, -6))]),
+      decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          boxShadow: [BoxShadow(color: Color(0x140B2A5B), blurRadius: 20, offset: Offset(0, -6))]),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (s.stage == 'choose' && s.choices.isNotEmpty && s.phase != VoicePhase.done) ...[
+          Row(children: [
+            for (final (i, c) in s.choices.indexed) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: _wideButton('${c.name.replaceFirst('تاكسيستا ', '')} · ${c.price}',
+                    spoken: c.name, key: ValueKey('voice-choice-${c.key}'), filled: i == 0, onTap: () => s.choose(c)),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 14),
+        ],
         if (s.waitsForYes) ...[
           Row(children: [
             Expanded(child: _wideButton('نأكدوا ✅', spoken: 'نأكدوا', key: const ValueKey('voice-yes'), filled: true, onTap: s.confirm)),

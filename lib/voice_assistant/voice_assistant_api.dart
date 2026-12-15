@@ -43,7 +43,10 @@ class VoiceOrder {
       service: '${v['service'] ?? 'taxi'}',
       from: VoicePlace.parse(v['from']),
       to: VoicePlace.parse(v['to']),
-      stops: [for (final s in (v['stops'] is List ? v['stops'] as List : const [])) if (VoicePlace.parse(s) case final p?) p],
+      stops: [
+        for (final s in (v['stops'] is List ? v['stops'] as List : const []))
+          if (VoicePlace.parse(s) case final p?) p
+      ],
     );
   }
 }
@@ -51,7 +54,17 @@ class VoiceOrder {
 /// One answer of the assistant.
 class VoiceReply {
   const VoiceReply(
-      {required this.session, required this.stage, required this.say, this.audio, this.parts = const [], this.bye, this.order = const VoiceOrder(), this.findSlot, this.findQuery});
+      {required this.session,
+      required this.stage,
+      required this.say,
+      this.audio,
+      this.parts = const [],
+      this.bye,
+      this.oneAudio,
+      this.bookedAudio,
+      this.order = const VoiceOrder(),
+      this.findSlot,
+      this.findQuery});
 
   final String session;
 
@@ -71,6 +84,9 @@ class VoiceReply {
   /// «شكلك مش معايا توا…» in the assistant's voice (null until the server recorded it): said after he stays
   /// silent twice
   final String? bye;
+
+  /// stage choose (owner 2026-12-15): «نطلبوه؟» when one service fits, and «تمام، طلبتلك…» once booked
+  final String? oneAudio, bookedAudio;
   final VoiceOrder order;
 
   /// stage find: the place the phone looks up with its own search (see VoiceFinder)
@@ -80,18 +96,54 @@ class VoiceReply {
     if (v is! Map || '${v['session'] ?? ''}'.isEmpty || '${v['stage'] ?? ''}'.isEmpty) return null;
     final find = v['find'];
     final audio = '${v['audio'] ?? ''}', bye = '${v['bye'] ?? ''}';
+    final more = v['more'] is Map ? v['more'] as Map : const {};
+    String? link(Object? x) => '${x ?? ''}'.startsWith('http') ? '$x' : null;
     return VoiceReply(
       session: '${v['session']}',
       stage: '${v['stage']}',
       say: '${v['say'] ?? ''}',
       audio: audio.startsWith('http') ? audio : null,
-      parts: [for (final p in (v['parts'] is List ? v['parts'] as List : const [])) if ('$p'.startsWith('http')) '$p'],
+      parts: [
+        for (final p in (v['parts'] is List ? v['parts'] as List : const []))
+          if ('$p'.startsWith('http')) '$p'
+      ],
       bye: bye.startsWith('http') ? bye : null,
+      oneAudio: link(more['one']),
+      bookedAudio: link(more['booked']),
       order: VoiceOrder.parse(v['order']),
       findSlot: find is Map ? '${find['slot'] ?? ''}' : null,
       findQuery: find is Map && '${find['query'] ?? ''}'.trim().isNotEmpty ? '${find['query']}'.trim() : null,
     );
   }
+}
+
+/// A service the assistant offers after the yes, with its price from the app's own quote (owner 2026-12-15).
+class VoiceChoice {
+  const VoiceChoice({required this.key, required this.index, required this.name, required this.price});
+
+  /// fixed | offer | moto
+  final String key;
+
+  /// its place in the quote (etaDetails)
+  final int index;
+  final String name, price;
+
+  /// his answer: «اقتصادي», «مفاوضة», «الأول», «الثاني», or a yes when only one fits; null: not understood
+  static VoiceChoice? heard(String said, List<VoiceChoice> choices) {
+    if (choices.isEmpty) return null;
+    final s = ' ${said.replaceAll(RegExp('[أإآ]'), 'ا').replaceAll('ى', 'ي').replaceAll(RegExp(r'[^\p{L}\p{N} ]', unicode: true), ' ')} ';
+    VoiceChoice? byKey(String k) => choices.where((c) => c.key == k).firstOrNull;
+    if (s.contains('اقتصاد') || s.contains('ثابت')) return byKey('fixed');
+    if (s.contains('فاوض') || s.contains('عرض')) return byKey('offer');
+    if (s.contains('موتو') || s.contains('موطو')) return byKey('moto');
+    if (RegExp(r' (الاول|الاولي|اول واحد|اللول) ').hasMatch(s)) return choices.first;
+    if (RegExp(r' (الثاني|التاني|الثانيه|التانيه|ثاني واحد) ').hasMatch(s) && choices.length > 1) return choices[1];
+    if (choices.length == 1 && RegExp(r' (اي|ايوا|ايوه|ايه|نعم|اطلب|اطلبه|اطلبوه|تمام|باهي|اوكي|يلا|هيا|اكيد) ').hasMatch(s)) return choices.first;
+    return null;
+  }
+
+  /// «لا» alone, or a sentence that starts with it
+  static bool refused(String said) => RegExp(r'^\s*(لا|لاء|لأ)(\s|$|[،,.!])').hasMatch(said);
 }
 
 /// What the server said: [reply] is null when it could not answer ([status] 0: no connection; 403: the
@@ -130,7 +182,8 @@ class VoiceAssistantApi {
 
   static const _timeout = Duration(seconds: 15);
 
-  Uri _uri(String path, [Map<String, String>? query]) => Uri.parse('${url}api/v1/user/voice/$path').replace(queryParameters: query == null || query.isEmpty ? null : query);
+  Uri _uri(String path, [Map<String, String>? query]) =>
+      Uri.parse('${url}api/v1/user/voice/$path').replace(queryParameters: query == null || query.isEmpty ? null : query);
 
   static Map<String, Object> _at(LatLng? at) => at == null ? const {} : {'lat': at.latitude, 'lng': at.longitude};
 
@@ -139,17 +192,19 @@ class VoiceAssistantApi {
       _answer(() => _client.get(_uri('hello', at == null ? null : {'lat': '${at.latitude}', 'lng': '${at.longitude}'}), headers: _headers()));
 
   /// what the phone heard, or what the rider typed
-  Future<VoiceAnswer> turn(String? session, String text, LatLng? at) => _post('turn', {if (session != null) 'session': session, 'text': text, ..._at(at)});
+  Future<VoiceAnswer> turn(String? session, String text, LatLng? at) =>
+      _post('turn', {if (session != null) 'session': session, 'text': text, 'auto': true, ..._at(at)});
 
   /// the place the phone found for the server's «find» ([place] null: nothing found)
   Future<VoiceAnswer> found(String session, String query, VoiceFound? place, LatLng? at) => _post('turn', {
         'session': session,
-        'found': place == null ? {'query': query, 'none': true} : {'query': query, 'name': place.name, 'address': place.address, 'lat': place.lat, 'lng': place.lng},
+        'found':
+            place == null ? {'query': query, 'none': true} : {'query': query, 'name': place.name, 'address': place.address, 'lat': place.lat, 'lng': place.lng},
         ..._at(at),
       });
 
   /// «نأكدوا»
-  Future<VoiceAnswer> confirm(String session) => _post('confirm', {'session': session});
+  Future<VoiceAnswer> confirm(String session) => _post('confirm', {'session': session, 'auto': true});
 
   Future<VoiceAnswer> _post(String path, Map<String, Object?> body) => _answer(() => _client.post(_uri(path), headers: _headers(), body: jsonEncode(body)));
 

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../functions/freight_api.dart';
-import '../functions/functions.dart' show userDetails;
+import '../functions/functions.dart' show userDetails, etaDetails, etaRequest;
+import '../functions/money_label.dart';
 import '../functions/intercity_api.dart' show IcPlace;
 import '../functions/parcel_api.dart';
 import '../functions/tow_api.dart';
 import '../pages/NavigatorPages/history_again.dart';
 import '../pages/freight/freight_page.dart';
 import '../pages/onTripPage/booking_confirmation.dart';
+import '../pages/onTripPage/booking_confirmation/models/ride_pricing_mode.dart';
+import '../women/women_ride.dart';
 import '../pages/parcels/parcel_page.dart';
 import '../pages/tow/tow_page.dart';
 import 'voice_assistant_api.dart';
@@ -44,14 +47,71 @@ class VoiceBooking {
     return name.contains('موتو') || name.toLowerCase().contains('moto') || icon.contains('moto') || icon.contains('bike');
   }
 
+  static bool _auto = false;
+
   /// called once by the booking screen when its services arrive: [chosen] unless a service was asked for
   /// by voice a moment ago and the list has it
   static int? pick(List services, int? chosen) {
-    final wanted = _wanted, at = _wantedAt;
+    final wanted = _wanted, at = _wantedAt, auto = _auto;
     want(null);
-    if (wanted != 'moto' || at == null || now().difference(at) > const Duration(minutes: 1)) return chosen;
-    final i = services.indexWhere((s) => isMoto(s) && !(s is Map && s['coming_soon'] == true));
-    return i >= 0 ? i : chosen;
+    _auto = false;
+    if (wanted == null || at == null || now().difference(at) > const Duration(minutes: 1)) return chosen;
+    if (wanted == 'moto' && !auto) {
+      final i = services.indexWhere((s) => isMoto(s) && !(s is Map && s['coming_soon'] == true));
+      return i >= 0 ? i : chosen;
+    }
+    // chosen by voice after the prices: the same service, then the screen presses its own button once
+    final c = choicesOf(services, moto: wanted == 'moto').where((c) => c.key == wanted).firstOrNull;
+    if (c == null) return chosen;
+    _press = auto;
+    return c.index;
+  }
+
+  static bool _press = false;
+
+  /// the booking screen asks once its prices are on screen: true once after a service chosen by voice
+  static bool takePress() {
+    final p = _press;
+    _press = false;
+    return p;
+  }
+
+  /// the services the assistant offers: the first fixed price and the first «مفاوضة» (or the moto alone)
+  static List<VoiceChoice> choicesOf(List services, {bool moto = false}) {
+    final out = <VoiceChoice>[];
+    for (var i = 0; i < services.length; i++) {
+      final s = services[i];
+      if (s is! Map || s['coming_soon'] == true || WomenRide.isWomen(s) || isMoto(s) != moto) continue;
+      final key = moto ? 'moto' : (RidePricingMode.fromService(s) == RidePricingMode.riderOffer ? 'offer' : 'fixed');
+      if (out.any((c) => c.key == key)) continue;
+      final fare = double.tryParse('${(s['has_discount'] == true ? s['discounted_totel'] : s['total']) ?? ''}') ?? 0;
+      if (fare <= 0) continue;
+      out.add(VoiceChoice(key: key, index: i, name: '${s['name'] ?? ''}', price: moneyText(fare, s['currency'], arabic: true)));
+    }
+    out.sort((a, b) => a.key == 'fixed' ? -1 : (b.key == 'fixed' ? 1 : 0));
+    return out;
+  }
+
+  /// tests replace it (the real quote needs the server)
+  static Future<List<VoiceChoice>> Function(VoiceOrder order) quote = _quote;
+
+  static Future<List<VoiceChoice>> _quote(VoiceOrder order) async {
+    final from = order.from, to = order.to;
+    if (from == null || to == null || !(order.service == 'taxi' || order.service == 'moto')) return const [];
+    HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
+    final r = await etaRequest(outstation: false);
+    if (r != true) return const [];
+    return choicesOf(etaDetails, moto: order.service == 'moto');
+  }
+
+  /// his word after the prices: the booking screen opens on that service and books it with its own button
+  static void book(BuildContext context, VoiceOrder order, VoiceChoice c) {
+    final from = order.from, to = order.to;
+    if (from == null || to == null) return;
+    HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
+    want(c.key);
+    _auto = true;
+    if (context.mounted) openBooking(context);
   }
 
   static IcPlace _place(VoicePlace p) => IcPlace(p.lat, p.lng, p.text);

@@ -187,7 +187,7 @@ Future<void> _settle() async {
 }
 
 class _Talk {
-  _Talk({LatLng? here = _here, Future<VoiceFound?> Function(String query)? find}) {
+  _Talk({LatLng? here = _here, Future<VoiceFound?> Function(String query)? find, Future<List<VoiceChoice>> Function(VoiceOrder order)? quote}) {
     session = VoiceSession(
       api: server.api,
       ears: ears,
@@ -201,8 +201,12 @@ class _Talk {
       onDone: done.add,
       announce: announced.add,
       cue: () => cues++,
+      quote: quote,
+      onBook: (o, c) => booked.add(c),
     );
   }
+
+  final booked = <VoiceChoice>[];
 
   int cues = 0;
 
@@ -271,7 +275,7 @@ void main() {
       t.ears.hear('نبي نمشي لجامعة مصراتة');
       await _settle();
       expect(t.server.sent[1].url.path, endsWith('/api/v1/user/voice/turn'));
-      expect(t.server.body(1), {'session': 's-1', 'text': 'نبي نمشي لجامعة مصراتة', 'lat': 32.3754, 'lng': 15.0921});
+      expect(t.server.body(1), {'session': 's-1', 'text': 'نبي نمشي لجامعة مصراتة', 'auto': true, 'lat': 32.3754, 'lng': 15.0921});
       // the server did not know the place: the phone's own search answered, once
       expect(t.looked, ['جامعة مصراتة']);
       expect(t.server.body(2), {
@@ -330,7 +334,7 @@ void main() {
       unawaited(t.session.confirm());
       await _settle();
       expect(t.server.sent.last.url.path, endsWith('/api/v1/user/voice/confirm'));
-      expect(t.server.body(4), {'session': 's-1'});
+      expect(t.server.body(4), {'session': 's-1', 'auto': true});
       t.mouth.finish();
       await _settle();
       expect(t.done.length, 1);
@@ -595,7 +599,7 @@ void main() {
       t.server.answers.add(_reply('ask_from', 'وين نجيك؟', to: _uni));
       t.ears.hear('جامعة مصراتة');
       await _settle();
-      expect(t.server.body(1), {'session': 's-1', 'text': 'جامعة مصراتة'});
+      expect(t.server.body(1), {'session': 's-1', 'text': 'جامعة مصراتة', 'auto': true});
       expect(t.session.say, 'وين نجيك؟');
     });
   });
@@ -751,6 +755,31 @@ void main() {
       expect(await VoiceBooking.open(ctx, VoiceOrder(service: 'tow', from: VoicePlace.parse(_mine))), isFalse);
       expect(opened, 0);
       expect(addressList, isEmpty);
+    });
+
+    testWidgets('chosen by voice: the screen opens on that service and presses its own button, once', (tester) async {
+      final ctx = await context(tester);
+      final services = [
+        {'name': 'تاكسيستا نسائي', 'women_only': true, 'total': 11, 'currency': 'LYD'},
+        {'name': 'تاكسيستا اقتصادي', 'pricing_mode': 'fixed', 'total': 12, 'currency': 'LYD', 'is_default': true},
+        {'name': 'تاكسيستا مفاوضة', 'pricing_mode': 'bidding', 'total': 14, 'currency': 'LYD'},
+        {'name': 'موتوسيكل', 'icon': 'map/icon/service-moto.png', 'total': 7, 'currency': 'LYD'},
+        {'name': 'عائلي', 'pricing_mode': 'fixed', 'total': 20, 'currency': 'LYD'},
+      ];
+      final offered = VoiceBooking.choicesOf(services);
+      expect([for (final c in offered) '${c.key}:${c.index}'], ['fixed:1', 'offer:2'], reason: 'never the women\'s or a second fixed one');
+      expect(offered.first.price, contains('12'));
+      expect([for (final c in VoiceBooking.choicesOf(services, moto: true)) c.index], [3]);
+
+      final order = VoiceReply.parse(_reply('choose', 'x', from: _mine, to: _uni))!.order;
+      VoiceBooking.book(ctx, order, offered.last);
+      expect(opened, 1);
+      expect(addressList.last.address, 'جامعة مصراتة، مصراتة');
+      expect(VoiceBooking.takePress(), isFalse, reason: 'not before the prices are on screen');
+      expect(VoiceBooking.pick(services, 1), 2);
+      expect(VoiceBooking.takePress(), isTrue);
+      expect(VoiceBooking.takePress(), isFalse, reason: 'once');
+      expect(VoiceBooking.pick(services, 1), 1, reason: 'the next booking is an ordinary one');
     });
 
     testWidgets('«نبي موتو»: the booking screen opens on the moto service, once', (tester) async {
@@ -1391,6 +1420,89 @@ void main() {
     expect([line.first.latitude, line.first.longitude, line.last.latitude, line.last.longitude], [32.37, 15.09, 32.38, 15.10]);
     expect(VoiceRouteMap.curve([a, b, a]).length, 65, reason: 'a leg shares its first point with the one before');
     expect(VoiceRouteMap.stopsOf(const VoiceOrder(from: a, to: VoicePlace(name: 'x', address: '', lat: 0, lng: 0))).length, 1);
+  });
+
+  group('after the yes it books by itself (owner 2026-12-15)', () {
+    const fixed = VoiceChoice(key: 'fixed', index: 0, name: 'تاكسيستا اقتصادي', price: '12 د.ل');
+    const offer = VoiceChoice(key: 'offer', index: 1, name: 'تاكسيستا مفاوضة', price: '14 د.ل');
+    final choose = {
+      ..._reply('choose', 'تحب اقتصادي ولا مفاوضة؟', from: _mine, to: _uni),
+      'more': {'one': '${_clip}one', 'booked': '${_clip}booked'},
+    };
+
+    test('the prices are said, his word books that service with the app\'s own button', () async {
+      final asked = <VoiceOrder>[];
+      final t = _Talk(quote: (o) async {
+        asked.add(o);
+        return const [fixed, offer];
+      });
+      await t.greeted();
+      t.server.answers.add(_readBack);
+      t.ears.hear('نبي نمشي لجامعة مصراتة');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      expect(t.server.body(1)['auto'], isTrue, reason: 'the newer app says it books by itself');
+
+      t.server.answers.add(choose);
+      t.ears.hear('ايوا');
+      await _settle();
+      expect(asked.single.to!.name, 'جامعة مصراتة');
+      expect(t.session.say, 'تاكسيستا اقتصادي بـ12 د.ل ولا تاكسيستا مفاوضة بـ14 د.ل؟');
+      expect(t.session.choices, [fixed, offer]);
+      expect(t.mouth.played.last, '${_clip}choose');
+      t.mouth.finish();
+      await _settle();
+      expect(t.session.phase, VoicePhase.listening);
+
+      t.ears.hear('خلّيها مفاوضة');
+      await _settle();
+      expect(t.server.sent, hasLength(3), reason: 'his answer is understood on the phone');
+      expect(t.session.say, VoiceSession.booked);
+      expect(t.mouth.played.last, '${_clip}booked');
+      expect(t.booked, isEmpty, reason: 'he hears it before the screen changes');
+      t.mouth.finish();
+      await _settle();
+      expect(t.booked, [offer]);
+      expect(t.session.phase, VoicePhase.done);
+      expect(t.done, isEmpty);
+    });
+
+    test('no price: the price screen as before; one service: «نطلبوه؟» and a yes books it', () async {
+      final none = _Talk(quote: (_) async => const []);
+      await none.greeted();
+      none.server.answers.add(choose);
+      none.ears.hear('ايوا');
+      await _settle();
+      expect(none.done, hasLength(1));
+      expect(none.booked, isEmpty);
+
+      final t = _Talk(quote: (_) async => const [fixed]);
+      await t.greeted();
+      t.server.answers.add(choose);
+      t.ears.hear('ايوا');
+      await _settle();
+      expect(t.session.say, 'تاكسيستا اقتصادي بـ12 د.ل. نطلبوه؟');
+      expect(t.mouth.played.last, '${_clip}one');
+      t.mouth.finish();
+      await _settle();
+      t.ears.hear('ايوا اطلب');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      expect(t.booked, [fixed]);
+    });
+
+    test('his words for a service', () {
+      expect(VoiceChoice.heard('اقتصادي', const [fixed, offer]), fixed);
+      expect(VoiceChoice.heard('المفاوضة يا خوي', const [fixed, offer]), offer);
+      expect(VoiceChoice.heard('الثاني', const [fixed, offer]), offer);
+      expect(VoiceChoice.heard('الأول', const [fixed, offer]), fixed);
+      expect(VoiceChoice.heard('ايوا', const [fixed, offer]), isNull, reason: 'a yes chooses only when one fits');
+      expect(VoiceChoice.heard('ايوا', const [fixed]), fixed);
+      expect(VoiceChoice.refused('لا، خلاص'), isTrue);
+      expect(VoiceChoice.refused('لازم اقتصادي'), isFalse);
+    });
   });
 
   group('the call («يا تاكسيستا», «نبي تاكسي»)', () {

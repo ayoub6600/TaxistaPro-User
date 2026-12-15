@@ -95,6 +95,7 @@ import '../../growth/daily_gift/service_gift.dart';
 import 'booking_confirmation/widgets/vehicle_service_card.dart';
 import 'booking_confirmation/widgets/vehicle_services_section.dart';
 import 'booking_confirmation/widgets/service_strip.dart';
+import '../../voice_assistant/voice_booking.dart';
 import 'widgets/cancellation_sheet.dart';
 import 'widgets/location_permission_sheet.dart';
 import 'widgets/payment_method_sheet.dart';

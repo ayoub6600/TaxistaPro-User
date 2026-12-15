@@ -53,6 +53,8 @@ class VoiceSession extends ChangeNotifier {
     this.quiet,
     this.cue,
     this.onBye,
+    this.quote,
+    this.onBook,
   });
 
   final VoiceAssistantApi api;
@@ -79,6 +81,20 @@ class VoiceSession extends ChangeNotifier {
 
   /// asked twice and no answer: the goodbye was said, the page may close (the home listens for the call again)
   final void Function()? onBye;
+
+  /// after the yes (owner 2026-12-15): the services and their prices from the app's own quote; null or
+  /// empty: the price screen opens as before
+  final Future<List<VoiceChoice>> Function(VoiceOrder order)? quote;
+
+  /// his service is chosen: the app books it with its own button
+  final void Function(VoiceOrder order, VoiceChoice choice)? onBook;
+
+  /// the line once booked (also the clip's words)
+  static const booked = 'تمام، طلبتلك. ندوروا في كابتن توا.';
+
+  /// the services offered now (stage choose), on screen as buttons
+  List<VoiceChoice> choices = const [];
+  String? _bookedAudio;
 
   /// the first line, on screen before the server answers (the server's own greeting, word for word)
   static const greeting = 'أهلين! معاك تاكسيستا. لوين تبي تمشي؟';
@@ -165,6 +181,7 @@ class VoiceSession extends ChangeNotifier {
     _finds = 0;
     _asked = null;
     _silent = 0;
+    choices = const [];
     heard = '';
     note = null;
     closed = false;
@@ -260,6 +277,7 @@ class VoiceSession extends ChangeNotifier {
       return _take(next, run);
     }
     _finds = 0;
+    if (reply.stage == 'choose') return _choose(reply, run);
 
     // his own words stay on screen under the answer until the microphone opens again
     say = reply.say;
@@ -399,7 +417,81 @@ class VoiceSession extends ChangeNotifier {
     onBye?.call();
   }
 
+  /// the prices, the question, then his word (or a button) books it
+  Future<void> _choose(VoiceReply reply, int run) async {
+    final quote = this.quote;
+    var got = const <VoiceChoice>[];
+    if (quote != null) {
+      _show(VoicePhase.thinking);
+      try {
+        got = await quote(reply.order);
+      } catch (_) {
+        got = const [];
+      }
+      if (_stale(run)) return;
+    }
+    if (got.isEmpty) {
+      // no price came back: the price screen, as before
+      _show(VoicePhase.done);
+      return onDone(reply.order);
+    }
+    choices = got;
+    _bookedAudio = reply.bookedAudio;
+    final one = got.length == 1;
+    final ask = VoiceReply(
+      session: reply.session,
+      stage: 'choose',
+      say: one ? '${got.first.name} بـ${got.first.price}. نطلبوه؟' : '${got[0].name} بـ${got[0].price} ولا ${got[1].name} بـ${got[1].price}؟',
+      audio: one ? reply.oneAudio : reply.audio,
+      bye: reply.bye,
+      order: reply.order,
+    );
+    say = ask.say;
+    note = null;
+    await _speak(ask, run);
+    if (_stale(run)) return;
+    _asked = ask;
+    await _listen(run, auto: true);
+  }
+
+  Future<void> _answer(String text, int run) async {
+    final c = VoiceChoice.heard(text, choices);
+    if (c != null) return _book(c, run);
+    if (VoiceChoice.refused(text)) {
+      // «لا»: from the start, «لوين تبي تمشي؟»
+      choices = const [];
+      return start(fast: false);
+    }
+    note = 'قول ${[for (final c in choices) '«${c.name}»'].join(' ولا ')}، ولا اضغط على واحد.';
+    announce?.call(note!);
+    return _listen(run, auto: true);
+  }
+
+  Future<void> _book(VoiceChoice c, int run) async {
+    choices = const [];
+    _asked = null;
+    heard = '';
+    note = null;
+    say = booked;
+    await _speak(VoiceReply(session: _session ?? '', stage: 'booked', say: booked, audio: _bookedAudio), run);
+    if (_stale(run)) return;
+    _show(VoicePhase.done);
+    onBook?.call(order, c);
+  }
+
+  /// a service button
+  Future<void> choose(VoiceChoice c) async {
+    if (stage != 'choose' || choices.isEmpty || phase == VoicePhase.done) return;
+    final run = ++_run;
+    talking = false;
+    _hearing = false;
+    await Future.wait([ears.cancel(), mouth.stop()]);
+    if (_stale(run)) return;
+    return _book(c, run);
+  }
+
   Future<void> _send(String text, int run) async {
+    if (stage == 'choose' && choices.isNotEmpty) return _answer(text, run);
     _silent = 0;
     _show(VoicePhase.thinking);
     final answer = await api.turn(_session, text, here());

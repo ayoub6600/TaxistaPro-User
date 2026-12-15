@@ -12,6 +12,12 @@ mixin _BookingConfirmationModalOverlays
         _BookingConfirmationPendingRequest,
         _BookingConfirmationActiveRide {
   List<Widget> buildModalOverlays(Size media, Query fdb, GeoHasher geo) {
+    // chosen by voice (owner 2026-12-15): the screen presses its own button once, with every check it has
+    if (dropConfirmed && !isLoading && choosenVehicle != null && etaDetails.isNotEmpty && VoiceBooking.takePress()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) handleRideRequest(media, geo);
+      });
+    }
     return [
       buildNoDriverOverlay(
         onRetry: () async {
