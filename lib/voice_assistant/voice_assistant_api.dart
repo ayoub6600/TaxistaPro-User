@@ -51,7 +51,7 @@ class VoiceOrder {
 /// One answer of the assistant.
 class VoiceReply {
   const VoiceReply(
-      {required this.session, required this.stage, required this.say, this.audio, this.bye, this.order = const VoiceOrder(), this.findSlot, this.findQuery});
+      {required this.session, required this.stage, required this.say, this.audio, this.parts = const [], this.bye, this.order = const VoiceOrder(), this.findSlot, this.findQuery});
 
   final String session;
 
@@ -63,6 +63,10 @@ class VoiceReply {
 
   /// the same line in the assistant's voice, or null (the app shows the words and tells the screen reader)
   final String? audio;
+
+  /// the read-back in recorded pieces, played one after the other (owner 2026-12-15: the same voice, free);
+  /// empty: [audio]
+  final List<String> parts;
 
   /// «شكلك مش معايا توا…» in the assistant's voice (null until the server recorded it): said after he stays
   /// silent twice
@@ -81,6 +85,7 @@ class VoiceReply {
       stage: '${v['stage']}',
       say: '${v['say'] ?? ''}',
       audio: audio.startsWith('http') ? audio : null,
+      parts: [for (final p in (v['parts'] is List ? v['parts'] as List : const [])) if ('$p'.startsWith('http')) '$p'],
       bye: bye.startsWith('http') ? bye : null,
       order: VoiceOrder.parse(v['order']),
       findSlot: find is Map ? '${find['slot'] ?? ''}' : null,

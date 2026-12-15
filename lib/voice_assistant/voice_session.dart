@@ -288,10 +288,28 @@ class VoiceSession extends ChangeNotifier {
 
   Future<void> _speak(VoiceReply reply, int run) async {
     final clip = reply.audio;
-    talking = clip != null;
+    talking = clip != null || reply.parts.isNotEmpty;
     _show(VoicePhase.speaking);
     var played = false;
-    if (clip != null) {
+    if (reply.parts.isNotEmpty) {
+      // the read-back piece by piece; a piece that will not play gives way to the whole short line
+      played = true;
+      for (final part in reply.parts) {
+        try {
+          played = await mouth.play(part);
+        } catch (_) {
+          played = false;
+        }
+        if (_stale(run)) return;
+        if (!played) break;
+      }
+      if (played) {
+        talking = false;
+        if (!_disposed) notifyListeners();
+        return;
+      }
+    }
+    if (!played && clip != null) {
       try {
         played = await mouth.play(clip);
       } catch (_) {
@@ -302,6 +320,7 @@ class VoiceSession extends ChangeNotifier {
       if (!_disposed) notifyListeners();
     }
     if (played) return;
+    talking = false;
     // no clip (or it would not play): the words are on screen, and the screen reader says them
     announce?.call(reply.say);
     final wait = quiet?.call(reply.say) ?? Duration.zero;

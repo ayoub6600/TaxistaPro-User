@@ -423,6 +423,27 @@ void main() {
       expect(u.session.note, isNull);
     });
 
+    test('the read-back in recorded pieces: one after the other; a piece that fails gives way to the short line', () async {
+      final t = _Talk();
+      await t.greeted();
+      final back = {
+        'session': 's-1', 'stage': 'confirm', 'say': 'من مكانك إلى جامعة مصراتة · نأكدوا؟', 'audio': 'https://t/short',
+        'parts': ['https://t/from', 'https://t/to', 'bad', 'https://t/ok'], 'order': const <String, Object>{},
+      };
+      expect(VoiceReply.parse(back)!.parts, ['https://t/from', 'https://t/to', 'https://t/ok']);
+      t.server.answers.add(back);
+      t.ears.hear('لجامعة مصراتة');
+      await _settle();
+      for (var i = 0; i < 3; i++) {
+        expect(t.session.talking, isTrue);
+        t.mouth.finish();
+        await _settle();
+      }
+      expect(t.mouth.played.skip(1).toList(), ['https://t/from', 'https://t/to', 'https://t/ok']);
+      expect(t.session.talking, isFalse);
+      expect(t.session.phase, VoicePhase.listening);
+    });
+
     test('silence: the question once more, then the goodbye, then it waits for his press', () async {
       final t = _Talk();
       await t.greeted();
