@@ -29,11 +29,15 @@ class VoicePlace {
 
 /// The order so far: the service (taxi, moto, tow, parcel, freight), where from, where to, the stops.
 class VoiceOrder {
-  const VoiceOrder({this.service = 'taxi', this.from, this.to, this.stops = const []});
+  const VoiceOrder({this.service = 'taxi', this.from, this.to, this.stops = const [], this.receiverName, this.receiverPhone, this.code});
 
   final String service;
   final VoicePlace? from, to;
   final List<VoicePlace> stops;
+
+  /// a parcel said by voice (owner 2026-12-15): who receives it, and the delivery code (null: not asked)
+  final String? receiverName, receiverPhone;
+  final bool? code;
 
   bool get empty => from == null && to == null && stops.isEmpty;
 
@@ -47,7 +51,15 @@ class VoiceOrder {
         for (final s in (v['stops'] is List ? v['stops'] as List : const []))
           if (VoicePlace.parse(s) case final p?) p
       ],
+      receiverName: _said(v['receiver'], 'name'),
+      receiverPhone: _said(v['receiver'], 'phone'),
+      code: v['code'] is bool ? v['code'] as bool : null,
     );
+  }
+
+  static String? _said(Object? m, String key) {
+    final t = m is Map ? '${m[key] ?? ''}'.trim() : '';
+    return t.isEmpty ? null : t;
   }
 }
 

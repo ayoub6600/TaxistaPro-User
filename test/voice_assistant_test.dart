@@ -26,6 +26,7 @@ import 'package:taxista/voice_assistant/voice_mascot.dart';
 import 'package:taxista/voice_assistant/voice_mouth.dart';
 import 'package:taxista/voice_assistant/voice_session.dart';
 import 'package:taxista/favorites/favorites_first.dart';
+import 'package:taxista/functions/parcel_api.dart';
 import 'package:taxista/voice_assistant/voice_route_map.dart';
 import 'package:taxista/voice_assistant/voice_wake.dart';
 
@@ -761,6 +762,30 @@ void main() {
       expect(await VoiceBooking.open(ctx, VoiceOrder(service: 'tow', from: VoicePlace.parse(_mine))), isFalse);
       expect(opened, 0);
       expect(addressList, isEmpty);
+    });
+
+    testWidgets('a parcel said by voice: the receiver, the code and the places go to the parcel page, which sends itself', (tester) async {
+      final ctx = await context(tester);
+      final order = VoiceReply.parse({
+        ..._reply('choose', 'x', from: _mine, to: _uni, service: 'parcel'),
+        'order': {
+          'service': 'parcel', 'from': _mine, 'to': _uni, 'stops': [],
+          'receiver': {'name': 'محمد', 'phone': '0912345678'}, 'code': false,
+        },
+      })!.order;
+      expect([order.receiverName, order.receiverPhone, order.code], ['محمد', '0912345678', false]);
+      VoiceOrder? opened;
+      VoiceBooking.openParcel = (_, __, o) => opened = o;
+      ParcelApi.notifier.value = ParcelHome({'enabled': true, 'currency': 'LYD'});
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(navigatorKey: nav, home: const SizedBox()));
+      nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const SizedBox()));
+      await tester.pumpAndSettle();
+      VoiceBooking.book(nav.currentContext!, order, const VoiceChoice(key: 'parcel', index: 0, name: 'توصيل', price: '8 د.ل'));
+      await tester.pumpAndSettle();
+      expect(opened?.receiverPhone, '0912345678');
+      ParcelApi.notifier.value = null;
+      expect(ctx, isNotNull);
     });
 
     testWidgets('«مشوار مفتوح»: his pickup alone, the open ride\'s own screen, its own button pressed once', (tester) async {

@@ -60,6 +60,37 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('said by voice: filled from his words, sent by itself once priced; the rules stay his one tap', (t) async {
+    await t.binding.setSurfaceSize(const Size(430, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final sent = <Map<String, Object?>>[];
+    await t.pumpWidget(MaterialApp(
+      home: ParcelPage(
+        home: _home(),
+        pick: const IcPlace(32.35, 15.1, 'شارع طرابلس'),
+        drop: const IcPlace(32.39, 15.13, 'الزروق'),
+        receiverName: 'محمد',
+        receiverPhone: '0912345678',
+        size: 'medium',
+        needsCode: false,
+        autoSend: true,
+        map: (_, __) => const SizedBox.expand(),
+        quote: (p, d, s) async => _priced(p, d, s),
+        send: (p) async {
+          sent.add(p);
+          return IntercityResult(true, 'طلبنا كابتن');
+        },
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(sent, isEmpty, reason: 'never past the banned-items line he has not ticked');
+    expect(find.text('أكّد إن الطرد مش من الممنوعات.'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('parcel-rules')));
+    await t.pumpAndSettle();
+    expect(sent, hasLength(1), reason: 'no second confirm sheet: he heard the price and said yes');
+    expect([sent.single['receiver_name'], sent.single['receiver_phone'], sent.single['needs_code'], sent.single['size']], ['محمد', '0912345678', false, 'medium']);
+  });
+
   testWidgets('«نوصلولك»: both places, every size priced for the distance, the receiver, the rules — nothing is sent until all is there', (t) async {
     await t.binding.setSurfaceSize(const Size(430, 1800));
     addTearDown(() => t.binding.setSurfaceSize(null));

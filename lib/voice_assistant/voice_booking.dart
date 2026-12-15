@@ -36,6 +36,18 @@ class VoiceBooking {
   static void Function(BuildContext context) openOpenRide =
       (context) => Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => BookingConfirmation(type: 2)), (_) => false);
 
+  /// the parcel page filled from his words, sending itself once its price is there; tests replace it
+  static void Function(BuildContext context, ParcelHome home, VoiceOrder order) openParcel = (context, home, order) => ParcelPage.open(context,
+      home: home,
+      pick: _place(order.from!),
+      pickIsHere: order.from!.here,
+      drop: _place(order.to!),
+      receiverName: order.receiverName,
+      receiverPhone: order.receiverPhone,
+      size: 'medium',
+      needsCode: order.code,
+      autoSend: true);
+
   /// tests move the clock
   static DateTime Function() now = DateTime.now;
 
@@ -108,7 +120,9 @@ class VoiceBooking {
 
   static Future<List<VoiceChoice>> _quote(VoiceOrder order) async {
     final from = order.from, to = order.to;
-    if (from == null || to == null || !(order.service == 'taxi' || order.service == 'moto')) return const [];
+    if (from == null || to == null) return const [];
+    if (order.service == 'parcel') return _parcelQuote(from, to);
+    if (!(order.service == 'taxi' || order.service == 'moto')) return const [];
     HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
     final r = await etaRequest(outstation: false);
     if (r != true) return const [];
@@ -139,9 +153,29 @@ class VoiceBooking {
     return null;
   }
 
+  /// a parcel's price for a medium one, the page's own first size
+  static Future<List<VoiceChoice>> _parcelQuote(VoicePlace from, VoicePlace to) async {
+    if (ParcelApi.notifier.value == null) await ParcelApi.refresh(from.lat, from.lng);
+    final home = ParcelApi.notifier.value;
+    if (home == null || !home.enabled) return const [];
+    final r = await ParcelApi.quote(from.lat, from.lng, to.lat, to.lng, 'medium');
+    final price = r.ok && r.data is Map ? (r.data as Map)['price'] : null;
+    if (price is! num || price <= 0) return const [];
+    return [VoiceChoice(key: 'parcel', index: 0, name: 'توصيل', price: moneyText(price, home.currency, arabic: true))];
+  }
+
+  /// his word after the prices: the booking opens on that service and books it with its own button
   static void book(BuildContext context, VoiceOrder order, VoiceChoice c, {int? fav}) {
     final from = order.from, to = order.to;
     if (from == null || to == null) return;
+    if (order.service == 'parcel') {
+      final home = ParcelApi.notifier.value;
+      if (home == null || !context.mounted) return;
+      final nav = Navigator.of(context);
+      nav.pop();
+      openParcel(nav.context, home, order);
+      return;
+    }
     HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
     want(c.key);
     _auto = true;

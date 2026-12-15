@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -39,6 +41,8 @@ class ParcelPage extends StatefulWidget {
     this.receiverName,
     this.receiverPhone,
     this.size,
+    this.needsCode,
+    this.autoSend = false,
     this.send,
     this.pickDrop,
     this.quote,
@@ -59,6 +63,11 @@ class ParcelPage extends StatefulWidget {
   final String? receiverPhone;
   final String? size;
 
+  /// said to «احكي مع تاكسيستا» (owner 2026-12-15): the delivery code, and the page sends itself once its price
+  /// is there (he heard the price and said yes)
+  final bool? needsCode;
+  final bool autoSend;
+
   /// tests replace the network, the map and the wallet
   final Future<IntercityResult> Function(Map<String, Object?> parcel)? send;
   final Future<(IcPlace, IcPlace?)?> Function(TripPointRole role)? pickDrop;
@@ -72,14 +81,31 @@ class ParcelPage extends StatefulWidget {
   final Future<IntercityResult> Function(List<ErrandStopData> stops, IcPlace drop)? errandSend;
 
   static Future<void> open(BuildContext context,
-      {required ParcelHome home, required IcPlace pick, bool pickIsHere = true, IcPlace? drop, String? receiverName, String? receiverPhone, String? size}) {
+      {required ParcelHome home,
+      required IcPlace pick,
+      bool pickIsHere = true,
+      IcPlace? drop,
+      String? receiverName,
+      String? receiverPhone,
+      String? size,
+      bool? needsCode,
+      bool autoSend = false}) {
     if (!home.enabled) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
           content: Text(tr('التوصيل مش متاح في مدينتك حاليًا.', 'Delivery is not available in your city yet.'), textDirection: (appRtl ? TextDirection.rtl : TextDirection.ltr))));
       return Future.value();
     }
     return Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ParcelPage(home: home, pick: pick, pickIsHere: pickIsHere, drop: drop, receiverName: receiverName, receiverPhone: receiverPhone, size: size)));
+        builder: (_) => ParcelPage(
+            home: home,
+            pick: pick,
+            pickIsHere: pickIsHere,
+            drop: drop,
+            receiverName: receiverName,
+            receiverPhone: receiverPhone,
+            size: size,
+            needsCode: needsCode,
+            autoSend: autoSend)));
   }
 
   static const sizes = ['small', 'medium', 'large'];
@@ -98,7 +124,9 @@ class _ParcelPageState extends State<ParcelPage> {
   final _note = TextEditingController();
   String _payer = 'sender';
   // «التسليم بكود»: on unless he turns it off
-  bool _needsCode = true;
+  late bool _needsCode = widget.needsCode ?? true;
+  bool _autoSent = false;
+  bool _autoWaiting = false; // sent by voice and the rules unticked: his one tap on them sends it
   // «سائقة»: only a female captain takes it (where the server offers it)
   bool _femaleCaptain = false;
   bool _rules = false;
@@ -210,6 +238,11 @@ class _ParcelPageState extends State<ParcelPage> {
       _setPrice();
       if (_price == null) _error = mine.message;
     });
+    if (widget.autoSend && !_autoSent && _price != null) {
+      _autoSent = true;
+      _autoWaiting = !_rules;
+      await _send(confirmed: true);
+    }
   }
 
   void _setPrice() {
@@ -251,7 +284,7 @@ class _ParcelPageState extends State<ParcelPage> {
       );
 
   /// the only way an order leaves the phone: the request button, then «أكّد الطلب» on the summary
-  Future<void> _send() async {
+  Future<void> _send({bool confirmed = false}) async {
     if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final why = _missing;
@@ -260,7 +293,7 @@ class _ParcelPageState extends State<ParcelPage> {
       return;
     }
     setState(() => _error = null);
-    if (!await ParcelConfirmSheet.show(context, _summary(widget.home.currency)) || !mounted) return;
+    if (!confirmed && (!await ParcelConfirmSheet.show(context, _summary(widget.home.currency)) || !mounted)) return;
     final d = _drop!;
     final name = _name.text.trim(), phone = _phone.text.trim(), pick = _pick;
     final parcel = <String, Object?>{
@@ -430,7 +463,13 @@ class _ParcelPageState extends State<ParcelPage> {
           ),
         const SizedBox(height: 10),
         InkWell(
-          onTap: () => setState(() => _rules = !_rules),
+          onTap: () {
+            setState(() => _rules = !_rules);
+            if (_autoWaiting && _rules) {
+              _autoWaiting = false;
+              unawaited(_send(confirmed: true));
+            }
+          },
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.all(10),
