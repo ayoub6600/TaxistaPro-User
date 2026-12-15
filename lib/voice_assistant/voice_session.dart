@@ -52,6 +52,7 @@ class VoiceSession extends ChangeNotifier {
     this.announce,
     this.quiet,
     this.cue,
+    this.onBye,
   });
 
   final VoiceAssistantApi api;
@@ -76,6 +77,9 @@ class VoiceSession extends ChangeNotifier {
   /// the microphone has just opened: a tick he can feel (no sound: the microphone would hear it)
   final void Function()? cue;
 
+  /// asked twice and no answer: the goodbye was said, the page may close (the home listens for the call again)
+  final void Function()? onBye;
+
   /// the first line, on screen before the server answers (the server's own greeting, word for word)
   static const greeting = 'أهلين! معاك تاكسيستا. لوين تبي تمشي؟';
 
@@ -89,6 +93,9 @@ class VoiceSession extends ChangeNotifier {
   static const notOpen = '«احكي مع تاكسيستا» مش مفتوحة لحسابك توا.';
   static const noMic = 'المايك مقفول. اكتبلي وين تبي تمشي، ولا افتحه من إعدادات التليفون.';
   static const nothingHeard = 'ما سمعتش حاجة. اضغط على المايك واحكي.';
+
+  /// the goodbye on screen, with the words that call the assistant again (the clip says «بنفس الكلمة»)
+  static String byeText(String call) => 'شكلك مش معايا توا. لو احتجتني ناديني «$call».';
 
   VoicePhase phase = VoicePhase.starting;
 
@@ -125,6 +132,13 @@ class VoiceSession extends ChangeNotifier {
   bool _hearing = false; // the microphone is open for this talk
   bool _disposed = false;
 
+  /// the line that asked him something: said once more when he stays silent (owner 2026-12-15)
+  VoiceReply? _asked;
+  int _silent = 0;
+
+  /// the words that call the assistant from the home (his own, or «يا تاكسيستا»)
+  String Function() callWord = () => VoiceWake.callWord;
+
   bool get waitsForYes => stage == 'confirm' && phase != VoicePhase.thinking && phase != VoicePhase.done && phase != VoicePhase.failed;
   bool get busy => phase == VoicePhase.starting || phase == VoicePhase.thinking || phase == VoicePhase.done;
 
@@ -149,6 +163,8 @@ class VoiceSession extends ChangeNotifier {
     _fast = fast;
     _session = null;
     _finds = 0;
+    _asked = null;
+    _silent = 0;
     heard = '';
     note = null;
     closed = false;
@@ -257,6 +273,7 @@ class VoiceSession extends ChangeNotifier {
       return;
     }
     if (reply.stage == 'limit') return _show(VoicePhase.idle);
+    _asked = reply;
     await _listen(run, auto: true);
   }
 
@@ -330,7 +347,19 @@ class VoiceSession extends ChangeNotifier {
     final words = await _hear(run, auto: auto);
     if (_stale(run) || words == null) return;
     if (words.isEmpty) {
-      // silence: the microphone does not open by itself again, he presses it when he is ready
+      final asked = _asked;
+      if (auto && asked != null) {
+        // the question said by itself and no answer: once more, then the goodbye (owner 2026-12-15)
+        if (_silent++ == 0) {
+          say = asked.say;
+          note = null;
+          await _speak(asked, run);
+          if (_stale(run)) return;
+          return _listen(run, auto: true);
+        }
+        return _bye(asked, run);
+      }
+      // silence after he pressed the microphone: it does not open by itself again, he presses it when ready
       note = nothingHeard;
       if (!auto) announce?.call(nothingHeard);
       return _show(VoicePhase.idle);
@@ -339,7 +368,20 @@ class VoiceSession extends ChangeNotifier {
     await _send(words, run);
   }
 
+  Future<void> _bye(VoiceReply asked, int run) async {
+    _silent = 0;
+    _asked = null;
+    heard = '';
+    note = null;
+    say = byeText(callWord());
+    await _speak(VoiceReply(session: asked.session, stage: 'bye', say: say, audio: asked.bye), run);
+    if (_stale(run)) return;
+    _show(VoicePhase.idle);
+    onBye?.call();
+  }
+
   Future<void> _send(String text, int run) async {
+    _silent = 0;
     _show(VoicePhase.thinking);
     final answer = await api.turn(_session, text, here());
     if (_stale(run)) return;
@@ -355,6 +397,7 @@ class VoiceSession extends ChangeNotifier {
       case VoicePhase.speaking:
       case VoicePhase.idle:
         final run = ++_run;
+        _silent = 0;
         talking = false;
         await mouth.stop();
         if (_stale(run)) return;

@@ -82,6 +82,10 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       quiet: widget.quiet ?? _quiet,
       // a tick he can feel when the microphone opens (a sound would be heard by the microphone itself)
       cue: () => unawaited(HapticFeedback.mediumImpact()),
+      // the goodbye was said: the page closes, the home listens for the call again
+      onBye: () => Future<void>.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted && _session.phase == VoicePhase.idle) unawaited(Navigator.of(context).maybePop());
+      }),
     );
     unawaited(VoiceWake.load());
   }
@@ -348,10 +352,10 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('اسمعني لما نقول «يا تاكسيستا»', style: _font(15, FontWeight.w800, _navy, height: 1.35)),
+                  Text('اسمعني لما نقول «${VoiceWake.callWord}»', style: _font(15, FontWeight.w800, _navy, height: 1.35)),
                   const SizedBox(height: 2),
                   Text(
-                    on ? 'قول «يا تاكسيستا» ولا «نبي تاكسي» والتطبيق مفتوح قدامك، ونفتحولك على طول.' : 'تنادي تاكسيستا بصوتك من الصفحة الرئيسية، بلا ما تضغط على حاجة.',
+                    on ? 'قول «${VoiceWake.callWord}» ولا «يا كابتن» ولا «نبي تاكسي» والتطبيق مفتوح قدامك، ونفتحولك على طول.' : 'تنادي تاكسيستا بصوتك من الصفحة الرئيسية، بلا ما تضغط على حاجة.',
                     style: _font(12.5, FontWeight.w500, _muted, height: 1.45),
                   ),
                 ]),

@@ -29,7 +29,17 @@ class VoiceHandOver {
 /// «اسمعني لما نقول يا تاكسيستا» (owner 2026-12-14): the rider's own switch, kept on the phone and off until
 /// he turns it on, and the words that call the assistant.
 class VoiceWake {
-  static const _prefOn = 'voice_wake_on', _prefAsked = 'voice_wake_asked';
+  static const _prefOn = 'voice_wake_on', _prefAsked = 'voice_wake_asked', _prefWord = 'voice_wake_word';
+
+  /// his own words for the call (owner 2026-12-15: «يكتب هو كلمة»), empty: the usual ones only. The usual
+  /// ones always work too: «يا تاكسيستا», «تاكسيستا», «يا كابتن», «يا كابتن تاكسيستا», «نبي تاكسي».
+  static final word = ValueNotifier<String>('');
+
+  /// what the assistant tells him to say next time
+  static String get callWord => word.value.trim().isNotEmpty ? word.value.trim() : 'يا تاكسيستا';
+
+  /// the longest word he may choose
+  static const maxWord = 24;
 
   /// he turned the hands-free call on
   static final on = ValueNotifier<bool>(false);
@@ -46,6 +56,7 @@ class VoiceWake {
       final prefs = await SharedPreferences.getInstance();
       asked = prefs.getBool(_prefAsked) ?? false;
       on.value = prefs.getBool(_prefOn) ?? false;
+      word.value = prefs.getString(_prefWord) ?? '';
     } catch (_) {
       // no store: off
     }
@@ -63,6 +74,23 @@ class VoiceWake {
     }
   }
 
+  /// his own words for the call ('' puts the usual ones back)
+  static Future<void> setWord(String value) async {
+    var w = words(value).join(' ');
+    if (w.runes.length > maxWord) w = String.fromCharCodes(w.runes.take(maxWord)).trim();
+    word.value = w;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (w.isEmpty) {
+        await prefs.remove(_prefWord);
+      } else {
+        await prefs.setString(_prefWord, w);
+      }
+    } catch (_) {
+      // kept for this run of the app only
+    }
+  }
+
   // ------------------------------------------------------------------ the words
 
   static final _marks = RegExp('[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]');
@@ -73,6 +101,14 @@ class VoiceWake {
   static const _greetings = {'مرحبا', 'اهلا', 'اهلين', 'الو', 'هاي', 'سلام', 'السلام', 'عليكم', 'صباح', 'مساء', 'الخير'};
   static const _want = {'نبي', 'نبغي', 'نبغا', 'نبا', 'ابي', 'ابغي', 'ابغا', 'نبو', 'نريد', 'اريد', 'بدي', 'عايز', 'عاوز', 'نطلب', 'اطلب', 'اطلبلي', 'احجزلي', 'جيبلي', 'ابعثلي'};
   static const _taxi = {'تاكسي', 'تكسي', 'طاكسي', 'تاكس', 'التاكسي', 'taxi'};
+  static const _captain = {'كابتن', 'كابيتن', 'كبتن', 'كابتين', 'الكابتن', 'captain', 'kaptan', 'kapten'};
+
+  /// «كابتن» as a phone may write it
+  static bool isCaptain(String normed) =>
+      _captain.contains(normed) || (normed.startsWith('ك') && normed.runes.length >= 4 && normed.runes.length <= 6 && distance(normed, 'كابتن') <= 1);
+
+  /// two words that are the same word said by the phone a little differently
+  static bool _same(String a, String b) => a == b || (a.runes.length >= 4 && b.runes.length >= 4 && distance(a, b) <= 1);
 
   /// the words of a sentence as the phone wrote them, without marks and punctuation
   static List<String> words(String text) =>
@@ -113,11 +149,13 @@ class VoiceWake {
     return row[y.length];
   }
 
-  /// The call in what was just said, and what follows it: «يا تاكسيستا» anywhere, «تاكسيستا» as the first
-  /// word (after a greeting or not), or «نبي تاكسي» (kept in the rest: it is the request itself). Null when
-  /// nobody called. «مع تاكسيستا» in the middle of talk is not a call.
-  static VoiceWakeHit? match(String said) {
+  /// The call in what was just said, and what follows it: «يا تاكسيستا» or «يا كابتن (تاكسيستا)» anywhere,
+  /// «تاكسيستا» or «كابتن تاكسيستا» as the first word (after a greeting or not), his own words, or «نبي
+  /// تاكسي» (kept in the rest: it is the request itself). Null when nobody called. «مع تاكسيستا» in the
+  /// middle of talk is not a call.
+  static VoiceWakeHit? match(String said, {String? own}) {
     final w = words(said), n = [for (final x in w) norm(x)];
+    final mine = [for (final x in words(own ?? word.value)) norm(x)];
 
     // how many words from i on are the name: 1 («تاكسيستا»), 2 («تاكسي ستا»), 0 when they are not
     int name(int i) {
@@ -132,15 +170,36 @@ class VoiceWake {
     while (first < n.length && _greetings.contains(n[first])) {
       first++;
     }
+    // his own words: anywhere when they start with «يا» or are two words or more, else as the first word or after «يا»
+    if (mine.isNotEmpty && mine.length <= n.length) {
+      final anywhere = mine.length > 1 || mine.first == 'يا';
+      for (var i = 0; i + mine.length <= n.length; i++) {
+        if (!anywhere && i != first && !(i > 0 && (n[i - 1] == 'يا' || n[i - 1] == 'ya'))) continue;
+        var all = true;
+        for (var j = 0; j < mine.length && all; j++) {
+          all = _same(n[i + j], mine[j]);
+        }
+        if (all) return VoiceWakeHit(rest(i + mine.length));
+      }
+    }
     for (var i = 0; i < n.length; i++) {
       if (n[i] == 'يا' || n[i] == 'ya') {
         final k = name(i + 1);
         if (k > 0) return VoiceWakeHit(rest(i + 1 + k));
-      } else if (n[i].startsWith('يا') && isTaxista(n[i].substring(2))) {
-        return VoiceWakeHit(rest(i + 1));
+        if (i + 1 < n.length && isCaptain(n[i + 1])) {
+          final t = name(i + 2);
+          return VoiceWakeHit(rest(i + 2 + t));
+        }
+      } else if (n[i].startsWith('يا') && (isTaxista(n[i].substring(2)) || isCaptain(n[i].substring(2)))) {
+        final t = isCaptain(n[i].substring(2)) ? name(i + 1) : 0;
+        return VoiceWakeHit(rest(i + 1 + t));
       } else if (i == first) {
         final k = name(i);
         if (k > 0) return VoiceWakeHit(rest(i + k));
+        if (isCaptain(n[i])) {
+          final t = name(i + 1);
+          if (t > 0) return VoiceWakeHit(rest(i + 1 + t));
+        }
       }
       if (_want.contains(n[i]) && i + 1 < n.length && _taxi.contains(n[i + 1])) return VoiceWakeHit(rest(i));
     }

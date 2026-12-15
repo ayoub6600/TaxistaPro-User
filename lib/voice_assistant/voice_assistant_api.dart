@@ -50,7 +50,8 @@ class VoiceOrder {
 
 /// One answer of the assistant.
 class VoiceReply {
-  const VoiceReply({required this.session, required this.stage, required this.say, this.audio, this.order = const VoiceOrder(), this.findSlot, this.findQuery});
+  const VoiceReply(
+      {required this.session, required this.stage, required this.say, this.audio, this.bye, this.order = const VoiceOrder(), this.findSlot, this.findQuery});
 
   final String session;
 
@@ -62,6 +63,10 @@ class VoiceReply {
 
   /// the same line in the assistant's voice, or null (the app shows the words and tells the screen reader)
   final String? audio;
+
+  /// «شكلك مش معايا توا…» in the assistant's voice (null until the server recorded it): said after he stays
+  /// silent twice
+  final String? bye;
   final VoiceOrder order;
 
   /// stage find: the place the phone looks up with its own search (see VoiceFinder)
@@ -70,12 +75,13 @@ class VoiceReply {
   static VoiceReply? parse(Object? v) {
     if (v is! Map || '${v['session'] ?? ''}'.isEmpty || '${v['stage'] ?? ''}'.isEmpty) return null;
     final find = v['find'];
-    final audio = '${v['audio'] ?? ''}';
+    final audio = '${v['audio'] ?? ''}', bye = '${v['bye'] ?? ''}';
     return VoiceReply(
       session: '${v['session']}',
       stage: '${v['stage']}',
       say: '${v['say'] ?? ''}',
       audio: audio.startsWith('http') ? audio : null,
+      bye: bye.startsWith('http') ? bye : null,
       order: VoiceOrder.parse(v['order']),
       findSlot: find is Map ? '${find['slot'] ?? ''}' : null,
       findQuery: find is Map && '${find['query'] ?? ''}'.trim().isNotEmpty ? '${find['query']}'.trim() : null,

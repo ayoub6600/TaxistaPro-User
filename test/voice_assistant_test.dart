@@ -423,14 +423,23 @@ void main() {
       expect(u.session.note, isNull);
     });
 
-    test('silence: the microphone closes and waits for his press', () async {
+    test('silence: the question once more, then the goodbye, then it waits for his press', () async {
       final t = _Talk();
       await t.greeted();
       t.ears.silence();
       await _settle();
+      expect(t.session.phase, VoicePhase.speaking, reason: 'asked again once');
+      t.mouth.finish();
+      await _settle();
+      expect(t.session.phase, VoicePhase.listening);
+      t.ears.silence();
+      await _settle();
+      t.mouth.finish();
+      await _settle();
       expect(t.session.phase, VoicePhase.idle);
-      expect(t.session.note, VoiceSession.nothingHeard);
-      expect(t.ears.listens, 1);
+      expect(t.session.say, VoiceSession.byeText('يا تاكسيستا'));
+      expect(t.ears.listens, 2);
+      t.ears.listens = 1;
       expect(t.server.sent.length, 1, reason: 'nothing is sent for silence');
       unawaited(t.session.micTap());
       await _settle();
@@ -1412,6 +1421,21 @@ void main() {
       ]) {
         expect(VoiceWake.match(said), isNull, reason: said);
       }
+    });
+
+    test('«يا كابتن», «كابتن تاكسيستا» and his own words call too', () async {
+      expect(rest('يا كابتن'), '');
+      expect(rest('يا كابتن تاكسيستا نبي نمشي للجامعة'), 'نبي نمشي للجامعة');
+      expect(rest('ياكابتن وصلني للسوق'), 'وصلني للسوق');
+      expect(rest('كابتن تاكسيستا وصلني للسوق'), 'وصلني للسوق');
+      expect(VoiceWake.match('كابتن وين انت'), isNull);
+      expect(VoiceWake.match('يا صاحبي نبي نمشي للسوق', own: 'يا صاحبي')?.rest, 'نبي نمشي للسوق');
+      expect(VoiceWake.match('صاحبي نبي نمشي للسوق', own: 'صاحبي')?.rest, 'نبي نمشي للسوق');
+      expect(VoiceWake.match('نبي نمشي مع صاحبي', own: 'صاحبي'), isNull);
+      await VoiceWake.setWord('  يا صاحبي!  ');
+      expect(VoiceWake.callWord, 'يا صاحبي');
+      await VoiceWake.setWord('');
+      expect(VoiceWake.callWord, 'يا تاكسيستا');
     });
 
     test('his own switch: off until he turns it on, and remembered on the phone', () async {
