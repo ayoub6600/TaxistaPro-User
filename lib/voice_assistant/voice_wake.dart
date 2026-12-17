@@ -100,6 +100,8 @@ class VoiceWake {
   static const _fold = {'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ؤ': 'و', 'ئ': 'ي', 'ء': ''};
   static const _greetings = {'مرحبا', 'اهلا', 'اهلين', 'الو', 'هاي', 'سلام', 'السلام', 'عليكم', 'صباح', 'مساء', 'الخير'};
   static const _want = {'نبي', 'نبغي', 'نبغا', 'نبا', 'ابي', 'ابغي', 'ابغا', 'نبو', 'نريد', 'اريد', 'بدي', 'عايز', 'عاوز', 'نطلب', 'اطلب', 'اطلبلي', 'احجزلي', 'جيبلي', 'ابعثلي'};
+  static const _taxiHead = {'تاكسي', 'تكسي', 'طاكسي', 'تاكس', 'تكس', 'تاك', 'taxi', 'taksi', 'tax'};
+  static final _tail = RegExp(r'^(ا?س?ي?س[تط][اهير]?|ا?ستاذ|ا?سطا|ا?سطي|ستان|sta|ista|sista|ste)$');
   static const _taxi = {'تاكسي', 'تكسي', 'طاكسي', 'تاكس', 'التاكسي', 'taxi'};
   static const _captain = {'كابتن', 'كابيتن', 'كبتن', 'كابتين', 'الكابتن', 'captain', 'kaptan', 'kapten'};
 
@@ -161,7 +163,11 @@ class VoiceWake {
     int name(int i) {
       if (i >= n.length) return 0;
       if (isTaxista(n[i])) return 1;
-      return i + 1 < n.length && n[i + 1].runes.length <= 4 && !isTaxista(n[i + 1]) && _arabicName.hasMatch(n[i] + n[i + 1]) ? 2 : 0;
+      if (i + 1 >= n.length || isTaxista(n[i + 1])) return 0;
+      if (n[i + 1].runes.length <= 4 && _arabicName.hasMatch(n[i] + n[i + 1])) return 2;
+      // owner 2026-12-17 «ما سمعنيش كويس»: the phone often cuts it in two and mishears the end
+      // («تاكسي استاذ», «تكسي سته», «تاكس سيستا», «taxi sta»)
+      return _taxiHead.contains(n[i]) && _tail.hasMatch(n[i + 1]) ? 2 : 0;
     }
 
     String rest(int from) => w.skip(from).join(' ');

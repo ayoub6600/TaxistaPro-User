@@ -17,6 +17,7 @@ import '../women/women_ride.dart';
 import '../pages/parcels/parcel_page.dart';
 import '../pages/tow/tow_page.dart';
 import 'voice_assistant_api.dart';
+import 'voice_companion.dart';
 
 /// From the confirmed order to the app's own booking: the same globals and the same price screen as a
 /// destination chosen by hand (HistoryAgain.fill), or the service's own page. Nothing is requested here:
@@ -76,7 +77,7 @@ class VoiceBooking {
     _auto = false;
     if (wanted == null || at == null || now().difference(at) > const Duration(minutes: 1)) return chosen;
     if (wanted == 'open') {
-      _press = auto; // the open ride keeps the screen's own service
+      _pressAt = auto ? now() : null; // the open ride keeps the screen's own service
       return chosen;
     }
     if (wanted == 'moto' && !auto) {
@@ -86,18 +87,30 @@ class VoiceBooking {
     // chosen by voice after the prices: the same service, then the screen presses its own button once
     final c = choicesOf(services, moto: wanted == 'moto').where((c) => c.key == wanted).firstOrNull;
     if (c == null) return chosen;
-    _press = auto;
+    _pressAt = auto ? now() : null;
     return c.index;
   }
 
-  static bool _press = false;
+  static DateTime? _pressAt, _pressedAt;
+
+  /// a service chosen by voice waits for the screen to press its own button (a minute at most)
+  static bool get pressPending => _pressAt != null && now().difference(_pressAt!) < const Duration(minutes: 1);
 
   /// the booking screen asks once its prices are on screen: true once after a service chosen by voice
   static bool takePress() {
-    final p = _press;
-    _press = false;
+    final p = pressPending;
+    _pressAt = null;
+    if (p) _pressedAt = now();
     return p;
   }
+
+  /// owner 2026-12-17: booked by voice, the price screen is never shown; a cover says «نطلبولك…» until the search
+  /// screen comes up over it (or 10 s, when the request could not go: the screen's own message is then seen)
+  static bool get covering =>
+      pressPending || (_pressedAt != null && now().difference(_pressedAt!) < const Duration(seconds: 10));
+
+  /// the screen asked to press once; it re-checks a moment later, when its own quote may have just started
+  static bool queued = false;
 
   /// the services the assistant offers: the first fixed price and the first «مفاوضة» (or the moto alone)
   static List<VoiceChoice> choicesOf(List services, {bool moto = false}) {
@@ -109,7 +122,8 @@ class VoiceBooking {
       if (out.any((c) => c.key == key)) continue;
       final fare = double.tryParse('${(s['has_discount'] == true ? s['discounted_totel'] : s['total']) ?? ''}') ?? 0;
       if (fare <= 0) continue;
-      out.add(VoiceChoice(key: key, index: i, name: '${s['name'] ?? ''}', price: moneyText(fare, s['currency'], arabic: true)));
+      out.add(VoiceChoice(
+          key: key, index: i, name: '${s['name'] ?? ''}', price: moneyText(fare, s['currency'], arabic: true), amount: fare, currency: s['currency']?.toString()));
     }
     out.sort((a, b) => a.key == 'fixed' ? -1 : (b.key == 'fixed' ? 1 : 0));
     return out;
@@ -161,7 +175,7 @@ class VoiceBooking {
     final r = await ParcelApi.quote(from.lat, from.lng, to.lat, to.lng, 'medium');
     final price = r.ok && r.data is Map ? (r.data as Map)['price'] : null;
     if (price is! num || price <= 0) return const [];
-    return [VoiceChoice(key: 'parcel', index: 0, name: 'توصيل', price: moneyText(price, home.currency, arabic: true))];
+    return [VoiceChoice(key: 'parcel', index: 0, name: 'توصيل', price: moneyText(price, home.currency, arabic: true), amount: price.toDouble(), currency: home.currency)];
   }
 
   /// his word after the prices: the booking opens on that service and books it with its own button
@@ -180,6 +194,7 @@ class VoiceBooking {
     want(c.key);
     _auto = true;
     FavoritesFirst.voice(fav);
+    VoiceCompanion.start();
     if (context.mounted) openBooking(context);
   }
 

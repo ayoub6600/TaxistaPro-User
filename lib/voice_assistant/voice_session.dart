@@ -454,11 +454,15 @@ class VoiceSession extends ChangeNotifier {
     _bookedAudio = reply.bookedAudio;
     _favAudio = reply.favAudio;
     final one = got.length == 1;
+    // the prices with their numbers in the same voice once recorded (else the fixed «اقتصادي ولا مفاوضة؟» line)
+    final spoken = await api.said('prices', items: [for (final c in got.take(2)) {'key': c.key, 'price': c.amount}], currency: got.first.currency);
+    if (_stale(run)) return;
     final ask = VoiceReply(
       session: reply.session,
       stage: 'choose',
       say: one ? '${got.first.name} بـ${got.first.price}. نطلبوه؟' : '${got[0].name} بـ${got[0].price} ولا ${got[1].name} بـ${got[1].price}؟',
-      audio: one ? reply.oneAudio : reply.audio,
+      audio: (one ? reply.oneAudio : reply.audio) ?? spoken?.audio,
+      parts: spoken?.parts ?? const [],
       bye: reply.bye,
       order: reply.order,
     );

@@ -13,12 +13,24 @@ mixin _BookingConfirmationModalOverlays
         _BookingConfirmationActiveRide {
   List<Widget> buildModalOverlays(Size media, Query fdb, GeoHasher geo) {
     // chosen by voice (owner 2026-12-15): the screen presses its own button once, with every check it has
-    if (dropConfirmed && !isLoading && choosenVehicle != null && etaDetails.isNotEmpty && VoiceBooking.takePress()) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) handleRideRequest(media, geo);
+    // (the check runs again a moment later: the screen may start its own quote just after its first frame)
+    bool ready() => mounted && dropConfirmed && !isLoading && choosenVehicle != null && etaDetails.isNotEmpty;
+    if (VoiceBooking.pressPending && !VoiceBooking.queued && ready()) {
+      VoiceBooking.queued = true;
+      Future.delayed(const Duration(milliseconds: 700), () {
+        VoiceBooking.queued = false;
+        if (ready() && VoiceBooking.takePress()) {
+          handleRideRequest(media, geo);
+          Future.delayed(const Duration(seconds: 11), () {
+            if (mounted) setState(() {});
+          });
+        } else if (mounted) {
+          setState(() {});
+        }
       });
     }
     return [
+      if (VoiceBooking.covering) const Positioned.fill(child: VoiceBookingCover()),
       buildNoDriverOverlay(
         onRetry: () async {
           setState(() {

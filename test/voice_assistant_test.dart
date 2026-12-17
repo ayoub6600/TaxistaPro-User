@@ -29,6 +29,8 @@ import 'package:taxista/favorites/favorites_first.dart';
 import 'package:taxista/functions/parcel_api.dart';
 import 'package:taxista/voice_assistant/voice_route_map.dart';
 import 'package:taxista/voice_assistant/voice_wake.dart';
+import 'package:taxista/voice_assistant/voice_companion.dart';
+import 'package:taxista/pages/onTripPage/booking_confirmation/searching/nearby_driver_selection.dart';
 
 /// «احكي مع تاكسيستا» in the rider app. The phone's recogniser, the audio player, the server and the place
 /// search are all fakes here: the whole talk runs without a phone.
@@ -139,11 +141,20 @@ class FakeMouth implements VoiceMouth {
 class FakeServer {
   final sent = <http.Request>[];
   final answers = <Object>[]; // a Map (the data of a 200) or an int (a status with no data)
+  final said = <http.Request>[];
+  final says = <Object>[];
   Completer<void>? hold; // an answer that waits (a slow network)
 
   late final api = VoiceAssistantApi(
     headers: () => {'Content-Type': 'application/json'},
     client: MockClient((request) async {
+      // the sentences with numbers («say») have their own answers and are not counted with the talk
+      if (request.url.path.endsWith('/voice/say')) {
+        said.add(request);
+        final next = says.isEmpty ? 404 : says.removeAt(0);
+        if (next is int) return http.Response('{}', next, headers: _json);
+        return http.Response(jsonEncode({'success': true, 'data': next}), 200, headers: _json);
+      }
       sent.add(request);
       if (hold != null) await hold!.future;
       final next = answers.isEmpty ? 500 : answers.removeAt(0);
@@ -797,8 +808,11 @@ void main() {
       expect([openRides, opened], [1, 0]);
       expect([for (final a in addressList) a.type], ['pickup']);
       expect(VoiceBooking.pick(const [{'name': 'تاكسي'}], 0), 0);
+      expect(VoiceBooking.covering, isTrue, reason: 'the price screen is covered while it presses');
+      expect(VoiceBooking.pressPending, isTrue);
       expect(VoiceBooking.takePress(), isTrue);
       expect(VoiceBooking.takePress(), isFalse);
+      expect(VoiceBooking.covering, isTrue, reason: 'until the search screen comes up over it');
     });
 
     testWidgets('chosen by voice: the screen opens on that service and presses its own button, once', (tester) async {
@@ -823,6 +837,8 @@ void main() {
       expect(VoiceBooking.pick(services, 1), 2);
       expect(VoiceBooking.takePress(), isTrue);
       expect(VoiceBooking.takePress(), isFalse, reason: 'once');
+      expect(VoiceCompanion.on, isTrue, reason: 'the assistant goes on with him to the search screen');
+      VoiceCompanion.end();
       expect(VoiceBooking.pick(services, 1), 1, reason: 'the next booking is an ordinary one');
     });
 
@@ -963,6 +979,26 @@ void main() {
       expect(tester.widget<VoiceMascot>(find.byType(VoiceMascot)).happy, isTrue);
       expect(find.byKey(const ValueKey('voice-yes')), findsNothing);
       handle.dispose();
+    });
+
+    testWidgets('«تقصد هذا المكان؟»: the place on the map, one tap answers', (tester) async {
+      final sure = _reply('sure', 'تقصد «جزيرة العلم»؟ شوف المكان على الخريطة.', from: _mine, to: _place('جزيرة العلم', 32.38, 15.09));
+      server.answers.addAll([_hello, sure]);
+      await open(tester);
+      await step(tester);
+      mouth.finish();
+      await step(tester);
+      ears.hear('نبي نمشي لجزيرة العالم');
+      await step(tester);
+      expect(find.text('تقصد «جزيرة العلم»؟ شوف المكان على الخريطة.'), findsOneWidget);
+      expect(find.byType(VoiceRouteMap), findsOneWidget);
+      mouth.finish();
+      await step(tester);
+      server.answers.add(_readBack);
+      await tester.tap(find.byKey(const ValueKey('voice-sure-yes')));
+      await step(tester);
+      expect(server.body(2)['text'], 'ايوا');
+      expect(find.byKey(const ValueKey('voice-sure-yes')), findsNothing);
     });
 
     testWidgets('«لا، عاود» asks again from the start', (tester) async {
@@ -1512,6 +1548,38 @@ void main() {
       expect(t.done, isEmpty);
     });
 
+    test('the prices with their numbers play as recorded pieces in the same voice once the morning recorded them', () async {
+      const f = VoiceChoice(key: 'fixed', index: 0, name: 'تاكسيستا اقتصادي', price: '12 د.ل', amount: 12, currency: 'LYD');
+      const o = VoiceChoice(key: 'offer', index: 1, name: 'تاكسيستا مفاوضة', price: '14.5 د.ل', amount: 14.5, currency: 'LYD');
+      final t = _Talk(quote: (_) async => const [f, o]);
+      await t.greeted();
+      t.server.answers.add(_readBack);
+      t.ears.hear('نبي نمشي لجامعة مصراتة');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      t.server.says.add({'say': 'تحب اقتصادي بـ12 ولا مفاوضة بـ14.5؟', 'parts': ['${_clip}p1', '${_clip}p2'], 'audio': '${_clip}choose'});
+      t.server.answers.add(choose);
+      t.ears.hear('ايوا');
+      await _settle();
+      expect(jsonDecode(t.server.said.single.body), {
+        'kind': 'prices',
+        'items': [
+          {'key': 'fixed', 'price': 12.0},
+          {'key': 'offer', 'price': 14.5}
+        ],
+        'currency': 'LYD'
+      });
+      expect(t.session.say, 'تاكسيستا اقتصادي بـ12 د.ل ولا تاكسيستا مفاوضة بـ14.5 د.ل؟', reason: 'the screen keeps the app\'s own names');
+      expect(t.mouth.played.last, '${_clip}p1');
+      t.mouth.finish();
+      await _settle();
+      expect(t.mouth.played.last, '${_clip}p2');
+      t.mouth.finish();
+      await _settle();
+      expect(t.session.phase, VoicePhase.listening);
+    });
+
     test('no price: the price screen as before; one service: «نطلبوه؟» and a yes books it', () async {
       final none = _Talk(quote: (_) async => const []);
       await none.greeted();
@@ -1621,6 +1689,106 @@ void main() {
     });
   });
 
+  group('on the search screen (owner 2026-12-17)', () {
+    final a = NearbyDriverCandidate(data: const {'id': 1, 'counter_offer': 13}, distance: 2200);
+    final b = NearbyDriverCandidate(data: const {'id': 2, 'counter_offer': 15}, distance: 600);
+    tearDown(() {
+      VoiceCompanion.end();
+      VoiceCompanion.api = VoiceAssistantApi.new;
+      VoiceCompanion.mouth = ClipMouth.new;
+      VoiceCompanion.ears = () => PhoneEars.shared;
+      VoiceCompanion.accepted = () => userRequestData['accepted_at'] != null;
+    });
+
+    testWidgets('a fixed price: no offer to read, and once a captain takes it he still hears he is coming', (tester) async {
+      final server = FakeServer(), mouth = FakeMouth();
+      VoiceCompanion.api = () => server.api;
+      VoiceCompanion.mouth = () => mouth;
+      server.says.add({'say': 'الكابتن في طريقه ليك. جهّز روحك.', 'parts': [], 'audio': '${_clip}coming'});
+      VoiceCompanion.start();
+      await tester.pumpWidget(MaterialApp(home: VoiceCompanionCard.over(const SizedBox.expand(), drivers: const [], onAccept: (_) async => true)));
+      expect(find.byKey(const Key('voice-companion-mic')), findsNothing, reason: 'nothing to answer yet');
+      var taken = true;
+      VoiceCompanion.accepted = () => taken;
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pump();
+      expect(jsonDecode(server.said.single.body)['kind'], 'coming');
+      expect(mouth.played, ['${_clip}coming']);
+      mouth.finish();
+      expect(VoiceCompanion.on, isFalse);
+
+      // cancelled: nothing said
+      taken = false;
+      VoiceCompanion.start();
+      await tester.pumpWidget(MaterialApp(home: VoiceCompanionCard.over(const SizedBox.expand(), drivers: const [], onAccept: (_) async => true)));
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pump();
+      expect(server.said, hasLength(1));
+      expect(VoiceCompanion.on, isFalse);
+    });
+
+    test('the offers read cheapest first, and his words pick one', () {
+      expect(VoiceCompanion.offersOf([b, a, NearbyDriverCandidate(data: const {'id': 3}, distance: 100)]), [a, b]);
+      expect(VoiceCompanion.pick('الثاني', [a, b]), 1);
+      expect(VoiceCompanion.pick('خوذ الأقرب', [a, b]), 1);
+      expect(VoiceCompanion.pick('الأرخص', [a, b]), 0);
+      expect(VoiceCompanion.pick('اقبل', [a]), 0);
+      expect(VoiceCompanion.pick('ايوا', [a, b]), isNull, reason: 'a yes to two offers: which one is asked');
+      expect(VoiceCompanion.pick('لا', [a]), isNull);
+    });
+
+    testWidgets('it reads the offers in its voice, hears «الثاني», accepts it and says the captain is coming', (tester) async {
+      final server = FakeServer(), ears = FakeEars(), mouth = FakeMouth();
+      VoiceCompanion.api = () => server.api;
+      VoiceCompanion.ears = () => ears;
+      VoiceCompanion.mouth = () => mouth;
+      server.says.add({'say': 'وصلوك 2 عروض: الأول بـ13…', 'parts': ['${_clip}o1', '${_clip}o2'], 'audio': '${_clip}offers'});
+      server.says.add({'say': 'الكابتن في طريقه ليك. يوصلك في 2 دقايق. جهّز روحك.', 'parts': [], 'audio': '${_clip}coming'});
+      final accepted = <String>[];
+      Widget screen(List<NearbyDriverCandidate> d) => MaterialApp(
+          home: Scaffold(
+              body: VoiceCompanionCard.over(const SizedBox.expand(), drivers: d, onAccept: (x) async {
+            accepted.add(x.driverId);
+            return true;
+          })));
+
+      await tester.pumpWidget(screen([a, b]));
+      expect(find.byKey(const Key('voice-companion')), findsNothing, reason: 'only for a ride booked by voice');
+      VoiceCompanion.start();
+      await tester.pumpWidget(screen(const []));
+      expect(find.byKey(const Key('voice-companion')), findsOneWidget);
+      await tester.pumpWidget(screen([b, a]));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(jsonDecode(server.said.single.body)['items'], [
+        {'price': 13.0, 'km': 2.2},
+        {'price': 15.0, 'km': 0.6}
+      ]);
+      expect(find.text('وصلوك 2 عروض: الأول بـ13…'), findsOneWidget);
+      expect(mouth.played, ['${_clip}o1']);
+      mouth.finish();
+      await tester.pump();
+      mouth.finish();
+      await tester.pump();
+      await tester.pump();
+      expect(mouth.played, ['${_clip}o1', '${_clip}o2']);
+      expect(ears.open, isTrue, reason: 'it listens for his choice');
+
+      ears.hear('الثاني');
+      await tester.pump();
+      await tester.pump();
+      expect(accepted, ['2']);
+      await tester.pump();
+      expect(jsonDecode(server.said.last.body), {'kind': 'coming', 'items': [], 'minutes': 2});
+      expect(find.text('الكابتن في طريقه ليك. جهّز روحك.'), findsOneWidget);
+      await tester.pump();
+      expect(mouth.played.last, '${_clip}coming');
+      mouth.finish();
+      expect(VoiceCompanion.on, isFalse);
+    });
+
+  });
+
   group('the call («يا تاكسيستا», «نبي تاكسي»)', () {
     String? rest(String said) => VoiceWake.match(said)?.rest;
 
@@ -1633,6 +1801,12 @@ void main() {
       expect(rest('ياتاكسيستا خوذني للمستشفى'), 'خوذني للمستشفى');
       expect(rest('يا تاكسي ستا نبي نروح للحوش'), 'نبي نروح للحوش');
       expect(rest('ya taxista'), '');
+      // owner 2026-12-17: the phone cuts the name in two and mishears its end
+      expect(rest('يا تاكسي استاذ نبي نمشي للسوق'), 'نبي نمشي للسوق');
+      expect(rest('تكسي سته خوذني للجامعة'), 'خوذني للجامعة');
+      expect(rest('يا تاكس سيستا'), '');
+      expect(rest('ya taxi sta'), '');
+      expect(rest('يا تاكسي وين انت'), isNull, reason: '«تاكسي» alone is never the call');
     });
 
     test('«تاكسيستا» as his first word, after a greeting or not', () {

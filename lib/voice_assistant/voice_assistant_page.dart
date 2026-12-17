@@ -521,6 +521,15 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
           boxShadow: [BoxShadow(color: Color(0x140B2A5B), blurRadius: 20, offset: Offset(0, -6))]),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // «تقصد هذا المكان؟» (owner 2026-12-17): the place is on the map above; one tap answers
+        if (s.stage == 'sure' && s.phase != VoicePhase.thinking && s.phase != VoicePhase.done) ...[
+          Row(children: [
+            Expanded(child: _wideButton('ايوا، هذا 📍', spoken: 'ايوا', key: const ValueKey('voice-sure-yes'), filled: true, onTap: () => s.type('ايوا'))),
+            const SizedBox(width: 12),
+            Expanded(child: _wideButton('لا، مكان تاني', key: const ValueKey('voice-sure-no'), filled: false, onTap: () => s.type('لا'))),
+          ]),
+          const SizedBox(height: 14),
+        ],
         if (s.stage == 'fav' && s.fav != null && s.phase != VoicePhase.done) ...[
           Row(children: [
             Expanded(child: _wideButton('ايوا، هو ⭐', spoken: 'ايوا، هو', key: const ValueKey('voice-fav-yes'), filled: true, onTap: () => s.favAnswer(true))),

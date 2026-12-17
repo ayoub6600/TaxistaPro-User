@@ -815,8 +815,10 @@ mixin _BookingConfirmationPendingRequest
     );
 
     // «العروض والبحث» v2: the new screen for a negotiated ride, when the admin turned it on
+    // booked by voice: the assistant stays on this screen, reads the offers and accepts the one he says
+    Widget voice(Widget screen) => VoiceCompanionCard.over(screen, drivers: candidates, onAccept: _acceptRegularCounterOffer);
     if (OffersV2.activeFor(userRequestData, userDetails)) {
-      return _OffersV2Overlay(
+      return voice(_OffersV2Overlay(
         drivers: candidates,
         remainingSeconds: max(remaining, 0),
         isRtl: languageDirection == 'rtl',
@@ -824,10 +826,10 @@ mixin _BookingConfirmationPendingRequest
         onSupport: () => guardedPush(context, MaterialPageRoute(builder: (_) => const SupportPage())),
         onAcceptOffer: _acceptRegularCounterOffer,
         onCancel: _confirmAndCancelSearchingRequest,
-      );
+      ));
     }
 
-    return _SearchingDriverOverlay(
+    return voice(_SearchingDriverOverlay(
       drivers: candidates,
       fare: _resolveRideFare(userRequestData),
       originalFare: _resolveRideFare(userRequestData)?.value ?? 0,
@@ -843,7 +845,7 @@ mixin _BookingConfirmationPendingRequest
         );
       },
       onAcceptOffer: _acceptRegularCounterOffer,
-    );
+    ));
   }
 
   double _signupBonusAmountForCounterOffers(Map<dynamic, dynamic> request) {

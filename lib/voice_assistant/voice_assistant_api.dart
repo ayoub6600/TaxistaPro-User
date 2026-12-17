@@ -133,7 +133,7 @@ class VoiceReply {
 
 /// A service the assistant offers after the yes, with its price from the app's own quote (owner 2026-12-15).
 class VoiceChoice {
-  const VoiceChoice({required this.key, required this.index, required this.name, required this.price});
+  const VoiceChoice({required this.key, required this.index, required this.name, required this.price, this.amount = 0, this.currency});
 
   /// fixed | offer | moto
   final String key;
@@ -141,6 +141,10 @@ class VoiceChoice {
   /// its place in the quote (etaDetails)
   final int index;
   final String name, price;
+
+  /// the price as a number and its currency, for the sentence said in the assistant's voice
+  final double amount;
+  final String? currency;
 
   /// his answer: «اقتصادي», «مفاوضة», «الأول», «الثاني», or a yes when only one fits; null: not understood
   static VoiceChoice? heard(String said, List<VoiceChoice> choices) {
@@ -260,6 +264,29 @@ class VoiceAssistantApi {
   }
 
   Future<VoiceAnswer> confirm(String session) => _post('confirm', {'session': session, 'auto': true});
+
+  /// a sentence with numbers in the assistant's voice (owner 2026-12-17): «prices», «offers» ({price, km}) or «coming»;
+  /// the words, its recorded pieces in order (empty until the morning recording has them) and its fixed line
+  Future<VoiceReply?> said(String kind, {List<Map<String, Object?>> items = const [], int? minutes, String? currency}) async {
+    try {
+      final r = await _client
+          .post(_uri('say'), headers: _headers(), body: jsonEncode({'kind': kind, 'items': items, if (minutes != null) 'minutes': minutes, if (currency != null) 'currency': currency}))
+          .timeout(const Duration(seconds: 5));
+      if (r.statusCode != 200) return null;
+      final d = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'];
+      if (d is! Map || '${d['say'] ?? ''}'.isEmpty) return null;
+      String? link(Object? v) => v is String && v.startsWith('http') ? v : null;
+      return VoiceReply(
+        session: '',
+        stage: kind,
+        say: '${d['say']}',
+        audio: link(d['audio']),
+        parts: [for (final p in (d['parts'] is List ? d['parts'] as List : const [])) if (link(p) != null) p as String],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<VoiceAnswer> _post(String path, Map<String, Object?> body) => _answer(() => _client.post(_uri(path), headers: _headers(), body: jsonEncode(body)));
 
