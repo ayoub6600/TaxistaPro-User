@@ -223,8 +223,11 @@ class _Talk {
         favs.add(f);
       },
       onApp: apps.add,
+      onBye: () => byes++,
     );
   }
+
+  int byes = 0;
 
   final apps = <String>[];
 
@@ -2514,6 +2517,54 @@ void main() {
       expect(opened, hasLength(1));
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
       await tester.pump(const Duration(seconds: 12));
+    });
+  });
+
+  group('his complaint, his thanks (owner 2026-12-17)', () {
+    test('«عندي شكوى»: his long story is heard to its end, then «بعتت شكوتك» and the page closes', () async {
+      final t = _Talk();
+      await t.greeted();
+      t.server.answers.add(_reply('complaint', 'تفضل، شنو هي شكوتك؟ قولها وأنا نبعتها للإدارة.'));
+      t.ears.hear('عندي شكوى');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      expect(t.ears.modes.last, VoiceListen.long, reason: 'a complaint is a long story');
+
+      t.server.answers.add(_reply('complaint_sent', 'تمام، بعتت شكوتك للإدارة، وراح يتواصلوا معاك خلال أربعة وعشرين ساعة.'));
+      t.ears.hear('الكابتن كان يسوق بسرعة وما وقفش وين قلتله');
+      await _settle();
+      expect(t.server.body(2)['text'], 'الكابتن كان يسوق بسرعة وما وقفش وين قلتله');
+      expect(t.byes, 0, reason: 'the line first');
+      final listens = t.ears.listens;
+      t.mouth.finish();
+      await _settle();
+      expect(t.byes, 1);
+      expect(t.session.phase, VoicePhase.idle);
+      expect(t.ears.listens, listens, reason: 'no microphone after it was sent');
+    });
+
+    test('«شكرا»: «العفو!» and the page closes', () async {
+      final t = _Talk();
+      await t.greeted();
+      t.server.answers.add(_reply('end', 'العفو! في خدمتك ديما.'));
+      t.ears.hear('شكرا');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      expect(t.byes, 1);
+    });
+
+    test('«وين الكابتن؟»: the answer, then it listens again', () async {
+      final t = _Talk();
+      await t.greeted();
+      t.server.answers.add(_reply('info', 'الكابتن محمد جاي ليك. السيارة أبيض، رقمها 5-12345.', audio: null));
+      t.ears.hear('وين الكابتن؟');
+      await _settle();
+      expect(t.announced, contains('الكابتن محمد جاي ليك. السيارة أبيض، رقمها 5-12345.'), reason: 'no clip: the screen reader says it');
+      await _settle();
+      expect(t.ears.modes.last, VoiceListen.sentence);
+      expect(t.byes, 0);
     });
   });
 }

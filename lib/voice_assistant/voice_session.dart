@@ -311,6 +311,13 @@ class VoiceSession extends ChangeNotifier {
       return;
     }
     if (reply.stage == 'limit') return _show(VoicePhase.idle);
+    // «بعتت شكوتك للإدارة…», «العفو!»: said, then the page closes and the home listens again
+    if (reply.stage == 'complaint_sent' || reply.stage == 'end') {
+      _asked = null;
+      _show(VoicePhase.idle);
+      onBye?.call();
+      return;
+    }
     if (reply.stage == 'app') {
       _show(VoicePhase.done);
       final app = reply.app;
@@ -392,11 +399,13 @@ class VoiceSession extends ChangeNotifier {
     String words;
     _hearing = true;
     try {
-      words = (await ears.listen(onWords: (w) {
-        if (_stale(run) || phase != VoicePhase.listening) return;
-        heard = w;
-        notifyListeners();
-      }))
+      words = (await ears.listen(
+              mode: stage == 'complaint' ? VoiceListen.long : VoiceListen.sentence,
+              onWords: (w) {
+                if (_stale(run) || phase != VoicePhase.listening) return;
+                heard = w;
+                notifyListeners();
+              }))
           .trim();
     } catch (_) {
       words = '';

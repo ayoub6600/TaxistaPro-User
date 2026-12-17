@@ -11,6 +11,9 @@ enum VoiceListen {
 
   /// the home screen waiting for «يا تاكسيستا»: a long quiet session, ended by whoever started it
   wake,
+
+  /// his complaint (owner 2026-12-17): a long story, over when he stops talking for 2.5 s
+  long,
 }
 
 /// The phone's own speech recognition, one sentence at a time. Tests give a fake.
@@ -49,6 +52,9 @@ class PhoneEars implements VoiceEars {
   /// a sentence that stops on «لـ…», «نبي نمشي…» or «جزيرة…» is not over: he is thinking of the place
   /// (owner 2026-12-15: «نبي نمشي لي» was sent before the place)
   static const unfinished = Duration(milliseconds: 2600);
+
+  /// his complaint ends this long after his last word
+  static const longPause = Duration(milliseconds: 2500);
 
   static final _dangling = RegExp(r'^(ل|لل|لي|لـ|الي|الى|إلى|لين|لعند|عند|من|في|فى|و|يا|نبي|نبو|ابي|نبغي|نمشي|امشي|بنمشي|نروح|نوصل|'
       r'وصلني|ودّيني|وديني|جيبلي|جنب|قدام|حذا|قرب|اسمها|اسمه|شارع|حي|جزيرة|جزيره|سوق|مستشفى|مستشفي|جامع|مدرسة|مدرسه|كلية|كليه|'
@@ -152,7 +158,7 @@ class PhoneEars implements VoiceEars {
             if (wake || _last.trim().isEmpty) return;
             // he is talking: the sentence ends at his first real pause, without waiting for the recogniser
             _pause?.cancel();
-            _pause = Timer(pauseAfter(_last, blind: VoiceBlind.on.value), () {
+            _pause = Timer(mode == VoiceListen.long ? longPause : pauseAfter(_last, blind: VoiceBlind.on.value), () {
               _finish(sentence);
               unawaited(_end(_stt.stop, afterStop));
             });
@@ -165,7 +171,7 @@ class PhoneEars implements VoiceEars {
             onDevice: onDevice,
             // the wake session runs as long as the phone lets it (Apple: about a minute) and is started again
             pauseFor: wake ? null : firstWord,
-            listenFor: wake ? const Duration(seconds: 55) : const Duration(seconds: 30),
+            listenFor: wake || mode == VoiceListen.long ? const Duration(seconds: 55) : const Duration(seconds: 30),
           ),
         );
 
