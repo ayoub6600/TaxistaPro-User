@@ -87,7 +87,7 @@ class VoiceBookingCover extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           VoiceMascot(talking: false, happy: true, size: 120),
           SizedBox(height: 16),
-          Text('نطلبولك كابتن…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('نبحثولك عن كابتن…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
@@ -125,7 +125,7 @@ class VoiceCompanionCard extends StatefulWidget {
 class _VoiceCompanionCardState extends State<VoiceCompanionCard> {
   final _mouth = VoiceCompanion.mouth();
   final _api = VoiceCompanion.api();
-  String _said = 'ندوروا في كابتن… أول ما يوصلك عرض نقولهولك.';
+  String _said = 'نبحثولك عن كابتن… أول ما يوصلك عرض نقولهولك.';
   List<NearbyDriverCandidate> _offers = const [];
   String _read = '';
   Timer? _settle;

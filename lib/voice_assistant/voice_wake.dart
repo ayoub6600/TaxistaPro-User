@@ -105,6 +105,22 @@ class VoiceWake {
   static const _taxi = {'تاكسي', 'تكسي', 'طاكسي', 'تاكس', 'التاكسي', 'taxi'};
   static const _captain = {'كابتن', 'كابيتن', 'كبتن', 'كابتين', 'الكابتن', 'captain', 'kaptan', 'kapten'};
 
+  /// «تاكسي» as a phone may write it (one letter off, 4 to 6 letters); never «تاكسيستا»
+  static bool isTaxi(String normed) {
+    if (_taxi.contains(normed)) return true;
+    final n = normed.runes.length;
+    if (n < 4 || n > 6 || !(normed.startsWith('ت') || normed.startsWith('ط')) || isTaxista(normed)) return false;
+    return distance(normed, 'تاكسي') <= 1 || distance(normed, 'تكسي') <= 1 || distance(normed, 'طاكسي') <= 1;
+  }
+
+  /// «نبيتاكسي», «ابيتكسي»: the want and the taxi written as one word
+  static bool _gluedTaxi(String normed) {
+    for (final want in const ['نبي', 'ابي', 'نبغي', 'نب']) {
+      if (normed.startsWith(want) && isTaxi(normed.substring(want.length))) return true;
+    }
+    return false;
+  }
+
   /// «كابتن» as a phone may write it
   static bool isCaptain(String normed) =>
       _captain.contains(normed) || (normed.startsWith('ك') && normed.runes.length >= 4 && normed.runes.length <= 6 && distance(normed, 'كابتن') <= 1);
@@ -208,6 +224,10 @@ class VoiceWake {
         }
       }
       if (_want.contains(n[i]) && i + 1 < n.length && _taxi.contains(n[i + 1])) return VoiceWakeHit(rest(i));
+      // owner 2026-12-17 «ما سمعنيش كويس»: «نبي تكسى», «نبي طكسي», «نبيتاكسي» as the phone may write them; the
+      // rest goes on as «نبي تاكسي …», the words the server knows
+      if (_want.contains(n[i]) && i + 1 < n.length && isTaxi(n[i + 1])) return VoiceWakeHit(['نبي تاكسي', ...w.skip(i + 2)].join(' '));
+      if (_gluedTaxi(n[i])) return VoiceWakeHit(['نبي تاكسي', ...w.skip(i + 1)].join(' '));
     }
     return null;
   }

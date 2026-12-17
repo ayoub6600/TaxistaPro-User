@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'voice_blind.dart';
+
 /// How the phone listens.
 enum VoiceListen {
   /// one sentence said to the assistant: it ends about a second after he stops talking
@@ -43,6 +45,23 @@ class PhoneEars implements VoiceEars {
 
   /// the sentence is over this long after his last word («send as soon as he pauses»)
   static const pause = Duration(milliseconds: 1200);
+
+  /// a sentence that stops on «لـ…», «نبي نمشي…» or «جزيرة…» is not over: he is thinking of the place
+  /// (owner 2026-12-15: «نبي نمشي لي» was sent before the place)
+  static const unfinished = Duration(milliseconds: 2600);
+
+  static final _dangling = RegExp(r'^(ل|لل|لي|لـ|الي|الى|إلى|لين|لعند|عند|من|في|فى|و|يا|نبي|نبو|ابي|نبغي|نمشي|امشي|بنمشي|نروح|نوصل|'
+      r'وصلني|ودّيني|وديني|جيبلي|جنب|قدام|حذا|قرب|اسمها|اسمه|شارع|حي|جزيرة|جزيره|سوق|مستشفى|مستشفي|جامع|مدرسة|مدرسه|كلية|كليه|'
+      r'جامعة|جامعه|محطة|محطه|دوار|مطعم|مقهى|قهوة|فندق|عمارة|عماره|منطقة|منطقه|طريق|كوبري|مول|مركز|بيت|حوش|الدار|تاكسي|تكسي)$');
+
+  /// how long after his last word the sentence ends; «وضع الكفيف» gives him more time
+  static Duration pauseAfter(String words, {bool blind = false}) {
+    final w = words.trim().split(RegExp(r'\s+'));
+    final last = w.isEmpty ? '' : w.last.replaceAll(RegExp('[\u064B-\u065F\u0640.,،؟?!]'), '');
+    final open = last.isEmpty || _dangling.hasMatch(last) || (w.length == 1 && last.length <= 4);
+    final base = open ? unfinished : pause;
+    return blind ? base + const Duration(milliseconds: 700) : base;
+  }
 
   /// A sentence that was just ended still sends its last words and its «done» for a moment (and on iPhone
   /// its late end closes whatever is listening then): the next sentence starts after them.
@@ -133,7 +152,7 @@ class PhoneEars implements VoiceEars {
             if (wake || _last.trim().isEmpty) return;
             // he is talking: the sentence ends at his first real pause, without waiting for the recogniser
             _pause?.cancel();
-            _pause = Timer(pause, () {
+            _pause = Timer(pauseAfter(_last, blind: VoiceBlind.on.value), () {
               _finish(sentence);
               unawaited(_end(_stt.stop, afterStop));
             });

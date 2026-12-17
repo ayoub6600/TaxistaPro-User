@@ -16,6 +16,8 @@ import 'package:taxista/functions/tow_api.dart';
 import 'package:taxista/pages/onTripPage/map_page.dart' show addressList, choosenTransportType;
 import 'package:taxista/places/place_search.dart';
 import 'package:taxista/voice_assistant/voice_assistant_api.dart';
+import 'package:taxista/voice_assistant/voice_apps.dart';
+import 'package:taxista/voice_assistant/voice_blind.dart';
 import 'package:taxista/voice_assistant/voice_assistant_page.dart';
 import 'package:taxista/voice_assistant/voice_booking.dart';
 import 'package:taxista/voice_assistant/voice_ears.dart';
@@ -220,8 +222,11 @@ class _Talk {
         booked.add(c);
         favs.add(f);
       },
+      onApp: apps.add,
     );
   }
+
+  final apps = <String>[];
 
   final booked = <VoiceChoice>[];
   final favs = <int?>[];
@@ -262,6 +267,8 @@ void main() {
     VoiceWake.on.value = false;
     VoiceWake.asked = false;
     VoiceWake.supported = () => false;
+    VoiceSession.retryQuote = Duration.zero;
+    VoiceBlind.reset();
   });
 
   group('the talk', () {
@@ -279,7 +286,7 @@ void main() {
       expect(t.mouth.played, ['${_clip}ask_to']);
       expect(t.ears.open, isFalse);
       expect(t.server.sent.single.url.path, endsWith('/api/v1/user/voice/hello'));
-      expect(t.server.sent.single.url.queryParameters, {'lat': '32.3754', 'lng': '15.0921'});
+      expect(t.server.sent.single.url.queryParameters, {'apps': '1', 'lat': '32.3754', 'lng': '15.0921'});
       t.mouth.finish();
       await _settle();
       expect(t.session.phase, VoicePhase.listening);
@@ -293,7 +300,7 @@ void main() {
       t.ears.hear('نبي نمشي لجامعة مصراتة');
       await _settle();
       expect(t.server.sent[1].url.path, endsWith('/api/v1/user/voice/turn'));
-      expect(t.server.body(1), {'session': 's-1', 'text': 'نبي نمشي لجامعة مصراتة', 'auto': true, 'lat': 32.3754, 'lng': 15.0921});
+      expect(t.server.body(1), {'session': 's-1', 'text': 'نبي نمشي لجامعة مصراتة', 'auto': true, 'apps': true, 'lat': 32.3754, 'lng': 15.0921});
       // the server did not know the place: the phone's own search answered, once
       expect(t.looked, ['جامعة مصراتة']);
       expect(t.server.body(2), {
@@ -611,13 +618,13 @@ void main() {
       t.server.answers.add(_hello);
       unawaited(t.session.start(fast: false));
       await _settle();
-      expect(t.server.sent.single.url.hasQuery, isFalse);
+      expect(t.server.sent.single.url.queryParameters.keys, ['apps'], reason: 'no lat/lng');
       t.mouth.finish();
       await _settle();
       t.server.answers.add(_reply('ask_from', 'وين نجيك؟', to: _uni));
       t.ears.hear('جامعة مصراتة');
       await _settle();
-      expect(t.server.body(1), {'session': 's-1', 'text': 'جامعة مصراتة', 'auto': true});
+      expect(t.server.body(1), {'session': 's-1', 'text': 'جامعة مصراتة', 'auto': true, 'apps': true});
       expect(t.session.say, 'وين نجيك؟');
     });
   });
@@ -2390,6 +2397,123 @@ void main() {
         }
         expect(RegExp(r'Colors\.(orange|deepOrange|amber)|0xFFF(F|9)[5-9A]').hasMatch(code), isFalse, reason: '${f.path}: Taxista is blue');
       }
+    });
+  });
+
+  group('blind mode and the pages (owner 2026-12-17)', () {
+    test('the hello asks for the pages, and says blind mode when it is on', () async {
+      final t = _Talk();
+      await t.greeted();
+      expect(t.server.sent.first.url.queryParameters['apps'], '1');
+      expect(t.server.sent.first.url.queryParameters.containsKey('blind'), isFalse);
+
+      VoiceBlind.on.value = true;
+      final b = _Talk();
+      await b.greeted();
+      expect(b.server.sent.first.url.queryParameters['blind'], '1');
+      t.server.answers.add(_readBack);
+      t.ears.hear('نبي نمشي لجامعة مصراتة');
+      await _settle();
+      expect(t.server.body(1)['apps'], isTrue);
+    });
+
+    test('«قداش في محفظتي؟»: the balance is said, then his wallet opens', () async {
+      final t = _Talk();
+      await t.greeted();
+      t.server.answers.add({..._reply('app', 'في محفظتك 25 د.ل. فتحتلك المحفظة.'), 'app': 'wallet'});
+      t.ears.hear('قداش في محفظتي؟');
+      await _settle();
+      expect(t.session.say, 'في محفظتك 25 د.ل. فتحتلك المحفظة.');
+      expect(t.apps, isEmpty, reason: 'the line first');
+      t.mouth.finish();
+      await _settle();
+      expect(t.apps, ['wallet']);
+      expect(t.session.phase, VoicePhase.done);
+      expect(t.ears.listens, 1, reason: 'no microphone after the page opened');
+    });
+
+    test('every page he may name has its screen', () {
+      for (final app in ['wallet', 'history', 'support', 'settings', 'profile', 'notifications']) {
+        expect(VoiceApps.pageOf(app), isNotNull, reason: app);
+      }
+      expect(VoiceApps.pageOf('nothing'), isNull);
+    });
+
+    test('a quote that fails once is asked again before the price screen', () async {
+      var calls = 0;
+      const fixed = VoiceChoice(key: 'fixed', index: 0, name: 'تاكسيستا اقتصادي', price: '12 د.ل');
+      final t = _Talk(quote: (_) async => ++calls == 1 ? const [] : const [fixed]);
+      await t.greeted();
+      t.server.answers.add({..._reply('choose', 'تحب اقتصادي ولا مفاوضة؟', from: _mine, to: _uni), 'more': {'one': '${_clip}one'}});
+      t.ears.hear('ايوا');
+      await _settle();
+      await _settle();
+      expect(calls, 2);
+      expect(t.done, isEmpty, reason: 'no price screen');
+      expect(t.session.say, 'تاكسيستا اقتصادي بـ12 د.ل. نطلبوه؟');
+    });
+
+    test('«نبحثولك عن كابتن» once booked', () {
+      expect(VoiceSession.booked, 'تمام، نبحثولك عن كابتن توا.');
+    });
+
+    test('a sentence that stops on «لـ…» or a place word waits for the place', () {
+      expect(PhoneEars.pauseAfter('نبي نمشي لي'), PhoneEars.unfinished);
+      expect(PhoneEars.pauseAfter('نبي نمشي'), PhoneEars.unfinished);
+      expect(PhoneEars.pauseAfter('في جزيرة اسمها'), PhoneEars.unfinished);
+      expect(PhoneEars.pauseAfter('نبي نمشي لجزيرة العلم'), PhoneEars.pause);
+      expect(PhoneEars.pauseAfter('ايوا'), PhoneEars.unfinished, reason: 'one short word: he may go on');
+      expect(PhoneEars.pauseAfter('نبي نمشي لجزيرة العلم', blind: true), PhoneEars.pause + const Duration(milliseconds: 700));
+    });
+
+    test('«نبي تكسى», «نبي طكسي», «نبيتاكسي» call it; «تاكسيستا» is not «تاكسي»', () {
+      for (final said in ['نبي تكسى', 'نبي طكسي', 'نبي تاكسى لجزيرة العلم', 'نبيتاكسي لسوق منير', 'ابي تكسي', 'نبي تاكسه']) {
+        expect(VoiceWake.match(said, own: ''), isNotNull, reason: said);
+      }
+      // a word the server would not know goes on as «نبي تاكسي»
+      expect(VoiceWake.match('نبي طكسي لجزيرة العلم', own: '')!.rest, 'نبي تاكسي لجزيرة العلم');
+      expect(VoiceWake.match('نبيتاكسي لسوق منير', own: '')!.rest, 'نبي تاكسي لسوق منير');
+      expect(VoiceWake.isTaxi('تاكسيستا'), isFalse);
+      expect(VoiceWake.match('نبي تفاحة', own: ''), isNull);
+      expect(VoiceWake.match('نبي نمشي للسوق', own: ''), isNull);
+    });
+
+    test('blind mode is kept on the phone', () async {
+      await VoiceBlind.set(true);
+      VoiceBlind.reset();
+      await VoiceBlind.load();
+      expect(VoiceBlind.on.value, isTrue);
+    });
+
+    testWidgets('blind mode: the assistant opens by itself once when the home comes up', (tester) async {
+      userDetails['voice_assistant'] = {'available': true};
+      SharedPreferences.setMockInitialValues({'voice_blind_on': true});
+      final opened = <VoiceHandOver?>[];
+      Widget home() => MaterialApp(
+            home: Scaffold(
+              body: VoiceHomeEntry(
+                here: () => _here,
+                near: () => _here,
+                ears: FakeEars(),
+                calls: ValueNotifier(false),
+                inCall: () => false,
+                open: (context, first) async => opened.add(first),
+              ),
+            ),
+          );
+      await tester.pumpWidget(home());
+      await tester.pump();
+      await tester.pump(VoiceHomeEntry.blindWait);
+      await tester.pump();
+      expect(opened, [null]);
+
+      // not again in this run of the app
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pumpWidget(home());
+      await tester.pump(VoiceHomeEntry.blindWait * 2);
+      expect(opened, hasLength(1));
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pump(const Duration(seconds: 12));
     });
   });
 }

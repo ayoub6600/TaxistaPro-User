@@ -7,7 +7,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../navigation/guarded_navigation.dart';
+import 'voice_apps.dart';
 import 'voice_assistant_api.dart';
+import 'voice_blind.dart';
 import 'voice_booking.dart';
 import 'voice_ears.dart';
 import 'voice_finder.dart';
@@ -85,6 +87,9 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       onBook: (order, choice, fav) {
         if (mounted) VoiceBooking.book(context, order, choice, fav: fav);
       },
+      onApp: (app) {
+        if (mounted) VoiceApps.open(context, app);
+      },
       announce: _announce,
       quiet: widget.quiet ?? _quiet,
       // a tick he can feel when the microphone opens (a sound would be heard by the microphone itself)
@@ -103,7 +108,8 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
     if (_started) return;
     _started = true;
     // a screen reader talks when the page opens: an open microphone would take its voice for the rider's
-    final fast = widget.fast ?? !MediaQuery.accessibleNavigationOf(context);
+    // «وضع الكفيف» too: the hello first, it says what he can ask
+    final fast = widget.fast ?? !(MediaQuery.accessibleNavigationOf(context) || VoiceBlind.on.value);
     unawaited(_session.start(fast: fast, first: widget.first));
     _session.addListener(_changed);
   }

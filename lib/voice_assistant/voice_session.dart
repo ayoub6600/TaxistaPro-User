@@ -56,6 +56,7 @@ class VoiceSession extends ChangeNotifier {
     this.quote,
     this.favourite,
     this.onBook,
+    this.onApp,
   });
 
   final VoiceAssistantApi api;
@@ -94,8 +95,14 @@ class VoiceSession extends ChangeNotifier {
   /// he said no, null he was not asked
   final void Function(VoiceOrder order, VoiceChoice choice, int? fav)? onBook;
 
+  /// «قداش في محفظتي؟», «افتح مشاويري» (owner 2026-12-17): the page he named, once the line is said
+  final void Function(String app)? onApp;
+
   /// the line once booked (also the clip's words)
-  static const booked = 'تمام، طلبتلك. ندوروا في كابتن توا.';
+  static const booked = 'تمام، نبحثولك عن كابتن توا.';
+
+  /// the wait before the quote is asked again
+  static Duration retryQuote = const Duration(milliseconds: 1200);
 
   /// the services offered now (stage choose), on screen as buttons
   List<VoiceChoice> choices = const [];
@@ -304,6 +311,12 @@ class VoiceSession extends ChangeNotifier {
       return;
     }
     if (reply.stage == 'limit') return _show(VoicePhase.idle);
+    if (reply.stage == 'app') {
+      _show(VoicePhase.done);
+      final app = reply.app;
+      if (app != null) onApp?.call(app);
+      return;
+    }
     _asked = reply;
     await _listen(run, auto: true);
   }
@@ -438,12 +451,17 @@ class VoiceSession extends ChangeNotifier {
     _favLookup = favourite?.call(reply.order).catchError((Object _) => null);
     if (quote != null) {
       _show(VoicePhase.thinking);
-      try {
-        got = await quote(reply.order);
-      } catch (_) {
-        got = const [];
+      // the price comes from the app's own quote; a slow network gets a second try before the price screen
+      for (var tries = 0; tries < 2 && got.isEmpty; tries++) {
+        if (tries > 0) await Future<void>.delayed(retryQuote);
+        if (_stale(run)) return;
+        try {
+          got = await quote(reply.order);
+        } catch (_) {
+          got = const [];
+        }
+        if (_stale(run)) return;
       }
-      if (_stale(run)) return;
     }
     if (got.isEmpty) {
       // no price came back: the price screen, as before

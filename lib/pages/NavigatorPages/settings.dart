@@ -7,6 +7,7 @@ import '../../translations/translation.dart';
 import '../../widgets/widgets.dart';
 import '../loadingPage/loading.dart';
 import '../login/login.dart';
+import 'blind_mode_tile.dart';
 import 'hide_number_tile.dart';
 import 'selectlanguage.dart';
 import '../../navigation/guarded_navigation.dart';
@@ -152,6 +153,11 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         // «إخفاء رقمي عن الكابتن»: off until the rider turns it on
                         const HideNumberTile(),
+                        SizedBox(
+                          height: media.width * 0.02,
+                        ),
+                        // «وضع الكفيف»: the assistant opens with the app and opens any page he names
+                        const BlindModeTile(),
                         SizedBox(
                           height: media.width * 0.02,
                         ),

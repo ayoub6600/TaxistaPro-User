@@ -5,6 +5,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../functions/calls/admin_call_controller.dart';
 import 'voice_assistant_page.dart';
+import 'voice_blind.dart';
 import 'voice_booking.dart';
 import 'voice_ears.dart';
 import 'voice_home_button.dart';
@@ -40,6 +41,9 @@ class VoiceHomeEntry extends StatefulWidget {
   /// the wait before the home starts listening
   static const breath = Duration(milliseconds: 600);
 
+  /// «وضع الكفيف»: the wait before the assistant opens by itself (the home has settled)
+  static const blindWait = Duration(milliseconds: 900);
+
   @override
   State<VoiceHomeEntry> createState() => _VoiceHomeEntryState();
 }
@@ -63,8 +67,10 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
     final state = WidgetsBinding.instance.lifecycleState;
     _front = state == null || state == AppLifecycleState.resumed;
     VoiceWake.on.addListener(_sync);
+    VoiceBlind.on.addListener(_sync);
     _calls.addListener(_sync);
     unawaited(VoiceWake.load());
+    VoiceBlind.load().then((_) => _sync());
     // prepared ahead for a rider who already allowed the microphone: his first press has nothing to wait for
     unawaited(_ears.warm());
   }
@@ -87,6 +93,7 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     VoiceWake.on.removeListener(_sync);
+    VoiceBlind.on.removeListener(_sync);
     _calls.removeListener(_sync);
     _gen++;
     // never a microphone after the home screen (a sentence already handed to the page ends there)
@@ -102,6 +109,13 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
 
   void _sync() {
     if (!mounted) return;
+    // «وضع الكفيف»: the assistant opens by itself once when the app comes up
+    if (VoiceBlind.on.value && !VoiceBlind.greeted && VoiceBooking.available && _front && _current && !_open && !_inCall) {
+      VoiceBlind.greeted = true;
+      Future<void>.delayed(VoiceHomeEntry.blindWait, () {
+        if (mounted && _front && _current && !_open && !_inCall) unawaited(_openPage());
+      });
+    }
     if (_may) {
       if (!_listening) unawaited(_loop());
     } else {
@@ -185,7 +199,8 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
         // from the call on, the sentence is over when he pauses; a rider who only called gets the time
         // of a first word to say where he goes
         pause?.cancel();
-        pause = Timer(over!.words.value.trim().isEmpty ? PhoneEars.firstWord : PhoneEars.pause, () => unawaited(_ears.stop()));
+        pause = Timer(over!.words.value.trim().isEmpty ? PhoneEars.firstWord : PhoneEars.pauseAfter(over!.words.value, blind: VoiceBlind.on.value),
+            () => unawaited(_ears.stop()));
       },
     );
     gap?.cancel();
