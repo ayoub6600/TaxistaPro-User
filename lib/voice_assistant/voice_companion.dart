@@ -275,7 +275,7 @@ class _VoiceCompanionCardState extends State<VoiceCompanionCard> {
               IconButton(
                 key: const Key('voice-companion-mic'),
                 onPressed: _listening ? null : _listen,
-                icon: Icon(_listening ? Icons.graphic_eq : Icons.mic, color: blue),
+                icon: Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded, color: blue),
               ),
             IconButton(key: const Key('voice-companion-close'), onPressed: _close, icon: const Icon(Icons.close, size: 20)),
           ]),
