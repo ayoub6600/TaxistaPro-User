@@ -8,9 +8,13 @@ import '../intercity/intercity_style.dart';
 /// «نوصلولك طرود ← أمانات ← توصيل»: the admin's words, one every two and a half seconds
 /// (owner 2026-11-19). One word, or a phone that asks for less motion, stays still.
 class ParcelTitle extends StatefulWidget {
-  const ParcelTitle({super.key, required this.words});
+  const ParcelTitle({super.key, required this.words, this.lead, this.tail = ' 📦'});
 
   final List<String> words;
+
+  /// the words before the turning one («نوصلولك » by default; «جيب لي»: «نجيبولك »)
+  final String? lead;
+  final String tail;
 
   @override
   State<ParcelTitle> createState() => _ParcelTitleState();
@@ -39,11 +43,12 @@ class _ParcelTitleState extends State<ParcelTitle> {
   @override
   Widget build(BuildContext context) {
     final word = widget.words.isEmpty ? '' : widget.words[_i % widget.words.length];
+    final lead = widget.lead ?? tr('نوصلولك ', 'We deliver ');
     return Semantics(
-      label: '${tr('نوصلولك', 'We deliver')} ${widget.words.join('، ')}',
+      label: '${lead.trim()} ${widget.words.join('، ')}',
       excludeSemantics: true,
       child: Row(children: [
-        Text(tr('نوصلولك ', 'We deliver '), style: IcStyle.t(22, w: FontWeight.w900)),
+        Text(lead, style: IcStyle.t(22, w: FontWeight.w900)),
         Flexible(
           child: ClipRect(
             child: AnimatedSwitcher(
@@ -57,7 +62,7 @@ class _ParcelTitleState extends State<ParcelTitle> {
             ),
           ),
         ),
-        const Text(' 📦', style: TextStyle(fontSize: 20)),
+        Text(widget.tail, style: const TextStyle(fontSize: 20)),
       ]),
     );
   }

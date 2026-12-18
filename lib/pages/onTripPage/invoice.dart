@@ -1,4 +1,5 @@
 import '../../functions/meta_ride_events.dart';
+import '../../jibli/jibli_handoff.dart';
 import 'package:flutter/material.dart';
 import 'package:taxista/pages/NavigatorPages/paymentgateways.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -28,7 +29,12 @@ class Invoice extends StatefulWidget {
   const Invoice({super.key});
 
   @override
-  State<Invoice> createState() => _InvoiceState();
+  // a «جيب لي» order shows its own bill and rating
+  // ignore: no_logic_in_create_state
+  State<Invoice> createState() {
+    final jibli = JibliRide.orderOf(userRequestData);
+    return jibli != null ? JibliHandoff<Invoice>(jibli) : _InvoiceState();
+  }
 }
 
 class _InvoiceState extends State<Invoice> {

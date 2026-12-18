@@ -786,38 +786,6 @@ deleteNotification(id) async {
   return result;
 }
 
-sharewalletfun({mobile, role, amount}) async {
-  dynamic result;
-  try {
-    var response = await http.post(
-        Uri.parse('${url}api/v1/payment/wallet/transfer-money-from-wallet'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${bearerToken[0].token}',
-        },
-        body: jsonEncode({'mobile': mobile, 'role': role, 'amount': amount}));
-    if (response.statusCode == 200) {
-      if (jsonDecode(response.body)['success'] == true) {
-        result = 'success';
-      } else {
-        debugPrint(response.body);
-        result = 'failed';
-      }
-    } else if (response.statusCode == 401) {
-      result = 'logout';
-    } else {
-      debugPrint(response.body);
-      result = jsonDecode(response.body)['message'];
-    }
-  } catch (e) {
-    if (e is SocketException) {
-      internet = false;
-      result = 'no internet';
-    }
-  }
-  return result;
-}
-
 sendOTPtoEmail(String email) async {
   dynamic result;
   try {

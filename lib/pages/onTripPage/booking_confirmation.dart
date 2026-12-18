@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use, no_leading_underscores_for_local_identifiers
 
 import '../../functions/money_label.dart';
+import '../../jibli/jibli_handoff.dart';
 import '../../women/women_ride.dart';
 import '../../friend/friend_ride.dart';
 import '../../search_rounds/search_rounds.dart';
@@ -189,7 +190,12 @@ class BookingConfirmation extends StatefulWidget {
   BookingConfirmation({super.key, this.type});
 
   @override
-  State<BookingConfirmation> createState() => _BookingConfirmationState();
+  // a «جيب لي» order has its own screen (it is a ride too)
+  // ignore: no_logic_in_create_state
+  State<BookingConfirmation> createState() {
+    final jibli = JibliRide.orderOf(userRequestData);
+    return jibli != null ? JibliHandoff<BookingConfirmation>(jibli) : _BookingConfirmationState();
+  }
 }
 
 bool serviceNotAvailable = false;

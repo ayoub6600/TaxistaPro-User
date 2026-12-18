@@ -29,7 +29,9 @@ extension _MapCollapsedSheet on _MapsState {
         valueListenable: TowApi.notifier,
         builder: (context, tow, _) => ValueListenableBuilder<ParcelHome?>(
           valueListenable: ParcelApi.notifier,
-          builder: (context, parcels, _) => ValueListenableBuilder<IntercityHome?>(
+          builder: (context, parcels, _) => ValueListenableBuilder<JibliHome?>(
+            valueListenable: JibliHomeCache.notifier,
+            builder: (context, jibli, _) => ValueListenableBuilder<IntercityHome?>(
             valueListenable: IntercityApi.notifier,
             builder: (context, intercity, _) => RiderHomeSheet(
               rtl: rtl,
@@ -41,7 +43,12 @@ extension _MapCollapsedSheet on _MapsState {
                 tow: tow,
                 onFreight: freight == null || !freight.enabled ? null : () => FreightPage.open(context, home: freight, pick: _servicePickup()),
                 onTow: tow == null || !tow.enabled ? null : () => TowPage.open(context, home: tow, pick: _servicePickup()),
-                onDelivery: parcels == null || !parcels.enabled ? null : () => ParcelPage.open(context, home: parcels, pick: _servicePickup()),
+                onDelivery: parcels != null && parcels.enabled
+                    ? () => ParcelPage.open(context, home: parcels, pick: _servicePickup())
+                    : _jibliAlone(parcels, jibli, at) == null
+                        ? null
+                        : () => JibliHomeView.open(context, home: jibli!, here: _servicePickup()),
+                deliveryName: _jibliAlone(parcels, jibli, at)?.name,
                 onTravel: intercity == null || !intercity.enabled ? null : () => IntercityFlow.start(context, home: intercity, pick: _servicePickup()),
                 onSoon: (what) => ScaffoldMessenger.maybeOf(context)
                     ?.showSnackBar(SnackBar(content: Text('$what قريبًا في تاكسيستا.', textDirection: TextDirection.rtl))),
@@ -53,9 +60,17 @@ extension _MapCollapsedSheet on _MapsState {
               above: (context, expanded) => _homeSheetAbove(media, expanded),
             ),
           ),
+          ),
         ),
       ),
     );
+  }
+
+  /// «جيب لي» on the «توصيل» button where parcels are closed in his city (asked only then)
+  JibliHome? _jibliAlone(ParcelHome? parcels, JibliHome? jibli, LatLng at) {
+    if (parcels == null || parcels.enabled) return null;
+    unawaited(JibliHomeCache.refresh(at.latitude, at.longitude));
+    return jibli != null && jibli.enabled ? jibli : null;
   }
 
   /// «خدمات أخرى»: other pages the app already has (the same ones the menu opens), never the services

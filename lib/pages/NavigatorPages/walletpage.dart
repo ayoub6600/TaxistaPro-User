@@ -16,6 +16,9 @@ import '../../payments/moamalat/saved_card.dart';
 import '../../payments/moamalat/saved_cards_page.dart';
 import '../../community/rewards_page.dart';
 import '../../widgets/v2_sheet.dart';
+import '../../transfers/transfer_api.dart';
+import '../../transfers/transfer_models.dart';
+import '../../transfers/transfer_page.dart';
 import 'package:flutter/services.dart';
 
 class WalletPage extends StatefulWidget {
@@ -38,6 +41,8 @@ class _WalletPageState extends State<WalletPage> {
   bool _addingMoney = false;
   Future<List<SavedCard>>? _cardsFuture;
   int ischeckmoneytransfer = 0;
+  // «تحويل»: asked of the server when the wallet opens; null until it answers
+  TransferState? _transfers;
   ScrollController custom = ScrollController();
   late final MoamalatEnv _moamalatEnv = buildMoamalatEnv(onWalletChanged: () {
     if (mounted) getWallet();
@@ -46,6 +51,7 @@ class _WalletPageState extends State<WalletPage> {
   @override
   void initState() {
     getWallet();
+    _loadTransfers();
     _shimmer = AnimationController.unbounded(vsync: MyTickerProvider())
       ..repeat(min: -0.5, max: 1.5, period: const Duration(milliseconds: 1000));
     custom.addListener(() {
@@ -217,67 +223,26 @@ class _WalletPageState extends State<WalletPage> {
   }
 
 
-  /// the balance, big, on the app's blue card; «إضافة فلوس» and «مكافآتي» under it
-  Widget _balanceCard() {
-    final symbol = '${walletBalance['currency_symbol'] ?? ''}';
-    final balance = walletBalance.isEmpty ? '—' : '${walletBalance['wallet_balance']}';
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xff0873FF), Color(0xff1965BF)], begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: const Color(0xff0873FF).withValues(alpha: .25), blurRadius: 18, offset: const Offset(0, 8))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(languages[choosenLanguage]['text_availablebalance'] ?? 'الرصيد المتاح',
-            style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: .85), fontSize: 13.5, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text(balance, style: GoogleFonts.notoSans(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800)),
-          const SizedBox(width: 6),
-          Text(symbol, style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: .85), fontSize: 16, fontWeight: FontWeight.w700)),
-        ]),
-        const SizedBox(height: 16),
-        Row(children: [
-          _action(Icons.add_rounded, languages[choosenLanguage]['text_addmoney'] ?? 'إضافة فلوس', _startAddMoney),
-          const SizedBox(width: 8),
-          // money transfer between riders: shown, not ready yet
-          _action(Icons.swap_horiz_rounded, 'تحويل', () {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تحويل الفلوس بين الحسابات قريبًا.')));
-          }, soon: true),
-          const SizedBox(width: 8),
-          _action(Icons.emoji_events_outlined, 'مكافآتي',
-              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage()))),
-        ]),
-      ]),
-    );
+  Future<void> _loadTransfers() async {
+    final r = await TransferApi.state();
+    if (mounted && r.ok) setState(() => _transfers = r.data);
   }
 
-  Widget _action(IconData icon, String label, VoidCallback onTap, {bool soon = false}) => Expanded(
-        child: Material(
-          color: Colors.white.withValues(alpha: soon ? .09 : .16),
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(children: [
-                Icon(icon, color: Colors.white.withValues(alpha: soon ? .65 : 1), size: 24),
-                const SizedBox(height: 4),
-                Text(label, style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: soon ? .7 : 1), fontSize: 13, fontWeight: FontWeight.w800)),
-                if (soon)
-                  Container(
-                    margin: const EdgeInsets.only(top: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 7),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
-                    child: Text('قريبًا', style: GoogleFonts.cairo(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                  ),
-              ]),
-            ),
-          ),
-        ),
+  /// «تحويل» is open: the transfer page; once money moved, the wallet and the limits again
+  Future<void> _openTransfers() async {
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => TransferPage(initial: _transfers)));
+    if (!mounted) return;
+    if (sent == true) await getWallet();
+    _loadTransfers();
+  }
+
+  Widget _balanceCard() => WalletBalanceCard(
+        balance: walletBalance.isEmpty ? '—' : '${walletBalance['wallet_balance']}',
+        symbol: '${walletBalance['currency_symbol'] ?? ''}',
+        transfers: _transfers,
+        onAddMoney: _startAddMoney,
+        onTransfer: _openTransfers,
+        onRewards: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RewardsPage())),
       );
 
   /// «بطاقاتي»: the bank cards saved on this phone (masked), «إدارة», «إضافة بطاقة»
@@ -517,7 +482,7 @@ class _WalletPageState extends State<WalletPage> {
                             child: Container(
                               height: media.height * 1,
                               width: media.width * 1,
-                              color: Colors.transparent.withOpacity(0.6),
+                              color: Colors.transparent.withValues(alpha: 0.6),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
@@ -769,235 +734,86 @@ class _WalletPageState extends State<WalletPage> {
   }
 }
 
-class MonetTransferBottomSheet extends StatefulWidget {
-  const MonetTransferBottomSheet({super.key});
+/// the balance, big, on the app's blue card; «إضافة فلوس», «تحويل» and «مكافآتي» under it.
+/// «تحويل» is live only when the server offers it; otherwise it keeps its «قريبًا» look and says why.
+@visibleForTesting
+class WalletBalanceCard extends StatelessWidget {
+  const WalletBalanceCard({
+    super.key,
+    required this.balance,
+    required this.symbol,
+    required this.transfers,
+    required this.onAddMoney,
+    required this.onTransfer,
+    required this.onRewards,
+  });
 
-  @override
-  State<MonetTransferBottomSheet> createState() =>
-      _MonetTransferBottomSheetState();
-}
-
-class _MonetTransferBottomSheetState extends State<MonetTransferBottomSheet> {
-  List<DropdownMenuItem<String>> get dropdownItems {
-    List<DropdownMenuItem<String>> menuItems = const [
-      DropdownMenuItem(value: "user", child: Text("User")),
-      DropdownMenuItem(value: "driver", child: Text("Driver")),
-    ];
-    return menuItems;
-  }
-
-  String dropdownValue = 'user';
-  bool error = false;
-  String errortext = '';
-
-  @override
-  void initState() {
-    setState(() {
-      amount.text = '';
-      phonenumber.text = '';
-      dropdownValue = 'user';
-    });
-    super.initState();
-  }
-
-  getWallet() async {
-    var val = await getWalletHistory();
-    await getCountryCode();
-    if (val == 'success') {
-      isLoading = false;
-    }
-  }
+  final String balance, symbol;
+  final TransferState? transfers;
+  final VoidCallback onAddMoney, onTransfer, onRewards;
 
   @override
   Widget build(BuildContext context) {
-    var media = MediaQuery.of(context).size;
-
-    return Padding(
-      padding: MediaQuery.of(context).viewInsets,
-      child: Container(
-        padding: EdgeInsets.all(media.width * 0.05),
-        child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                DropdownButtonFormField(
-                  decoration: InputDecoration(
-                    filled: false,
-                    fillColor: page,
-                  ),
-                  dropdownColor: page,
-                  value: dropdownValue,
-                  onChanged: (String? newValue) {
-                    setState(() {
-                      dropdownValue = newValue!;
-                    });
-                  },
-                  items: dropdownItems,
-                  style: GoogleFonts.notoSans(
-                    fontSize: media.width * sixteen,
-                    color: textColor,
-                  ),
-                ),
-                TextFormField(
-                  controller: amount,
-                  style: GoogleFonts.notoSans(
-                    fontSize: media.width * sixteen,
-                    color: textColor,
-                    letterSpacing: 1,
-                  ),
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: languages[choosenLanguage]['text_enteramount'],
-                    counterText: '',
-                    hintStyle: GoogleFonts.notoSans(
-                      fontSize: media.width * sixteen,
-                      color: textColor.withOpacity(0.7),
-                    ),
-                    focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                      color: (isDarkTheme == true)
-                          ? textColor.withOpacity(0.2)
-                          : inputfocusedUnderline,
-                      width: 1.2,
-                      style: BorderStyle.solid,
-                    )),
-                    enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                      color: (isDarkTheme == true)
-                          ? textColor.withOpacity(0.1)
-                          : inputUnderline,
-                      width: 1.2,
-                      style: BorderStyle.solid,
-                    )),
-                  ),
-                ),
-                TextFormField(
-                  controller: phonenumber,
-                  onChanged: (val) {},
-                  style: GoogleFonts.notoSans(
-                    fontSize: media.width * sixteen,
-                    color: textColor,
-                    letterSpacing: 1,
-                  ),
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: languages[choosenLanguage]['text_phone_number'],
-                    counterText: '',
-                    hintStyle: GoogleFonts.notoSans(
-                      fontSize: media.width * sixteen,
-                      color: textColor.withOpacity(0.7),
-                    ),
-                    focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                      color: (isDarkTheme == true)
-                          ? textColor.withOpacity(0.2)
-                          : inputfocusedUnderline,
-                      width: 1.2,
-                      style: BorderStyle.solid,
-                    )),
-                    enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                      color: (isDarkTheme == true)
-                          ? textColor.withOpacity(0.1)
-                          : inputUnderline,
-                      width: 1.2,
-                      style: BorderStyle.solid,
-                    )),
-                  ),
-                ),
-                SizedBox(
-                  height: media.width * 0.05,
-                ),
-                (error == true)
-                    ? Text(
-                        errortext,
-                        style: const TextStyle(color: Colors.red),
-                      )
-                    : Container(),
-                SizedBox(
-                  height: media.width * 0.05,
-                ),
-                (isLoading == false)
-                    ? Button(
-                        onTap: () async {
-                          // Navigator.pop(context);
-                          setState(() {
-                            isLoading = true;
-                          });
-                          if (phonenumber.text == '' || amount.text == '') {
-                            setState(() {
-                              error = true;
-                              errortext = languages[choosenLanguage]
-                                  ['text_fill_fileds'];
-                              isLoading = false;
-                            });
-                          } else {
-                            // Navigator.pop(context);
-                            var result = await sharewalletfun(
-                                amount: amount.text,
-                                mobile: phonenumber.text,
-                                role: dropdownValue);
-                            if (result == 'success') {
-                              // ignore: use_build_context_synchronously
-                              Navigator.pop(context);
-                              setState(() {
-                                dropdownValue = 'user';
-                                error = false;
-                                errortext = '';
-
-                                getWallet();
-                                showtoast = true;
-                              });
-                            } else {
-                              setState(() {
-                                error = true;
-                                errortext = result.toString();
-                                isLoading = false;
-                              });
-                            }
-                          }
-                        },
-                        text: languages[choosenLanguage]['text_credit_trans'],
-                        width: media.width * 0.9,
-                      )
-                    : Container(
-                        height: media.width * 0.12,
-                        width: media.width * 0.9,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                            color: Colors.grey,
-                            borderRadius:
-                                BorderRadius.circular(media.width * 0.02)),
-                        child: SizedBox(
-                          height: media.width * 0.06,
-                          width: media.width * 0.07,
-                          child: const CircularProgressIndicator(
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                SizedBox(
-                  height: media.width * 0.02,
-                ),
-                InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                  },
-                  child: Padding(
-                    padding: EdgeInsets.all(media.width * 0.02),
-                    child: MyText(
-                      textAlign: TextAlign.center,
-                      text: languages[choosenLanguage]['text_cancel'],
-                      size: media.width * sixteen,
-                      color: verifyDeclined,
-                    ),
-                  ),
-                ),
-              ]),
-            ]),
+    final offered = transfers?.offered == true;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xff0873FF), Color(0xff1965BF)], begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [BoxShadow(color: const Color(0xff0873FF).withValues(alpha: .25), blurRadius: 18, offset: const Offset(0, 8))],
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(languages[choosenLanguage]['text_availablebalance'] ?? 'الرصيد المتاح',
+            style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: .85), fontSize: 13.5, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text(balance, style: GoogleFonts.notoSans(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 6),
+          Text(symbol, style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: .85), fontSize: 16, fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          _action(Icons.add_rounded, languages[choosenLanguage]['text_addmoney'] ?? 'إضافة فلوس', onAddMoney),
+          const SizedBox(width: 8),
+          _action(Icons.swap_horiz_rounded, 'تحويل', () {
+            if (offered) {
+              onTransfer();
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(transfers?.whyNot ?? 'تحويل الفلوس بين الحسابات قريبًا.')));
+            }
+          }, soon: !offered),
+          const SizedBox(width: 8),
+          _action(Icons.emoji_events_outlined, 'مكافآتي', onRewards),
+        ]),
+      ]),
     );
   }
+
+  Widget _action(IconData icon, String label, VoidCallback onTap, {bool soon = false}) => Expanded(
+        child: Material(
+          color: Colors.white.withValues(alpha: soon ? .09 : .16),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(children: [
+                Icon(icon, color: Colors.white.withValues(alpha: soon ? .65 : 1), size: 24),
+                const SizedBox(height: 4),
+                Text(label, style: GoogleFonts.cairo(color: Colors.white.withValues(alpha: soon ? .7 : 1), fontSize: 13, fontWeight: FontWeight.w800)),
+                if (soon)
+                  Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(99)),
+                    child: Text('قريبًا', style: GoogleFonts.cairo(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
