@@ -23,6 +23,9 @@ import 'parcel_saved_chips.dart';
 import 'parcel_size_card.dart';
 import 'parcel_title.dart';
 import '../../functions/money_label.dart';
+import '../../jibli/jibli_api.dart';
+import '../../jibli/jibli_home_view.dart';
+import '../../jibli/jibli_models.dart';
 
 /// «نوصلولك طرود»: the real map on top (where the captain takes it → where it goes, owner 2026-11-19),
 /// both places editable (saved places one tap away), the size with its price for this distance, the
@@ -47,6 +50,8 @@ class ParcelPage extends StatefulWidget {
     this.errandPlace,
     this.errandQuote,
     this.errandSend,
+    this.jibli,
+    this.startJibli = false,
   });
 
   final ParcelHome home;
@@ -70,6 +75,12 @@ class ParcelPage extends StatefulWidget {
   final Future<IcPlace?> Function(int? index)? errandPlace;
   final Future<IntercityResult> Function(List<IcPlace> stops, IcPlace drop)? errandQuote;
   final Future<IntercityResult> Function(List<ErrandStopData> stops, IcPlace drop)? errandSend;
+
+  /// «جيب لي» (the server says if it is open here); tests give it, the app asks the server
+  final JibliHome? jibli;
+
+  /// open on the «جيب لي» tab
+  final bool startJibli;
 
   static Future<void> open(BuildContext context,
       {required ParcelHome home, required IcPlace pick, bool pickIsHere = true, IcPlace? drop, String? receiverName, String? receiverPhone, String? size}) {
@@ -117,11 +128,15 @@ class _ParcelPageState extends State<ParcelPage> {
   // «مشوار بوقفات»: the second way the page works; its stops stay when he switches back and forth
   bool _errand = false;
   final _errandDraft = ErrandDraft();
+  // «وصّل / جيب لي»: the tabs show only when the server says «جيب لي» is open here
+  late JibliHome _jibli = widget.jibli ?? JibliHome.off;
+  late bool _jibliTab = widget.startJibli;
 
   @override
   void initState() {
     super.initState();
     _loadSaved();
+    if (widget.jibli == null && bearerToken.isNotEmpty) _loadJibli();
     // the wallet decides how «أنا» pays: read it once when the app has not yet
     if (widget.balance == null && walletBalance.isEmpty && bearerToken.isNotEmpty) {
       getWalletHistory().then((_) {
@@ -130,6 +145,14 @@ class _ParcelPageState extends State<ParcelPage> {
     }
     if (_drop != null) WidgetsBinding.instance.addPostFrameCallback((_) => _quote());
   }
+
+  Future<void> _loadJibli() async {
+    final a = await JibliApi.instance.home(widget.pick.lat, widget.pick.lng);
+    if (!mounted || !a.ok) return;
+    setState(() => _jibli = JibliHome.of(a.data));
+  }
+
+  Widget _jibliTabs(bool on) => JibliTabs(jibli: on, name: _jibli.name, onChanged: (v) => setState(() => _jibliTab = v));
 
   Future<void> _loadSaved() async {
     final r = await ParcelSaved.receivers();
@@ -305,6 +328,14 @@ class _ParcelPageState extends State<ParcelPage> {
   Widget build(BuildContext context) {
     final errand = ErrandConfig.of(widget.home);
     final errandOn = errand != null && errand.enabled;
+    if (_jibli.enabled && _jibliTab) {
+      return JibliHomeView(
+        home: _jibli,
+        here: widget.pick,
+        tabs: _jibliTabs(true),
+        title: tr('${ParcelHome.homeNameOf(widget.home, true)} · ${widget.home.city}', '${ParcelHome.homeNameOf(widget.home, false)} · ${widget.home.city}'),
+      );
+    }
     if (_errand && errandOn) {
       final map = widget.map;
       return ErrandView(
@@ -361,6 +392,7 @@ class _ParcelPageState extends State<ParcelPage> {
             onTap: _send),
       ]),
       children: [
+        if (_jibli.enabled) ...[_jibliTabs(false), const SizedBox(height: 10)],
         if (errandOn) ...[
           ErrandModeSwitch(errand: false, name: errand.name, onChanged: _setMode),
           const SizedBox(height: 10),

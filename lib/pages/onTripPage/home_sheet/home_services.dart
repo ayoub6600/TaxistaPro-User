@@ -61,9 +61,11 @@ class HomeServices {
     FreightHome? freight,
     ParcelHome? parcels,
     TowHome? tow,
+    String? deliveryName,
   }) {
     final freightName = _adminName(freight?.raw, rtl, 'نقل بضائع', 'Moving');
-    final parcelsName = _adminName(parcels?.raw, rtl, 'طرود', 'Parcels');
+    // «جيب لي» alone where parcels are closed: the same button carries its name
+    final parcelsName = deliveryName ?? _adminName(parcels?.raw, rtl, 'طرود', 'Parcels');
     final towName = _adminName(tow?.raw, rtl, 'ساحبة', 'Tow');
     return [
       HomeService(

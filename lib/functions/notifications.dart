@@ -28,6 +28,7 @@ import '../trips/driver_changed.dart' show DriverChangePush;
 import '../trips/instant_not_me.dart' show InstantNotMeApi;
 import '../contests/contests_pages.dart' show ContestLink;
 import '../posts/posts_pages.dart' show PostLink;
+import '../jibli/jibli_live.dart';
 
 // create an instance
 FirebaseMessaging messaging = FirebaseMessaging.instance;
@@ -332,6 +333,8 @@ Future<void> initMessaging() async {
   FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
     // calls: ring / stop ringing (data-only on Android)
     if (await handleCallPush(message.data, appOpen: true)) return;
+    // «جيب لي»: the open order screen reads its order again
+    JibliLive.push(message.data);
     // a ride that waits on the home page moved: its card is read again
     if (RiderRides.many && RiderRides.live.isNotEmpty && userRequestData.isEmpty) unawaited(getActiveRiderBookings());
     if (RideOfferPush.handles(message.data)) return; // the open search screen already shows the offer
@@ -389,6 +392,7 @@ Future<void> initMessaging() async {
   });
 
   FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+    JibliLive.push(message.data);
     if (RecurringPush.handles(message.data)) {
       RecurringLink.open(message.data);
       return;
