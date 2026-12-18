@@ -60,6 +60,7 @@ import '../NavigatorPages/upcoming_scheduled_rides.dart';
 import '../../trips/driver_changed.dart';
 import '../../trips/driver_changed_card.dart';
 import 'map_page/widgets/scheduled_offer_banner.dart';
+import 'map_page/widgets/home_campaign_counter.dart';
 import 'ongoingrides.dart';
 import '../loadingPage/loading.dart';
 import '../login/login.dart';
