@@ -76,6 +76,7 @@ void main() {
       'total_text': '35 كابتن تاكسيستا في مصراتة',
       'empty_title': 'ما فيش كابتن متصل قريب منك توا',
       'empty_line': 'أكثر وقت فيه كباتن متصلين: من 8:30 لين 10:30 الصبح',
+      'show_empty': true,
     };
     homeNearCars.value = 4;
     await tester.pumpWidget(_wrap(const Column(children: [HomeCaptainsChip(), HomeNoCaptainsLine()])));
@@ -89,6 +90,35 @@ void main() {
     homeCaptainsInfo.value = null; // the city has it off
     await tester.pump();
     expect(find.textContaining('كابتن'), findsNothing);
+  });
+
+  testWidgets('home: the empty card stays hidden unless the server sends show_empty: true (old servers too)', (tester) async {
+    const base = {
+      'enabled': true,
+      'total_text': '170 كابتن تاكسيستا في مصراتة',
+      'empty_title': 'ما فيش كابتن متصل قريب منك توا',
+      'empty_line': 'أكثر وقت فيه كباتن متصلين: من 8:30 لين 10:30 الصبح',
+    };
+    homeNearCars.value = 0;
+    homeCaptainsInfo.value = {...base}; // an old server: no show_empty at all
+    await tester.pumpWidget(_wrap(const Column(children: [HomeCaptainsChip(), HomeNoCaptainsLine()])));
+    expect(find.text('170 كابتن تاكسيستا في مصراتة'), findsOneWidget);
+    expect(find.text('ما فيش كابتن متصل قريب منك توا'), findsNothing);
+    expect(find.textContaining('أكثر وقت'), findsNothing);
+    homeCaptainsInfo.value = {...base, 'show_empty': false}; // the new default
+    await tester.pump();
+    expect(find.text('ما فيش كابتن متصل قريب منك توا'), findsNothing);
+    homeCaptainsInfo.value = {...base, 'show_empty': 'true'}; // only a real true counts
+    await tester.pump();
+    expect(find.text('ما فيش كابتن متصل قريب منك توا'), findsNothing);
+    homeCaptainsInfo.value = {...base, 'show_empty': true};
+    await tester.pump();
+    expect(find.text('ما فيش كابتن متصل قريب منك توا'), findsOneWidget);
+    // the count pill still hides when the server sends no text
+    homeCaptainsInfo.value = {'enabled': true, 'show_empty': false};
+    await tester.pump();
+    expect(find.textContaining('كابتن'), findsNothing);
+    homeCaptainsInfo.value = null;
   });
 
   test('a car is drawn near its spot, the same way every time, within the allowance', () {

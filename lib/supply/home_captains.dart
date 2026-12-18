@@ -99,7 +99,8 @@ class HomeCaptainsChip extends StatelessWidget {
   }
 }
 
-/// The honest line in the home sheet when no real car is near the pin.
+/// The honest line in the home sheet when no real car is near the pin, only while the server asks for it
+/// (`show_empty: true`; a server that does not say keeps it hidden, owner 2026-12-18).
 class HomeNoCaptainsLine extends StatelessWidget {
   const HomeNoCaptainsLine({super.key});
 
@@ -110,7 +111,7 @@ class HomeNoCaptainsLine extends StatelessWidget {
       builder: (context, info, _) => ValueListenableBuilder<int>(
         valueListenable: homeNearCars,
         builder: (context, near, _) {
-          if (info == null || near != 0) return const SizedBox.shrink();
+          if (info == null || near != 0 || info['show_empty'] != true) return const SizedBox.shrink();
           final line = info['empty_line'];
           return Container(
             margin: const EdgeInsets.only(bottom: 8),
