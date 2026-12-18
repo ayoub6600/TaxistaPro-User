@@ -88,6 +88,19 @@ class PhoneEars implements VoiceEars {
   /// the wake listening asks the phone to recognise on the device itself; a phone that cannot is not asked again
   bool _onDevice = true;
 
+  /// the recogniser said it is listening to this sentence
+  bool _started = false;
+
+  /// a recogniser that has not said it listens this long after it was asked never will (Apple's refuses
+  /// quietly while its last session is still closing): the sentence ends empty and is asked again
+  static const startFor = Duration(milliseconds: 1500);
+
+  /// the phone says it cannot recognise on the device (not a passing failure: those are tried again as they were)
+  static bool noOnDevice(Object error) {
+    final text = (error is ListenFailedException ? '${error.message} ${error.details}' : '$error').toLowerCase();
+    return text.contains('on device') || text.contains('ondevice');
+  }
+
   /// The Arabic the phone's recogniser has, the nearest to Libya first. Apple has one Arabic (ar-SA);
   /// Google has many. The phone's own spelling of the id is kept (ar_SA or ar-SA).
   static String pickLocale(Iterable<String> ids) {
@@ -183,23 +196,26 @@ class PhoneEars implements VoiceEars {
       });
     }
     _open = true;
+    _started = false;
     try {
       await start(wake && _onDevice);
-    } catch (_) {
-      if (wake && _onDevice) {
-        // this phone does not recognise Arabic on the device: through the phone's own service from now on
-        _onDevice = false;
-        await _quiet(_stt.cancel);
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        try {
-          if (_sentence == sentence) await start(false);
-        } catch (_) {
-          _finish(sentence);
-        }
-      } else {
+    } catch (e) {
+      // this phone does not recognise Arabic on the device: through the phone's own service from now on.
+      // Any other failure (the last session still closing) is tried once more the same way.
+      if (wake && _onDevice && noOnDevice(e)) _onDevice = false;
+      await _quiet(_stt.cancel);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      try {
+        if (_sentence == sentence) await start(wake && _onDevice);
+      } catch (_) {
         _finish(sentence);
       }
     }
+    Timer(startFor, () {
+      if (_sentence != sentence || sentence.isCompleted || _started || _stt.isListening) return;
+      _finish(sentence);
+      unawaited(_quiet(_stt.cancel));
+    });
     // the recogniser always ends by itself; this is only for a phone whose recogniser never says so
     return sentence.future.timeout(Duration(seconds: wake ? 65 : 40), onTimeout: () {
       if (_sentence == sentence) {
@@ -213,6 +229,7 @@ class PhoneEars implements VoiceEars {
   }
 
   void _status(String status) {
+    if (status == SpeechToText.listeningStatus && _open) _started = true;
     if (status == SpeechToText.doneStatus && _open) _finish(_sentence);
   }
 

@@ -105,6 +105,19 @@ class VoiceWake {
   static const _taxi = {'تاكسي', 'تكسي', 'طاكسي', 'تاكس', 'التاكسي', 'taxi'};
   static const _captain = {'كابتن', 'كابيتن', 'كبتن', 'كابتين', 'الكابتن', 'captain', 'kaptan', 'kapten'};
 
+  /// words that start a request: the name right before them is a call wherever it is said (owner 2026-12-18:
+  /// talk around him, a TV, never leaves the call alone at the start)
+  static const _ask = {
+    ..._want, 'وصلني', 'وصليني', 'وصلنا', 'خوذني', 'خوذنا', 'خذني', 'وديني', 'ودينا', 'ديني', 'روحني', 'بنمشي', 'نمشي', 'نروح',
+    'بنروح', 'امشي', 'احجز', 'احجزلنا', 'اطلبلنا', 'تعال', 'تعالي', 'هات', 'قداش', 'افتح',
+  };
+
+  /// words that talk about Taxista rather than call it («مع تاكسيستا», «تطبيق تاكسيستا»)
+  static const _about = {
+    'مع', 'في', 'فى', 'من', 'عن', 'على', 'علي', 'الي', 'لل', 'و', 'تطبيق', 'برنامج', 'مكتب', 'شركه', 'حق', 'متاع', 'نتاع', 'تبع',
+    'كباتن', 'سواق', 'سواقين', 'اسم', 'زي', 'مثل', 'عند', 'بتاع',
+  };
+
   /// «تاكسي» as a phone may write it (one letter off, 4 to 6 letters); never «تاكسيستا»
   static bool isTaxi(String normed) {
     if (_taxi.contains(normed)) return true;
@@ -148,6 +161,7 @@ class VoiceWake {
     if (normed.isEmpty) return false;
     if (_latinName.hasMatch(normed) || _arabicName.hasMatch(normed)) return true;
     final n = normed.runes.length;
+    if (n >= 6 && n <= 8 && normed.startsWith('t') && distance(normed, 'taxista') <= 1) return true;
     return n >= 7 && n <= 9 && (normed.startsWith('ت') || normed.startsWith('ط')) && distance(normed, 'تاكسيستا') <= 1;
   }
 
@@ -168,19 +182,21 @@ class VoiceWake {
   }
 
   /// The call in what was just said, and what follows it: «يا تاكسيستا» or «يا كابتن (تاكسيستا)» anywhere,
-  /// «تاكسيستا» or «كابتن تاكسيستا» as the first word (after a greeting or not), his own words, or «نبي
-  /// تاكسي» (kept in the rest: it is the request itself). Null when nobody called. «مع تاكسيستا» in the
-  /// middle of talk is not a call.
+  /// «تاكسيستا» or «كابتن تاكسيستا» as the first word (after a greeting or not) or anywhere with his request
+  /// right after it, his own words, or «نبي تاكسي» (kept in the rest: it is the request itself). Null when
+  /// nobody called. «مع تاكسيستا» in the middle of talk is not a call.
   static VoiceWakeHit? match(String said, {String? own}) {
     final w = words(said), n = [for (final x in w) norm(x)];
     final mine = [for (final x in words(own ?? word.value)) norm(x)];
 
-    // how many words from i on are the name: 1 («تاكسيستا»), 2 («تاكسي ستا»), 0 when they are not
-    int name(int i) {
+    // how many words from i on are the name: 1 («تاكسيستا»), 2 («تاكسي ستا»), 0 when they are not;
+    // [strict]: only the name itself, never a misheard end («تاكسي استاذ»)
+    int name(int i, {bool strict = false}) {
       if (i >= n.length) return 0;
       if (isTaxista(n[i])) return 1;
       if (i + 1 >= n.length || isTaxista(n[i + 1])) return 0;
-      if (n[i + 1].runes.length <= 4 && _arabicName.hasMatch(n[i] + n[i + 1])) return 2;
+      if (n[i + 1].runes.length <= 4 && (_arabicName.hasMatch(n[i] + n[i + 1]) || isTaxista(n[i] + n[i + 1]))) return 2;
+      if (strict) return 0;
       // owner 2026-12-17 «ما سمعنيش كويس»: the phone often cuts it in two and mishears the end
       // («تاكسي استاذ», «تكسي سته», «تاكس سيستا», «taxi sta»)
       return _taxiHead.contains(n[i]) && _tail.hasMatch(n[i + 1]) ? 2 : 0;
@@ -222,6 +238,10 @@ class VoiceWake {
           final t = name(i + 1);
           if (t > 0) return VoiceWakeHit(rest(i + 1 + t));
         }
+      } else if (i > first && !_about.contains(n[i - 1])) {
+        // in the middle of other talk: the name with his request right after it («… تاكسيستا وصلني للسوق»)
+        final k = name(i, strict: true);
+        if (k > 0 && i + k < n.length && _ask.contains(n[i + k])) return VoiceWakeHit(rest(i + k));
       }
       if (_want.contains(n[i]) && i + 1 < n.length && _taxi.contains(n[i + 1])) return VoiceWakeHit(rest(i));
       // owner 2026-12-17 «ما سمعنيش كويس»: «نبي تكسى», «نبي طكسي», «نبيتاكسي» as the phone may write them; the

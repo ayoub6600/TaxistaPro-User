@@ -65,6 +65,7 @@ class VoiceCompanion {
   }
 
   static Future<void> _play(VoiceMouth m, VoiceReply r) async {
+    m.prefetch(r.parts.isNotEmpty ? r.parts : [if (r.audio != null) r.audio!]);
     var ok = r.parts.isNotEmpty;
     for (final p in r.parts) {
       ok = await m.play(p).catchError((Object _) => false);

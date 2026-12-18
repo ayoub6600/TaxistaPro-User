@@ -41,6 +41,22 @@ class VoiceHomeEntry extends StatefulWidget {
   /// the wait before the home starts listening
   static const breath = Duration(milliseconds: 600);
 
+  /// he only called: this long for his first word, then the assistant answers aloud (owner 2026-12-18:
+  /// «يا تاكسيستا» and nothing was heard back)
+  static const callWait = Duration(seconds: 3);
+
+  /// a session that ends at once (the recogniser would not start): the next try waits this long, twice as
+  /// long each time up to [retryMost], and the first session that runs puts it back
+  static const retryFirst = Duration(milliseconds: 300), retryMost = Duration(seconds: 30);
+
+  /// the wait before the next try after [quick] sessions in a row that ended at once with nothing heard;
+  /// zero after a session that ran or heard something: the phone ended it (Apple's minute, a silence)
+  static Duration retryAfter(int quick) {
+    if (quick <= 0) return Duration.zero;
+    final ms = retryFirst.inMilliseconds * (1 << (quick - 1).clamp(0, 10));
+    return Duration(milliseconds: ms.clamp(0, retryMost.inMilliseconds));
+  }
+
   /// «وضع الكفيف»: the wait before the assistant opens by itself (the home has settled)
   static const blindWait = Duration(milliseconds: 900);
 
@@ -55,7 +71,8 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
   bool _front = true; // the app is in front
   bool _current = true; // the home is the screen he sees
   bool _open = false; // the assistant's page is open
-  bool _gaveUp = false; // the recogniser would not start: not again until he comes back to the app
+  bool _gaveUp = false; // the recogniser could not be prepared (the permission taken back): not again until he comes back
+  bool _heard = false; // the session now heard words
   bool _listening = false;
   int _gen = 0; // every stop makes the running loop stale
   VoiceHandOver? _over; // a call on its way to the page
@@ -152,16 +169,16 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
       while (mounted && gen == _gen) {
         var long = false;
         final timer = Timer(const Duration(milliseconds: 1500), () => long = true);
+        _heard = false;
         final called = await _once(gen);
         timer.cancel();
         if (called || !mounted || gen != _gen) break;
-        // a session that ends at once is a recogniser that will not start: slower, then not at all
-        quick = long ? 0 : quick + 1;
-        if (quick >= 4) {
-          _gaveUp = true;
-          break;
-        }
-        await Future<void>.delayed(Duration(milliseconds: quick == 0 ? 350 : 1500 * quick));
+        // the phone ended the session (Apple's minute, a silence, a sentence it closed): the next one at once,
+        // so a call is not missed in the gap. A session that ends at once with nothing heard is a recogniser
+        // that will not start now: a little later each time, never given up (owner 2026-12-18)
+        quick = long || _heard ? 0 : quick + 1;
+        final wait = VoiceHomeEntry.retryAfter(quick);
+        if (wait > Duration.zero) await Future<void>.delayed(wait);
       }
     } finally {
       _listening = false;
@@ -182,6 +199,7 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
       mode: VoiceListen.wake,
       onWords: (said) {
         final words = VoiceWake.words(said);
+        if (words.isNotEmpty) _heard = true;
         count = words.length;
         if (before > count) before = 0; // the recogniser wrote its text again
         final hit = VoiceWake.match(words.skip(before).join(' '));
@@ -199,7 +217,7 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
         // from the call on, the sentence is over when he pauses; a rider who only called gets the time
         // of a first word to say where he goes
         pause?.cancel();
-        pause = Timer(over!.words.value.trim().isEmpty ? PhoneEars.firstWord : PhoneEars.pauseAfter(over!.words.value, blind: VoiceBlind.on.value),
+        pause = Timer(over!.words.value.trim().isEmpty ? VoiceHomeEntry.callWait : PhoneEars.pauseAfter(over!.words.value, blind: VoiceBlind.on.value),
             () => unawaited(_ears.stop()));
       },
     );

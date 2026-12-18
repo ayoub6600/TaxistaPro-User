@@ -11,10 +11,34 @@ mixin _BookingConfirmationModalOverlays
         _BookingConfirmationRequestHandler,
         _BookingConfirmationPendingRequest,
         _BookingConfirmationActiveRide {
+  /// the trip's details confirmed (his button, or a booking by voice): false when a place is one we do not go to
+  Future<bool> _confirmTrip() async {
+    final pickups = addressList.where((e) => e.type == 'pickup');
+    if (!isOutStation && pickups.isNotEmpty) {
+      for (final drop in addressList.where((e) => e.type == 'drop')) {
+        if (!await destinationAllowed(context, pickups.first.latlng, drop.latlng)) return false;
+      }
+    }
+    if (!mounted) return false;
+    await _confirmTripDetails();
+    return true;
+  }
+
   List<Widget> buildModalOverlays(Size media, Query fdb, GeoHasher geo) {
     // chosen by voice (owner 2026-12-15): the screen presses its own button once, with every check it has
     // (the check runs again a moment later: the screen may start its own quote just after its first frame)
     bool ready() => mounted && dropConfirmed && !isLoading && choosenVehicle != null && etaDetails.isNotEmpty;
+    // booked by voice (owner 2026-12-18: it stayed on the trip's details): the trip he said is confirmed once,
+    // with the same check as the button; its prices then bring the press below
+    if (widget.type == null && !dropConfirmed && !isLoading && userRequestData.isEmpty && addressList.isNotEmpty && VoiceBooking.takeConfirm()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        if (!await _confirmTrip()) VoiceBooking.want(null); // a place we do not go to: his own screen, as by hand
+        Future.delayed(const Duration(seconds: 11), () {
+          if (mounted) setState(() {}); // the cover's time is over
+        });
+      });
+    }
     if (VoiceBooking.pressPending && !VoiceBooking.queued && ready()) {
       VoiceBooking.queued = true;
       Future.delayed(const Duration(milliseconds: 700), () {
@@ -355,11 +379,9 @@ mixin _BookingConfirmationModalOverlays
               },
             )
           : const SizedBox.shrink(),
-      ((!_chooseGoodsType &&
-                  userRequestData.isEmpty &&
-                  addressList.isNotEmpty &&
-                  choosenTransportType == 1) ||
-              (!dropConfirmed && userRequestData.isEmpty))
+      !VoiceBooking.covering &&
+              ((!_chooseGoodsType && userRequestData.isEmpty && addressList.isNotEmpty && choosenTransportType == 1) ||
+                  (!dropConfirmed && userRequestData.isEmpty))
           ? TripDetailsSheet(
               addresses: addressList,
               copy: languages[choosenLanguage],
@@ -373,15 +395,7 @@ mixin _BookingConfirmationModalOverlays
               },
               onDelete: _deleteDestination,
               onReorder: _reorderDestinations,
-              onConfirm: () async {
-                final pickups = addressList.where((e) => e.type == 'pickup');
-                if (!isOutStation && pickups.isNotEmpty) {
-                  for (final drop in addressList.where((e) => e.type == 'drop')) {
-                    if (!await destinationAllowed(context, pickups.first.latlng, drop.latlng)) return;
-                  }
-                }
-                _confirmTripDetails();
-              },
+              onConfirm: _confirmTrip,
             )
           : const SizedBox.shrink(),
       (_editUserDetails)

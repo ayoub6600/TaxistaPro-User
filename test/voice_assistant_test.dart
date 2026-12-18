@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart' show ListenFailedException;
 import 'package:taxista/functions/functions.dart';
 import 'package:taxista/functions/tow_api.dart';
 import 'package:taxista/pages/onTripPage/map_page.dart' show addressList, choosenTransportType;
@@ -113,22 +115,38 @@ class FakeEars implements VoiceEars {
 /// the audio player: a clip plays until the test ends it
 class FakeMouth implements VoiceMouth {
   final played = <String>[];
+  final fetched = <String>[];
   bool works = true, disposed = false;
+
+  /// a clip still arriving: no sound until [begin]
+  bool slow = false;
   Completer<bool>? _clip;
+  final _sounding = ValueNotifier<bool>(false);
 
   bool get playing => _clip != null;
+
+  @override
+  ValueListenable<bool> get sounding => _sounding;
+
+  @override
+  void prefetch(Iterable<String> urls) => fetched.addAll(urls);
 
   @override
   Future<bool> play(String url) {
     played.add(url);
     if (!works) return Future.value(false);
+    _sounding.value = !slow;
     return (_clip = Completer<bool>()).future;
   }
+
+  /// the slow clip's sound comes out
+  void begin() => _sounding.value = _clip != null;
 
   /// the clip reaches its end
   void finish() {
     final c = _clip;
     _clip = null;
+    _sounding.value = false;
     c?.complete(true);
   }
 
@@ -852,6 +870,60 @@ void main() {
       expect(VoiceBooking.pick(services, 1), 1, reason: 'the next booking is an ordinary one');
     });
 
+    for (final key in const ['fixed', 'offer']) {
+      testWidgets('«${key == 'fixed' ? 'اقتصادي' : 'مفاوضة'}» by voice lands on the search: the trip\'s details confirm themselves once, the prices press the button once (owner 2026-12-18)',
+          (tester) async {
+        final ctx = await context(tester);
+        final services = [
+          {'name': 'تاكسيستا اقتصادي', 'pricing_mode': 'fixed', 'total': 12, 'currency': 'LYD', 'is_default': true},
+          {'name': 'تاكسيستا مفاوضة', 'pricing_mode': 'bidding', 'total': 14, 'currency': 'LYD'},
+        ];
+        final c = VoiceBooking.choicesOf(services).firstWhere((c) => c.key == key);
+        final order = VoiceReply.parse(_reply('choose', 'x', from: _mine, to: _uni))!.order;
+        VoiceBooking.book(ctx, order, c);
+        expect(opened, 1);
+        VoiceCompanion.end();
+
+        // the booking screen opens on the trip's details (its own first step): never seen, confirmed once
+        expect(VoiceBooking.covering, isTrue, reason: 'the details are covered: «نبحثولك عن كابتن…»');
+        expect(VoiceBooking.takePress(), isFalse, reason: 'no button before the prices');
+        expect(VoiceBooking.takeConfirm(), isTrue);
+        expect(VoiceBooking.takeConfirm(), isFalse, reason: 'once');
+        expect(VoiceBooking.covering, isTrue, reason: 'still covered while the prices come');
+
+        // the confirm asks the prices (etaRequest → pick): the service he said, then its button, once
+        expect(VoiceBooking.pick(services, 0), c.index);
+        expect(VoiceBooking.covering, isTrue);
+        expect(VoiceBooking.takePress(), isTrue);
+        expect(VoiceBooking.takePress(), isFalse, reason: 'once');
+        expect(VoiceBooking.covering, isTrue, reason: 'until the search screen comes up over it');
+      });
+    }
+
+    testWidgets('only a booking by voice confirms by itself: by hand (or the voice\'s «done») his own screen, and an old one expires',
+        (tester) async {
+      final ctx = await context(tester);
+      var clock = DateTime(2030, 12, 18, 10); // nothing of the tests before is recent
+      VoiceBooking.now = () => clock;
+      final order = VoiceReply.parse(_reply('done', 'x', from: _mine, to: _uni))!.order;
+      await VoiceBooking.open(ctx, order);
+      expect(VoiceBooking.takeConfirm(), isFalse, reason: 'he sees the prices and presses himself');
+      expect(VoiceBooking.covering, isFalse);
+
+      VoiceBooking.book(ctx, order, const VoiceChoice(key: 'fixed', index: 0, name: 'تاكسيستا اقتصادي', price: '12 د.ل'));
+      VoiceCompanion.end();
+      clock = clock.add(const Duration(minutes: 2));
+      expect(VoiceBooking.takeConfirm(), isFalse, reason: 'a booking left a while ago does not book now');
+      expect(VoiceBooking.covering, isFalse);
+
+      // a place we do not go to: the screen hands back to him (the cover goes at once)
+      VoiceBooking.book(ctx, order, const VoiceChoice(key: 'fixed', index: 0, name: 'تاكسيستا اقتصادي', price: '12 د.ل'));
+      VoiceCompanion.end();
+      expect(VoiceBooking.takeConfirm(), isTrue);
+      VoiceBooking.want(null);
+      expect(VoiceBooking.covering, isFalse);
+    });
+
     testWidgets('«نبي موتو»: the booking screen opens on the moto service, once', (tester) async {
       final ctx = await context(tester);
       final services = [
@@ -1512,6 +1584,62 @@ void main() {
     expect(VoiceRouteMap.stopsOf(const VoiceOrder(from: a, to: VoicePlace(name: 'x', address: '', lat: 0, lng: 0))).length, 1);
   });
 
+  group('the mouth follows the sound (owner 2026-12-18)', () {
+    test('a clip still arriving keeps the mouth closed; it moves when the sound starts and stops with it', () async {
+      final t = _Talk();
+      t.mouth.slow = true;
+      var changes = 0;
+      t.session.addListener(() => changes++);
+      t.server.answers.add(_hello);
+      unawaited(t.session.start(fast: false));
+      await _settle();
+      expect(t.session.phase, VoicePhase.speaking);
+      expect(t.mouth.played, ['${_clip}ask_to']);
+      expect(t.session.talking, isFalse, reason: 'no sound yet: the mouth does not go ahead of the voice');
+      expect(t.mouth.fetched, contains('${_clip}ask_to'), reason: 'the clip is asked for before it is played');
+
+      final before = changes;
+      t.mouth.begin();
+      expect(t.session.talking, isTrue);
+      expect(changes, greaterThan(before), reason: 'the mascot is redrawn the moment the sound starts');
+
+      t.mouth.finish();
+      await _settle();
+      expect(t.session.talking, isFalse);
+      expect(t.session.phase, VoicePhase.listening);
+    });
+
+    test('a read-back: every piece is asked for at once, before the first plays; the mouth rests between pieces', () async {
+      final t = _Talk();
+      await t.greeted();
+      t.mouth.slow = true;
+      t.mouth.fetched.clear();
+      t.server.answers.add({
+        'session': 's-1', 'stage': 'confirm', 'say': 'من مكانك إلى جامعة مصراتة · نأكدوا؟', 'audio': 'https://t/short',
+        'parts': ['https://t/from', 'https://t/to', 'https://t/ok'], 'order': const <String, Object>{},
+      });
+      t.ears.hear('لجامعة مصراتة');
+      await _settle();
+      expect(t.mouth.fetched, ['https://t/from', 'https://t/to', 'https://t/ok']);
+      expect(t.mouth.fetched, isNot(contains('https://t/short')), reason: 'the whole line is only for a piece that will not play');
+      for (var i = 0; i < 3; i++) {
+        expect(t.session.talking, isFalse, reason: 'piece $i still arriving');
+        t.mouth.begin();
+        expect(t.session.talking, isTrue);
+        t.mouth.finish();
+        await _settle();
+      }
+      expect(t.session.talking, isFalse);
+      expect(t.session.phase, VoicePhase.listening);
+    });
+
+    test('the clip\'s file name is the same on every run and differs from clip to clip', () {
+      expect(ClipMouth.fileKey('https://t/a.mp3'), ClipMouth.fileKey('https://t/a.mp3'));
+      expect(ClipMouth.fileKey('https://t/a.mp3'), isNot(ClipMouth.fileKey('https://t/b.mp3')));
+      expect(ClipMouth.fileKey('https://t/a.mp3'), matches(RegExp(r'^[0-9a-f]+_15$')));
+    });
+  });
+
   group('after the yes it books by itself (owner 2026-12-15)', () {
     const fixed = VoiceChoice(key: 'fixed', index: 0, name: 'تاكسيستا اقتصادي', price: '12 د.ل');
     const offer = VoiceChoice(key: 'offer', index: 1, name: 'تاكسيستا مفاوضة', price: '14 د.ل');
@@ -1556,6 +1684,26 @@ void main() {
       expect(t.booked, [offer]);
       expect(t.session.phase, VoicePhase.done);
       expect(t.done, isEmpty);
+    });
+
+    test('«تمام…» is on the phone before his word: it is fetched with the prices', () async {
+      final t = _Talk(quote: (_) async => const [fixed, offer]);
+      await t.greeted();
+      t.server.answers.add(_readBack);
+      t.ears.hear('نبي نمشي لجامعة مصراتة');
+      await _settle();
+      t.mouth.finish();
+      await _settle();
+      t.server.answers.add(choose);
+      t.ears.hear('ايوا');
+      await _settle();
+      expect(t.mouth.fetched, contains('${_clip}booked'));
+      expect(t.mouth.played, isNot(contains('${_clip}booked')), reason: 'fetched, not said yet');
+      t.mouth.finish();
+      await _settle();
+      t.ears.hear('اقتصادي');
+      await _settle();
+      expect(t.mouth.played.last, '${_clip}booked');
     });
 
     test('the prices with their numbers play as recorded pieces in the same voice once the morning recorded them', () async {
@@ -1869,6 +2017,25 @@ void main() {
       }
     });
 
+    test('the name with his request right after it calls wherever it is said: talk around him never hides it (owner 2026-12-18)', () {
+      expect(rest('والله زحمة تاكسيستا نبي نمشي للسوق'), 'نبي نمشي للسوق');
+      expect(rest('شغّل التلفزيون تكسيستا وصلني للجامعة'), 'وصلني للجامعة');
+      expect(rest('الجو حار اليوم تاكسي ستا خوذني للمطار'), 'خوذني للمطار');
+      expect(rest('hello taxista نبي نمشي للمطار'), 'نبي نمشي للمطار');
+      expect(rest('ok texista نبي نمشي'), 'نبي نمشي', reason: 'one letter off in Latin too');
+      expect(rest('والله زحمة تاكسيستا احجز لي'), 'احجز لي');
+      for (final said in [
+        'مشيت مع تاكسيستا نبي نرجع',
+        'نزلت تطبيق تاكسيستا نبي نجربه',
+        'مكتب تاكسيستا وين',
+        'كباتن تاكسيستا نبي نشكرهم',
+        'ركبت تاكسي استاذ نمشي',
+        'الجو حار تاكسيستا',
+      ]) {
+        expect(VoiceWake.match(said), isNull, reason: said);
+      }
+    });
+
     test('«يا كابتن», «كابتن تاكسيستا» and his own words call too', () async {
       expect(rest('يا كابتن'), '');
       expect(rest('يا كابتن تاكسيستا نبي نمشي للجامعة'), 'نبي نمشي للجامعة');
@@ -2037,9 +2204,11 @@ void main() {
       await breathe(tester);
       ears.partial('يا تاكسيستا');
       await tester.pump();
-      await tester.pump(PhoneEars.firstWord);
+      await tester.pump(VoiceHomeEntry.callWait - const Duration(milliseconds: 100));
+      expect(ears.stops, 1, reason: 'he gets the time of a first word');
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
-      expect(ears.stops, 2);
+      expect(ears.stops, 2, reason: 'then the assistant answers aloud: no long silence after his call');
       expect(await opened.last!.done, '');
       await leave(tester);
     });
@@ -2128,44 +2297,60 @@ void main() {
       expect(ears.listens, listens);
     });
 
-    testWidgets('it listens again by itself when the phone ends a session; a recogniser that will not start is left alone', (tester) async {
+    testWidgets('it listens again at once when the phone ends a session; a recogniser that will not start is tried a little later each time, never given up (owner 2026-12-18)',
+        (tester) async {
       turnOn();
       await tester.pumpWidget(home());
       await breathe(tester);
-      // a long quiet session ends (the phone allows about a minute): the next one starts quietly
+      // a long quiet session ends (the phone allows about a minute): the next one starts at once, no gap
       await tester.pump(const Duration(seconds: 50));
       ears.silence();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
       expect(ears.listens, 2);
-      expect(ears.open, isTrue);
+      expect(ears.open, isTrue, reason: 'no gap for a call to fall in');
 
-      // sessions that end at once: slower each time, then not at all
-      for (final wait in const [1500, 3000, 4500]) {
-        ears.silence();
-        await tester.pump();
-        await tester.pump(Duration(milliseconds: wait - 100));
-        expect(ears.open, isFalse, reason: 'not before $wait ms');
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pump();
-        expect(ears.open, isTrue);
-      }
+      // a short session that heard talk (the phone closed a sentence): again at once too
+      ears.partial('والله زحمة اليوم');
       ears.silence();
       await tester.pump();
-      expect(ears.open, isFalse);
-      final listens = ears.listens;
-      expect(listens, 5);
-      await tester.pump(const Duration(minutes: 2));
-      expect(ears.listens, listens);
-      expect(dot, findsNothing);
-
-      // he comes back to the app later: one more try
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await breathe(tester);
+      expect(ears.listens, 3);
+      expect(ears.open, isTrue);
+
+      // sessions that end at once with nothing heard: 300 ms, 600, 1.2 s… never more than 30 s, never given up
+      expect([for (var q = 0; q <= 9; q++) VoiceHomeEntry.retryAfter(q).inMilliseconds], [0, 300, 600, 1200, 2400, 4800, 9600, 19200, 30000, 30000]);
+      for (final wait in const [300, 600, 1200, 2400]) {
+        ears.silence();
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: wait - 50));
+        expect(ears.open, isFalse, reason: 'not before $wait ms');
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump();
+        expect(ears.open, isTrue, reason: 'again after $wait ms');
+      }
+      for (var i = 0; i < 6; i++) {
+        ears.silence();
+        await tester.pump();
+        await tester.pump(VoiceHomeEntry.retryMost);
+        await tester.pump();
+      }
+      expect(ears.open, isTrue, reason: 'still trying');
+      expect(dot, findsOneWidget);
+
+      // a session that runs puts the waits back
+      await tester.pump(const Duration(seconds: 2));
+      ears.silence();
+      await tester.pump();
+      await tester.pump();
       expect(ears.open, isTrue);
       await leave(tester);
+    });
+
+    test('a phone that cannot recognise on the device is told apart from a passing failure', () {
+      expect(PhoneEars.noOnDevice(ListenFailedException('on device recognition is not supported on this device')), isTrue);
+      expect(PhoneEars.noOnDevice(ListenFailedException('Failed to listen')), isFalse);
+      expect(PhoneEars.noOnDevice(StateError('busy')), isFalse);
     });
 
     testWidgets('never without the permission, on a phone where it is not offered, or for a rider without the assistant', (tester) async {
@@ -2207,6 +2392,7 @@ void main() {
     final calls = <MethodCall>[];
     var permitted = false;
     var onDeviceWorks = false;
+    var refuses = false;
 
     Future<void> says(WidgetTester tester, String method, Object arguments) => tester.binding.defaultBinaryMessenger
         .handlePlatformMessage(channel.name, const StandardMethodCodec().encodeMethodCall(MethodCall(method, arguments)), (_) {});
@@ -2236,6 +2422,8 @@ void main() {
             if ((call.arguments as Map)['onDevice'] == true && !onDeviceWorks) {
               throw PlatformException(code: 'onDeviceError', message: 'on device recognition is not supported');
             }
+            if (refuses) return false; // Apple's, while its last session is still closing: no error, no listening
+            scheduleMicrotask(() => says(tester, 'notifyStatus', 'listening'));
             return true;
           default:
             return null;
@@ -2367,6 +2555,31 @@ void main() {
       await PhoneEars.shared.cancel();
       await tester.pump();
       expect(thrown, '', reason: 'a cancelled session is thrown away');
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('a recogniser that quietly refuses to start ends the session empty at once, so the home asks again (owner 2026-12-18)',
+        (tester) async {
+      plug(tester);
+      refuses = true;
+      addTearDown(() => refuses = false);
+      String? sentence;
+      unawaited(PhoneEars.shared.listen(onWords: (_) {}, mode: VoiceListen.wake).then((s) => sentence = s));
+      await tester.pump();
+      await tester.pump(PhoneEars.startFor - const Duration(milliseconds: 100));
+      expect(sentence, isNull);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(sentence, '', reason: 'not a whole minute deaf');
+      expect(methods().last, 'cancel');
+
+      // one that starts is left alone
+      refuses = false;
+      String? next;
+      unawaited(PhoneEars.shared.listen(onWords: (_) {}, mode: VoiceListen.wake).then((s) => next = s));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      expect(next, isNull);
+      await PhoneEars.shared.cancel();
       await tester.pump(const Duration(seconds: 3));
     });
   });

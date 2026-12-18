@@ -19,9 +19,9 @@ import '../pages/tow/tow_page.dart';
 import 'voice_assistant_api.dart';
 import 'voice_companion.dart';
 
-/// From the confirmed order to the app's own booking: the same globals and the same price screen as a
-/// destination chosen by hand (HistoryAgain.fill), or the service's own page. Nothing is requested here:
-/// the rider sees the price and presses the real button himself.
+/// From the confirmed order to the app's own booking: the same globals and the same screens as a destination
+/// chosen by hand (HistoryAgain.fill), or the service's own page. Nothing is requested here: a service chosen
+/// by voice has the booking screen confirm the trip and press its own button, with every check it has.
 class VoiceBooking {
   /// the server says who has the assistant (the admin's switch: off, the test accounts, everyone)
   static bool get available {
@@ -59,6 +59,7 @@ class VoiceBooking {
   static void want(String? service) {
     _wanted = service;
     _wantedAt = service == null ? null : now();
+    _confirmAt = _confirmedAt = null; // a booking by voice sets its own after this
   }
 
   static bool isMoto(Object? service) {
@@ -91,7 +92,20 @@ class VoiceBooking {
     return c.index;
   }
 
-  static DateTime? _pressAt, _pressedAt;
+  static DateTime? _pressAt, _pressedAt, _confirmAt, _confirmedAt;
+
+  /// booked by voice: the trip he said and heard read back is confirmed by the booking screen itself, once
+  /// (owner 2026-12-18: «تمام» was said and the app stayed on the trip's details, a minute at most)
+  static bool get confirmPending => _confirmAt != null && now().difference(_confirmAt!) < const Duration(minutes: 1);
+
+  /// the booking screen asks while it shows the trip's details: true once after a booking by voice; its
+  /// prices come next, and [pick] then has it press its own button
+  static bool takeConfirm() {
+    final p = confirmPending;
+    _confirmAt = null;
+    if (p) _confirmedAt = now();
+    return p;
+  }
 
   /// a service chosen by voice waits for the screen to press its own button (a minute at most)
   static bool get pressPending => _pressAt != null && now().difference(_pressAt!) < const Duration(minutes: 1);
@@ -104,10 +118,13 @@ class VoiceBooking {
     return p;
   }
 
-  /// owner 2026-12-17: booked by voice, the price screen is never shown; a cover says «نطلبولك…» until the search
-  /// screen comes up over it (or 10 s, when the request could not go: the screen's own message is then seen)
+  /// owner 2026-12-17: booked by voice, the trip's details and the price screen are never shown; a cover says
+  /// «نبحثولك…» until the search screen comes up over it (or 10 s, when the request could not go: the screen's
+  /// own message is then seen)
   static bool get covering =>
-      pressPending || (_pressedAt != null && now().difference(_pressedAt!) < const Duration(seconds: 10));
+      confirmPending || pressPending || _recent(_confirmedAt) || _recent(_pressedAt);
+
+  static bool _recent(DateTime? at) => at != null && now().difference(at) < const Duration(seconds: 10);
 
   /// the screen asked to press once; it re-checks a moment later, when its own quote may have just started
   static bool queued = false;
@@ -193,6 +210,8 @@ class VoiceBooking {
     HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
     want(c.key);
     _auto = true;
+    _confirmAt = now();
+    _confirmedAt = _pressedAt = null;
     FavoritesFirst.voice(fav);
     VoiceCompanion.start();
     if (context.mounted) openBooking(context);

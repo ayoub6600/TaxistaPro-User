@@ -57,7 +57,13 @@ class VoiceSession extends ChangeNotifier {
     this.favourite,
     this.onBook,
     this.onApp,
-  });
+  }) {
+    mouth.sounding.addListener(_sound);
+  }
+
+  void _sound() {
+    if (!_disposed && _talking) notifyListeners();
+  }
 
   final VoiceAssistantApi api;
   final VoiceEars ears;
@@ -151,8 +157,10 @@ class VoiceSession extends ChangeNotifier {
   /// a place is being looked up (the «thinking» of a find)
   bool looking = false;
 
-  /// the clip is playing: the mascot's mouth moves
-  bool talking = false;
+  /// a clip is on its way out: the mascot's mouth moves only while its sound really plays (owner 2026-12-18:
+  /// the mouth went ahead of the voice while the clip was still arriving)
+  bool get talking => _talking && mouth.sounding.value;
+  bool _talking = false;
 
   /// the assistant is not open for this rider: nothing to try again
   bool closed = false;
@@ -205,7 +213,7 @@ class VoiceSession extends ChangeNotifier {
     heard = '';
     note = null;
     closed = false;
-    talking = false;
+    _talking = false;
     stage = 'ask_to';
     order = const VoiceOrder();
     say = greeting;
@@ -246,6 +254,9 @@ class VoiceSession extends ChangeNotifier {
     // whoever sends the first sentence (the microphone, the keyboard) uses the conversation the greeting opened
     unawaited(hello.then((answer) {
       if (!_disposed && talk == _talk && _session == null && answer.reply != null) _session = answer.reply!.session;
+      // said aloud only when he stays silent: then it plays at once
+      final r = answer.reply;
+      if (!_disposed && fast && r != null) mouth.prefetch(_clips(r));
     }));
     if (!fast) {
       _show(VoicePhase.starting);
@@ -332,14 +343,19 @@ class VoiceSession extends ChangeNotifier {
     closed = notForHim;
     say = notForHim ? notOpen : noNet;
     note = null;
-    talking = false;
+    _talking = false;
     _show(VoicePhase.failed);
     announce?.call(say);
   }
 
+  /// what [_speak] plays: the pieces, else the whole line
+  static List<String> _clips(VoiceReply r) => r.parts.isNotEmpty ? r.parts : [if (r.audio != null) r.audio!];
+
   Future<void> _speak(VoiceReply reply, int run) async {
     final clip = reply.audio;
-    talking = clip != null || reply.parts.isNotEmpty;
+    // every piece starts arriving now: the first plays as soon as it is here, the next ones without a gap
+    mouth.prefetch(_clips(reply));
+    _talking = clip != null || reply.parts.isNotEmpty;
     _show(VoicePhase.speaking);
     var played = false;
     if (reply.parts.isNotEmpty) {
@@ -355,7 +371,7 @@ class VoiceSession extends ChangeNotifier {
         if (!played) break;
       }
       if (played) {
-        talking = false;
+        _talking = false;
         if (!_disposed) notifyListeners();
         return;
       }
@@ -367,11 +383,11 @@ class VoiceSession extends ChangeNotifier {
         played = false;
       }
       if (_stale(run)) return;
-      talking = false;
+      _talking = false;
       if (!_disposed) notifyListeners();
     }
     if (played) return;
-    talking = false;
+    _talking = false;
     // no clip (or it would not play): the words are on screen, and the screen reader says them
     announce?.call(reply.say);
     final wait = quiet?.call(reply.say) ?? Duration.zero;
@@ -480,6 +496,8 @@ class VoiceSession extends ChangeNotifier {
     choices = got;
     _bookedAudio = reply.bookedAudio;
     _favAudio = reply.favAudio;
+    // «تمام…» comes right after his word: it is on the phone before he says it
+    mouth.prefetch([for (final a in [_bookedAudio, _favAudio]) if (a != null) a]);
     final one = got.length == 1;
     // the prices with their numbers in the same voice once recorded (else the fixed «اقتصادي ولا مفاوضة؟» line)
     final spoken = await api.said('prices', items: [for (final c in got.take(2)) {'key': c.key, 'price': c.amount}], currency: got.first.currency);
@@ -566,7 +584,7 @@ class VoiceSession extends ChangeNotifier {
     final c = _chosen, f = fav;
     if (stage != 'fav' || c == null || f == null || phase == VoicePhase.done) return;
     final run = ++_run;
-    talking = false;
+    _talking = false;
     _hearing = false;
     await Future.wait([ears.cancel(), mouth.stop()]);
     if (_stale(run)) return;
@@ -577,7 +595,7 @@ class VoiceSession extends ChangeNotifier {
   Future<void> choose(VoiceChoice c) async {
     if (stage != 'choose' || choices.isEmpty || phase == VoicePhase.done) return;
     final run = ++_run;
-    talking = false;
+    _talking = false;
     _hearing = false;
     await Future.wait([ears.cancel(), mouth.stop()]);
     if (_stale(run)) return;
@@ -603,7 +621,7 @@ class VoiceSession extends ChangeNotifier {
       case VoicePhase.idle:
         final run = ++_run;
         _silent = 0;
-        talking = false;
+        _talking = false;
         await mouth.stop();
         if (_stale(run)) return;
         return _listen(run);
@@ -621,7 +639,7 @@ class VoiceSession extends ChangeNotifier {
     final words = text.trim();
     if (words.isEmpty || busy || closed) return;
     final run = ++_run;
-    talking = false;
+    _talking = false;
     _hearing = false;
     await Future.wait([ears.cancel(), mouth.stop()]);
     if (_stale(run)) return;
@@ -635,7 +653,7 @@ class VoiceSession extends ChangeNotifier {
     final session = _session;
     if (!waitsForYes || session == null) return;
     final run = ++_run;
-    talking = false;
+    _talking = false;
     _show(VoicePhase.thinking);
     _hearing = false;
     await Future.wait([ears.cancel(), mouth.stop()]);
@@ -662,6 +680,7 @@ class VoiceSession extends ChangeNotifier {
     _run++;
     // only its own listening: the home screen may already be listening for «يا تاكسيستا» again
     if (_hearing) unawaited(ears.cancel());
+    mouth.sounding.removeListener(_sound);
     unawaited(mouth.stop().whenComplete(mouth.dispose));
     super.dispose();
   }
