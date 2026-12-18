@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../community/rewards_page.dart';
+import '../../../../functions/money_label.dart';
 import '../../../../navigation/guarded_navigation.dart';
 import '../../../../widgets/chat/chat_kit.dart' show ChatTime;
 
@@ -44,11 +45,8 @@ class HomeCampaign {
   bool get counts => !isSignup && target > 0;
   bool get finished => raw['can_earn_more'] == false;
 
-  String get currency {
-    final s = raw['currency_symbol']?.toString();
-    if (!rtl) return s == null || s == 'د.ل' ? 'LYD' : s;
-    return s == null || s == 'د.ل' || s == 'LYD' ? 'دينار' : s;
-  }
+  /// «دينار» / «جنيه» (the code in English)
+  String get currency => moneyLabel(raw['currency_symbol'], arabic: rtl);
 
   String get reward {
     final n = (raw['reward_amount'] as num?) ?? 0;

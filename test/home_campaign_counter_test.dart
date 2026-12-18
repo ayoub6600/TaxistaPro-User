@@ -96,9 +96,9 @@ void main() {
     expect(find.text('كمّلت'), findsNothing);
   });
 
-  test('money and words: decimals kept, other markets keep their symbol', () {
+  test('money and words: decimals kept, other markets keep their own currency', () {
     expect(HomeCampaign({..._rides(reward: 2.5)}, rtl: true).reward, '2.50 دينار');
-    expect(HomeCampaign({..._rides(), 'currency_symbol': 'ج.م'}, rtl: true).reward, '100 ج.م');
+    expect(HomeCampaign({..._rides(), 'currency_symbol': 'ج.م'}, rtl: true).reward, '100 جنيه');
     expect(HomeCampaign(_rides(target: 1), rtl: true).headline, '1 مشوار = 100 دينار');
     expect(HomeCampaign({..._rides(target: 1), 'type': 'comeback', 'name': 'عرض العودة'}, rtl: true).headline, 'عرض العودة');
     expect(HomeCampaign(_rides(), rtl: false).headline, '100 rides = 100 LYD');
