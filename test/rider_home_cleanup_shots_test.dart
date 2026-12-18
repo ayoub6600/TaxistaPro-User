@@ -118,7 +118,11 @@ Map<String, dynamic> _campaign(String id, String name, int done, int target, num
     };
 
 final _campaigns = [
-  _campaign('c100', '100 رحلة = 100 دينار', 0, 100, 100, 'campaign'),
+  // the rules text is a sample: the server sends the campaign's own words
+  {
+    ..._campaign('c100', '100 رحلة = 100 دينار', 0, 100, 100, 'campaign'),
+    'counting_rules': 'يتحسب كل مشوار كمّلته من أول يوم في الحملة. المكافأة تنزل في محفظتك أول ما توصل 100 مشوار.',
+  },
   _campaign('c5', 'الرحلة الخامسة', 3, 5, 5, 'week'),
 ];
 

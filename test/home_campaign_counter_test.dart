@@ -81,10 +81,17 @@ void main() {
   });
 
   testWidgets('a reached campaign and the welcome gift explain themselves', (t) async {
-    await _pump(t, [_rides(done: 100, more: false)]);
+    await _pump(t, [_rides(done: 100)]);
     await t.tap(find.byType(RideProgressRing));
     await t.pumpAndSettle();
     expect(find.text('خذيت مكافأة الحملة هذي'), findsOneWidget);
+    Navigator.of(t.element(find.byType(CampaignCounterSheet))).pop();
+    await t.pumpAndSettle();
+
+    await _pump(t, [_rides(done: 5, target: 5, period: 'week')]);
+    await t.tap(find.byType(RideProgressRing));
+    await t.pumpAndSettle();
+    expect(find.text('خذيت مكافأة الأسبوع هذا'), findsOneWidget);
     Navigator.of(t.element(find.byType(CampaignCounterSheet))).pop();
     await t.pumpAndSettle();
 
@@ -94,6 +101,36 @@ void main() {
     expect(find.text('أضفنا 10 دينار لمحفظتك'), findsOneWidget);
     expect(find.text('تنخصم وحدها من أول مشوار'), findsOneWidget);
     expect(find.text('كمّلت'), findsNothing);
+  });
+
+  testWidgets('nothing more to earn (can_earn_more false): no fresh 0/100 circle on the home', (t) async {
+    await _pump(t, [_rides(done: 0, more: false), Map<String, dynamic>.from(_signup)]);
+    expect(find.byType(RideProgressRing), findsNothing);
+    expect(find.byIcon(Icons.card_giftcard_rounded), findsOneWidget, reason: 'the other campaigns stay');
+    await _pump(t, [_rides(done: 0)]);
+    expect(find.byType(RideProgressRing), findsOneWidget, reason: 'a payload without the flag, or true, counts as before');
+  });
+
+  testWidgets('the campaign\'s own counting rules show in the sheet, under done, left and reward', (t) async {
+    const rules = 'يتحسب المشوار المكتمل بس، ومن 3 كم وفوق.';
+    await _pump(t, [{..._rides(done: 12), 'counting_rules': rules}]);
+    await t.tap(find.byType(RideProgressRing));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('كيف نحسبوا المشاوير'), findsOneWidget);
+    expect(find.text(rules), findsOneWidget);
+    final terms = t.getTopLeft(find.byKey(const Key('campaign-terms'))).dy;
+    expect(terms, greaterThan(t.getTopLeft(find.text('باقي')).dy));
+    expect(terms, lessThan(t.getTopLeft(find.text('مكافآتي')).dy));
+  });
+
+  test('the rules: whichever field the server sends, his language first, a list one line each', () {
+    expect(HomeCampaign(_rides(), rtl: true).terms, isNull);
+    expect(HomeCampaign({..._rides(), 'terms': '  '}, rtl: true).terms, isNull);
+    expect(HomeCampaign({..._rides(), 'terms': 'مشاوير مكتملة'}, rtl: true).terms, 'مشاوير مكتملة');
+    expect(HomeCampaign({..._rides(), 'rules': ['مكتملة', '', 'من 3 كم']}, rtl: true).terms, '• مكتملة\n• من 3 كم');
+    expect(HomeCampaign({..._rides(), 'counting_rules': {'ar': 'عربي', 'en': 'English'}}, rtl: false).terms, 'English');
+    expect(HomeCampaign({..._rides(), 'terms': 'عام', 'terms_ar': 'ليبي'}, rtl: true).terms, 'ليبي');
   });
 
   test('money and words: decimals kept, other markets keep their own currency', () {

@@ -26,7 +26,9 @@ class HomeCampaignCounters extends StatelessWidget {
   Widget build(BuildContext context) => Align(
         alignment: AlignmentDirectional.centerStart,
         child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final c in campaigns) _Counter(campaign: HomeCampaign(c, rtl: rtl), onMore: onMore),
+          for (final c in campaigns.map((c) => HomeCampaign(c, rtl: rtl)))
+            // nothing more to earn (owner 2026-12-18): no fresh «0» circle; the rewards page keeps the story
+            if (!(c.counts && c.finished)) _Counter(campaign: c, onMore: onMore),
         ]),
       );
 }
@@ -44,6 +46,25 @@ class HomeCampaign {
   int get left => (target - done).clamp(0, target);
   bool get counts => !isSignup && target > 0;
   bool get finished => raw['can_earn_more'] == false;
+  bool get reached => counts && done >= target;
+
+  /// the campaign's own rules as the server words them (how rides are counted). The field's name is not
+  /// fixed yet: the likely ones are read, his language first; a list is one line each.
+  String? get terms {
+    String text(Object? v) {
+      if (v is Map) return text(v[rtl ? 'ar' : 'en'] ?? (v.isEmpty ? null : v.values.first));
+      if (v is List) return [for (final e in v) if ('$e'.trim().isNotEmpty) '• ${'$e'.trim()}'].join('\n');
+      return v is String ? v.trim() : '';
+    }
+
+    for (final k in const ['counting_rules', 'count_rules', 'rules', 'terms', 'conditions']) {
+      for (final key in [rtl ? '${k}_ar' : '${k}_en', k]) {
+        final t = text(raw[key]);
+        if (t.isNotEmpty) return t;
+      }
+    }
+    return null;
+  }
 
   /// «دينار» / «جنيه» (the code in English)
   String get currency => moneyLabel(raw['currency_symbol'], arabic: rtl);
@@ -135,7 +156,7 @@ class CampaignCounterSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = campaign;
     final rtl = c.rtl;
-    final when = c.when;
+    final when = c.when, terms = c.terms;
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: SafeArea(
@@ -186,11 +207,33 @@ class CampaignCounterSheet extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: _sub, fontSize: 13.5),
               ),
-            if (c.counts && c.finished) ...[
+            if (c.reached) ...[
               const SizedBox(height: 10),
-              Text(rtl ? 'خذيت مكافأة الحملة هذي' : 'You got this campaign\'s reward',
+              Text(
+                  switch (c.raw['count_period']) {
+                    'week' => rtl ? 'خذيت مكافأة الأسبوع هذا' : 'You got this week\'s reward',
+                    'month' => rtl ? 'خذيت مكافأة الشهر هذا' : 'You got this month\'s reward',
+                    _ => rtl ? 'خذيت مكافأة الحملة هذي' : 'You got this campaign\'s reward',
+                  },
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xff159668), fontSize: 13.5, fontWeight: FontWeight.w800)),
+            ],
+            if (terms != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('campaign-terms'),
+                constraints: const BoxConstraints(maxHeight: 170),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(border: Border.all(color: const Color(0xffE3EAF4)), borderRadius: BorderRadius.circular(14)),
+                child: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(c.counts ? (rtl ? 'كيف نحسبوا المشاوير' : 'How rides are counted') : (rtl ? 'الشروط' : 'Terms'),
+                        style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(terms, style: const TextStyle(color: _sub, fontSize: 12.5, height: 1.6)),
+                  ]),
+                ),
+              ),
             ],
             const SizedBox(height: 16),
             SizedBox(
