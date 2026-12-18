@@ -63,6 +63,14 @@ Future<void> _tap(WidgetTester t, Finder f) async {
 
 Widget _app(Widget home) => MaterialApp(home: home);
 
+/// back to the top, then the pull that asks again
+Future<void> _pull(WidgetTester t) async {
+  await t.drag(find.byType(ListView).first, const Offset(0, 1600));
+  await _settle(t);
+  await t.drag(find.byType(ListView).first, const Offset(0, 400));
+  await _settle(t, 8);
+}
+
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -183,6 +191,27 @@ void main() {
       userRequestData = {'id': 'req-1'};
       expect(JibliRide.orderOf(userRequestData), isNull);
       expect(const Invoice().createState(), isNot(isA<JibliHandoff>()));
+    });
+
+    test('cash (§10): home, quote and order read forgivingly; old servers mean the wallet', () {
+      expect(_home().cash, isNull, reason: 'a server without cash');
+      final h = JibliHome.of({...homeJson(), 'cash': cashJson(allowed: false, code: 'banned', why: 'الكاش في جيب لي توقف عليك')});
+      expect((h.cash!.allowed, h.cash!.code, h.cash!.why, h.cash!.off), (false, 'banned', 'الكاش في جيب لي توقف عليك', false));
+      expect(JibliCash.of(cashJson(allowed: false, code: 'off'))!.off, isTrue);
+
+      final wallet = JibliQuote.of(quoteJson());
+      expect((wallet.isCash, wallet.cash, wallet.toPay), (false, null, null));
+      final cash = JibliQuote.of(quoteJson(cash: cashJson(), payCash: true, balance: 2));
+      expect((cash.isCash, cash.hold, cash.toPay, cash.cashTotal, cash.enough), (true, 0, 79, 79, true), reason: 'cash holds nothing');
+
+      final o = JibliOrder.of(orderJson(pay: 'cash', held: 0, toCollect: {'goods': 85.5, 'delivery': 6, 'service_fee': 3, 'total': 94.5, 'exact': true}));
+      expect((o.isCash, o.cashTotal, o.cashExact, o.toCollect!.goods), (true, 94.5, true, 85.5));
+      // a plain number (the captain block's shape) and nothing at all both work
+      expect(JibliOrder.of({...orderJson(pay: 'cash'), 'to_collect': 79}).cashTotal, 79);
+      expect(JibliOrder.of(orderJson(pay: 'cash', held: 0)).cashTotal, 79, reason: 'goods estimate 70 + fare 9');
+      expect(JibliOrder.of(orderJson()).isCash, isFalse);
+      expect(JibliOrder.of(orderJson(status: 'refused')).isFinal, isTrue);
+      expect(JibliOrder.of(orderJson(status: 'refused')).canRetry, isFalse);
     });
 
     test('the home\'s «توصيل» button carries «جيب لي» where parcels are closed', () {
@@ -324,6 +353,98 @@ void main() {
       rig.api.orderA = ok(orderJson());
       await _tap(t, _key('jb-order'));
       expect(rig.api.keys.last, isNot(first), reason: 'a refused order is a new order next time');
+    });
+
+    testWidgets('«كيف تدفع؟»: «كاش عند الاستلام» when the basket may go cash; nothing held, the amount at the door, pay:cash on the order', (t) async {
+      _phone(t);
+      rig.api.quoteBy = (b) => ok(quoteJson(cash: cashJson(), payCash: b['pay'] == 'cash'));
+      final cart = JibliCart.of(mode: 'store', store: _store, rules: _home().rules);
+      cart.add(JibliCatalog.of(catalogJson()).items.first);
+      await t.pumpWidget(_app(JibliCheckoutPage(home: _home(), cart: cart, here: _here)));
+      await _settle(t);
+      // the wallet first, as before: no `pay` in the body
+      expect(rig.api.lastQuote!.containsKey('pay'), isFalse);
+      expect(_key('jb-pay'), findsOneWidget);
+      expect(find.text('كاش عند الاستلام'), findsOneWidget);
+      expect(find.textContaining('بالمحفظة بس، ما فيش كاش'), findsNothing, reason: 'the old note is gone');
+      expect(_key('jb-hold'), findsOneWidget);
+
+      await _tap(t, _key('jb-pay-cash'));
+      expect(rig.api.log.last, 'quote cash');
+      expect(rig.api.lastQuote!['pay'], 'cash');
+      expect(_key('jb-hold'), findsNothing);
+      expect(_key('jb-wallet'), findsNothing, reason: 'the balance does not matter for cash');
+      expect(_key('jb-cash-box'), findsOneWidget);
+      expect(t.widget<Text>(_key('jb-to-pay')).data, '79 د.ل');
+      expect(_key('jb-cash-note'), findsOneWidget);
+      expect(find.text('اطلب · كاش عند الاستلام'), findsOneWidget);
+
+      rig.api.orderA = ok(orderJson(pay: 'cash', held: 0, toCollect: {'goods': 70, 'delivery': 6, 'service_fee': 3, 'total': 79, 'exact': false}));
+      rig.api.showA = rig.api.orderA;
+      await _tap(t, _key('jb-order'));
+      expect(rig.api.lastOrder!['pay'], 'cash');
+      expect(find.byType(JibliOrderPage), findsOneWidget);
+      expect(find.textContaining('حجزنا'), findsNothing);
+      expect(find.text('كاش · تقريبًا 79 د.ل'), findsOneWidget);
+      expect(find.textContaining('ما انحجز شي من محفظتك'), findsOneWidget);
+    });
+
+    testWidgets('cash not allowed: the server\'s reason under «كاش» (above 100 → wallet only); a refusal on the order goes back to the wallet', (t) async {
+      _phone(t);
+      rig.api.quoteA = ok(quoteJson(cash: cashJson(allowed: false, code: 'over_max', why: 'الكاش لين 100 د.ل بضاعة. فوقها ادفع من المحفظة.')));
+      final cart = JibliCart.of(mode: 'store', store: _store, rules: _home().rules);
+      cart.add(JibliCatalog.of(catalogJson()).items.first);
+      await t.pumpWidget(_app(JibliCheckoutPage(home: _home(), cart: cart, here: _here)));
+      await _settle(t);
+      expect(find.text('الكاش لين 100 د.ل بضاعة. فوقها ادفع من المحفظة.'), findsOneWidget);
+      await _tap(t, _key('jb-pay-cash'));
+      expect(rig.api.count('quote cash'), 0, reason: 'a disabled choice asks nothing');
+      expect(_key('jb-hold'), findsOneWidget);
+
+      // no reason from the server: ours, with the limit
+      rig.api.quoteA = ok(quoteJson(cash: cashJson(allowed: false, code: 'over_max')));
+      await _pull(t);
+      expect(rig.api.count('quote'), 2);
+      expect(t.widget<Text>(_key('jb-cash-why')).data, 'فوق 100 د.ل بالمحفظة بس');
+
+      // allowed on the quote, but the rider was banned meanwhile: the order says no, back to the wallet
+      rig.api.quoteBy = (b) => ok(quoteJson(cash: cashJson(), payCash: b['pay'] == 'cash'));
+      await _pull(t);
+      await _tap(t, _key('jb-pay-cash'));
+      rig.api.orderA = no('cash_banned', 'الكاش في جيب لي توقف عليك لأنك رفضت طلب عند الباب. تقدر تدفع من المحفظة.');
+      rig.api.quoteBy = (b) => ok(quoteJson(cash: cashJson(allowed: false, code: 'banned', why: 'الكاش في جيب لي توقف عليك')));
+      await _tap(t, _key('jb-order'));
+      expect(find.byType(JibliCheckoutPage), findsOneWidget);
+      expect(rig.api.lastQuote!.containsKey('pay'), isFalse, reason: 'asked again on the wallet');
+      expect(_key('jb-hold'), findsOneWidget);
+      expect(find.textContaining('رفضت طلب عند الباب'), findsOneWidget);
+      expect(find.text('الكاش في جيب لي توقف عليك'), findsOneWidget);
+    });
+
+    testWidgets('a cash order: «كاش» and the amount at the door on its way, the exact amount, «دفعت كاش», and a refusal at the door', (t) async {
+      _phone(t);
+      rig.api.showA = ok(orderJson(status: 'to_rider', pay: 'cash', held: 0, code: '7315', confirmed: {'amount': 62, 'at': '2026-12-18T10:20:00Z'},
+          receipts: [{'id': 4, 'amount': 23.5, 'store_name': 'صيدلية النور', 'photo': ''}], toCollect: {'goods': 85.5, 'delivery': 6, 'service_fee': 3, 'total': 94.5, 'exact': true}));
+      await t.pumpWidget(_app(const JibliOrderPage(orderId: 56)));
+      await _settle(t);
+      expect(t.widget<Text>(_key('jb-to-collect')).data, '94.50 د.ل');
+      expect(find.text('تدفع كاش عند الباب (بالضبط)'), findsOneWidget);
+      expect(find.textContaining('يرجعلك من الحجز'), findsNothing);
+
+      rig.api.showA = ok(orderJson(status: 'delivered', pay: 'cash', held: 0, fin: {'goods': 85.5, 'fare': 9, 'paid': 94.5, 'returned': 0}, version: 9));
+      rig.live.add({'v': 9});
+      await _settle(t);
+      expect(find.text('دفعت كاش'), findsOneWidget);
+      expect(find.textContaining('ما تحرّك شي من محفظتك'), findsOneWidget);
+      expect(find.textContaining('رجعلك'), findsNothing);
+
+      await t.pumpWidget(const SizedBox());
+      rig.api.showA = ok(orderJson(status: 'refused', pay: 'cash', held: 0));
+      await t.pumpWidget(_app(const JibliOrderPage(orderId: 56)));
+      await _settle(t);
+      expect(find.text('رفضت استلام الطلب'), findsWidgets);
+      expect(_key('jb-refused-note'), findsOneWidget);
+      expect(_key('jb-retry'), findsNothing);
     });
 
     testWidgets('«أي محل قريب»: nothing goes before the point; the point, the drop and his lines go to the hold', (t) async {

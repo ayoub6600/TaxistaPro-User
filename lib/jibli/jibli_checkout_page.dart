@@ -15,6 +15,8 @@ import 'jibli_ui.dart';
 /// «أكّد طلبك»: where from and where to, the basket, and the hold read from the server (goods + 20% + delivery + the
 /// captain's fee) against his wallet: «رصيدك يكفي ✓» and «اطلب · نحجزوا 93 د.ل», or «اشحن محفظتك». Nothing is
 /// held before that tap; the same tap never makes two orders (client_key).
+/// «كيف تدفع؟» (§10): «المحفظة» or «كاش عند الاستلام» while the server says `cash.allowed` for this basket (the
+/// reason under «كاش» when not); cash holds nothing and shows what he pays the captain at the door.
 class JibliCheckoutPage extends StatefulWidget {
   const JibliCheckoutPage({super.key, required this.home, required this.cart, required this.here, this.point});
 
@@ -45,6 +47,12 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
   String _key = JibliActions.newKey();
   int _asked = 0;
 
+  /// wallet · cash
+  String _pay = 'wallet';
+
+  /// may this basket go cash: the last quote's answer, else the home's (null: a server without cash)
+  late JibliCash? _cash = widget.home.cash;
+
   JibliCart get _cart => widget.cart;
   bool get _near => _cart.mode == 'near';
   String get _cur => widget.home.currency;
@@ -71,7 +79,24 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
         'drop': _place(_drop),
         'items': _cart.items(),
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
+        // old servers and wallet orders send no `pay` (the server's default is the wallet)
+        if (_pay == 'cash') 'pay': 'cash',
       };
+
+  static const _cashRefusals = {'cash_off', 'cash_banned', 'cash_max'};
+
+  /// the server said no to cash for this basket: back to the wallet, the reason under «كاش»
+  void _cashRefused(JibliAnswer a) {
+    _pay = 'wallet';
+    _cash = JibliCash(code: a.code, why: a.message, max: jbNum(a.data['cash_max']) ?? _cash?.max ?? 0);
+  }
+
+  void _choosePay(String pay) {
+    if (pay == _pay || _sending) return;
+    setState(() => _pay = pay);
+    _key = JibliActions.newKey();
+    _ask();
+  }
 
   Future<void> _ask() async {
     final n = ++_asked;
@@ -81,10 +106,20 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
     });
     final a = await JibliApi.instance.quote(_body());
     if (!mounted || n != _asked) return;
+    if (!a.ok && _pay == 'cash' && _cashRefusals.contains(a.code)) {
+      setState(() => _cashRefused(a));
+      return _ask();
+    }
     setState(() {
       _quoting = false;
       if (a.ok) {
         _quote = JibliQuote.of(a.data);
+        _cash = _quote!.cash ?? _cash;
+        // the basket may no longer go cash (the server's answer wins)
+        if (_pay == 'cash' && _cash?.allowed == false) {
+          _pay = 'wallet';
+          WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
+        }
       } else {
         _quote = null;
         _error = a.message;
@@ -122,12 +157,19 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
     }
     // a definite «no» from the server: the next tap is a new order; no answer at all: the same key again
     if (!a.offline) _key = JibliActions.newKey();
+    if (_pay == 'cash' && _cashRefusals.contains(a.code)) {
+      setState(() => _cashRefused(a));
+      JibliActions.say(context, a.message);
+      _ask();
+      return;
+    }
     if (a.code == 'low_balance') {
       final q = _quote;
       if (q != null) {
         setState(() => _quote = JibliQuote(
             goodsEstimate: q.goodsEstimate, reserve: q.reserve, goodsHold: q.goodsHold, delivery: q.delivery, km: q.km, serviceFee: q.serviceFee, fare: q.fare,
-            hold: jbNum(a.data['hold']) ?? q.hold, balance: jbNum(a.data['balance']) ?? q.balance, shortBy: jbNum(a.data['short_by']) ?? q.shortBy, goodsCap: q.goodsCap, currency: q.currency));
+            hold: jbNum(a.data['hold']) ?? q.hold, balance: jbNum(a.data['balance']) ?? q.balance, shortBy: jbNum(a.data['short_by']) ?? q.shortBy, goodsCap: q.goodsCap, currency: q.currency,
+            pay: q.pay, cash: q.cash, toPay: q.toPay));
       }
       final reduce = await JibliShortSheet.show(context, answer: a, currency: _cur);
       if (!mounted) return;
@@ -178,21 +220,32 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
             ),
           ),
           const SizedBox(height: 10),
-          if (q != null)
+          if (_cash != null && !_cash!.off) ...[_payChoice(_cash!), const SizedBox(height: 10)],
+          if (q != null && q.isCash)
+            _cashBox(q)
+          else if (q != null)
             JbHoldBox(
                 goods: q.goodsEstimate, reserve: q.reserve, reservePct: widget.home.rules.reservePct, delivery: q.delivery, km: q.km, fee: q.serviceFee, hold: q.hold, currency: q.currency)
           else if (_quoting)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
           else if (_error != null)
             JbNote(_error!, kind: JbNoteKind.error),
-          if (q != null) ...[const SizedBox(height: 10), _wallet(q)],
+          if (q != null && !q.isCash) ...[const SizedBox(height: 10), _wallet(q)],
           if (q != null && _error != null) ...[const SizedBox(height: 10), JbNote(_error!, kind: JbNoteKind.error)],
           const SizedBox(height: 10),
-          JbNote(
-            tr('بالمحفظة بس، ما فيش كاش. تدفع اللي جابه الكابتن بالضبط، والباقي يرجعلك أول ما تستلم. حد البضاعة ${Jb.money(_cart.cap, _cur)} في البداية.',
-                'Wallet only, no cash. You pay exactly what the captain brought; the rest comes back when you receive it. Goods limit ${Jb.money(_cart.cap, _cur)} for now.'),
-            kind: JbNoteKind.warn,
-          ),
+          if (q != null && q.isCash)
+            JbNote(
+              key: const ValueKey('jb-cash-note'),
+              tr('تدفع للكابتن كاش عند الباب: اللي جابه بالضبط (بسعر تاكسيستا أو بالإيصال) + التوصيل. ما نحجزوا شي من محفظتك. حد البضاعة ${Jb.money(q.goodsCap, _cur)}. لو رفضت الاستلام، أجرة الكابتن تتحسب عليك والكاش في ${widget.home.name} يتوقف عليك.',
+                  'You pay the captain cash at the door: exactly what he brought (Taxista price or receipt) + delivery. Nothing is held from your wallet. Goods limit ${Jb.money(q.goodsCap, _cur)}. Refusing at the door puts the captain\'s fare on you and closes cash for you here.'),
+              kind: JbNoteKind.warn,
+            )
+          else
+            JbNote(
+              tr('تدفع اللي جابه الكابتن بالضبط، والباقي يرجعلك أول ما تستلم. حد البضاعة ${Jb.money(_cart.cap, _cur)} في البداية.',
+                  'You pay exactly what the captain brought; the rest comes back when you receive it. Goods limit ${Jb.money(_cart.cap, _cur)} for now.'),
+              kind: JbNoteKind.warn,
+            ),
         ]),
       ),
       bottom: _button(q),
@@ -217,6 +270,77 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
                 Text(Jb.money(l.unit(widget.home.rules.offListPrice) * l.qty, _cur), style: Jb.t(12.5, c: Jb.sub)),
               ]),
             ),
+        ]),
+      );
+
+  /// «كيف تدفع؟»: the wallet, or cash at the door while the server allows it (else its reason, «فوق 100 د.ل بالمحفظة بس»)
+  Widget _payChoice(JibliCash cash) {
+    final why = Jb.said(
+        cash.why,
+        cash.code == 'over_max' || cash.code == 'cash_max'
+            ? tr('فوق ${Jb.money(cash.max, _cur)} بالمحفظة بس', 'Above ${Jb.money(cash.max, _cur)}: wallet only')
+            : tr('الكاش مش متاح للطلب هذا', 'Cash is not available for this order'));
+    return JbCard(
+      key: const ValueKey('jb-pay'),
+      padding: const EdgeInsets.fromLTRB(13, 10, 13, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('كيف تدفع؟', 'How do you pay?'), style: Jb.t(14.5, w: FontWeight.w900)),
+        const SizedBox(height: 4),
+        _payRow(const ValueKey('jb-pay-wallet'), Icons.account_balance_wallet_rounded, tr('المحفظة', 'Wallet'),
+            tr('نحجزوا من رصيدك ويرجعلك الباقي', 'Held from your balance, the rest comes back'), _pay == 'wallet', () => _choosePay('wallet')),
+        _payRow(const ValueKey('jb-pay-cash'), Icons.payments_rounded, tr('كاش عند الاستلام', 'Cash on delivery'),
+            cash.allowed ? tr('تدفع للكابتن لما يوصلك', 'Pay the captain when he arrives') : why, _pay == 'cash', cash.allowed ? () => _choosePay('cash') : null,
+            whyKey: cash.allowed ? null : const ValueKey('jb-cash-why')),
+      ]),
+    );
+  }
+
+  Widget _payRow(Key key, IconData icon, String title, String sub, bool on, VoidCallback? onTap, {Key? whyKey}) {
+    final off = onTap == null;
+    return Semantics(
+      selected: on,
+      button: true,
+      enabled: !off,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(children: [
+            Icon(icon, size: 22, color: off ? Jb.grey : (on ? Jb.blue : Jb.sub)),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: Jb.t(13.5, w: FontWeight.w900, c: off ? Jb.grey : Jb.ink)),
+                Text(sub, key: whyKey, style: Jb.t(11.5, w: FontWeight.w700, c: off ? Jb.amber : Jb.sub)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            // a drawn radio (a patch cannot add icons)
+            Container(
+              width: 20,
+              height: 20,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? Jb.blue : (off ? Jb.line : Jb.grey), width: 2)),
+              child: on ? const DecoratedBox(decoration: BoxDecoration(color: Jb.blue, shape: BoxShape.circle)) : null,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// cash: nothing held; what he pays the captain at the door, about
+  Widget _cashBox(JibliQuote q) => Container(
+        key: const ValueKey('jb-cash-box'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(color: Jb.box, borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          JbKv(tr('البضاعة تقريبًا', 'Goods, roughly'), Jb.two(q.goodsEstimate)),
+          JbKv(q.km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(q.km!)} كم', 'Delivery · ${IcStyle.money(q.km!)} km'), Jb.two(q.delivery)),
+          JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(q.serviceFee)),
+          JbKv(tr('تدفع كاش للكابتن تقريبًا', 'Cash to the captain, about'), Jb.money(q.cashTotal, q.currency), total: true, valueKey: const ValueKey('jb-to-pay')),
         ]),
       );
 
@@ -253,7 +377,11 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
     }
     return JbButton(
       key: const ValueKey('jb-order'),
-      text: q == null ? tr('اطلب', 'Order') : tr('اطلب · نحجزوا ${Jb.money(q.hold, q.currency)}', 'Order · hold ${Jb.money(q.hold, q.currency)}'),
+      text: q == null
+          ? tr('اطلب', 'Order')
+          : q.isCash
+              ? tr('اطلب · كاش عند الاستلام', 'Order · cash on delivery')
+              : tr('اطلب · نحجزوا ${Jb.money(q.hold, q.currency)}', 'Order · hold ${Jb.money(q.hold, q.currency)}'),
       busy: _sending,
       onTap: q == null || _quoting || _cart.isEmpty ? null : _order,
     );

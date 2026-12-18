@@ -325,4 +325,47 @@ void main() {
   }, skip: skip != null);
   testWidgets('18 no captain', (t) async => _shot(t, order(_order('expired')), '18_no_captain'), skip: skip != null);
   testWidgets('19 cancelled before a captain', (t) async => _shot(t, order({..._order('cancelled'), 'status_label': 'لغيت الطلب قبل ما يقبله كابتن'}), '19_cancelled'), skip: skip != null);
+
+  // §10 cash «كاش» (render only these: --plain-name cash)
+  void cashQuotes({Map? refuse}) => rig.api.quoteBy = (b) => ok(refuse != null
+      ? quoteJson(cash: refuse)
+      : {...quoteJson(cash: cashJson(), payCash: b['pay'] == 'cash'), 'to_pay': b['pay'] == 'cash' ? 79 : null});
+  Future<void> toPayChoice(WidgetTester t) => t.drag(find.byType(ListView).first, const Offset(0, -420));
+
+  testWidgets('cash 1 checkout: «كيف تدفع؟» on the wallet', (t) async {
+    cashQuotes();
+    await _shot(t, JibliCheckoutPage(home: home(), cart: basket(), here: _here), 'cash_1_checkout_choice', then: () => toPayChoice(t));
+  }, skip: skip != null);
+
+  testWidgets('cash 2 checkout: «كاش عند الاستلام» chosen', (t) async {
+    cashQuotes();
+    await _shot(t, JibliCheckoutPage(home: home(), cart: basket(), here: _here), 'cash_2_checkout_cash', then: () async {
+      await toPayChoice(t);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.byKey(const ValueKey('jb-pay-cash')));
+    });
+  }, skip: skip != null);
+
+  testWidgets('cash 3 checkout: over 100, wallet only', (t) async {
+    cashQuotes(refuse: cashJson(allowed: false, code: 'over_max', why: 'الكاش لين 100 د.ل بضاعة. فوقها ادفع من المحفظة.'));
+    await _shot(t, JibliCheckoutPage(home: home(), cart: basket(), here: _here), 'cash_3_checkout_over_100', then: () => toPayChoice(t));
+  }, skip: skip != null);
+
+  testWidgets('cash 4 order searching', (t) async => _shot(t, order({..._order('searching', held: 0), 'pay': 'cash', 'to_collect': {'goods': 70, 'delivery': 6, 'service_fee': 3, 'total': 79, 'exact': false}}), 'cash_4_searching'), skip: skip != null);
+  testWidgets('cash 5 order on its way', (t) async => _shot(
+      t,
+      order({
+        ..._order('to_rider', held: 0, code: '7315', confirmed: {'amount': 62, 'at': 'x'}, receipts: [{'id': 4, 'amount': 23.5, 'store_name': 'صيدلية النور', 'photo': _img('pharmacy_08.jpg')}]),
+        'pay': 'cash',
+        'to_collect': {'goods': 85.5, 'delivery': 6, 'service_fee': 3, 'total': 94.5, 'exact': true},
+      }),
+      'cash_5_on_its_way'), skip: skip != null);
+  testWidgets('cash 6 delivered', (t) async => _shot(
+      t,
+      order({
+        ..._order('delivered', held: 0, confirmed: {'amount': 62, 'at': 'x'}, receipts: [{'id': 4, 'amount': 23.5, 'store_name': 'صيدلية النور', 'photo': _img('pharmacy_08.jpg')}], fin: {'goods': 85.5, 'fare': 9, 'paid': 94.5, 'returned': 0}),
+        'pay': 'cash',
+        'to_collect': {'goods': 85.5, 'delivery': 6, 'service_fee': 3, 'total': 94.5, 'exact': true},
+      }),
+      'cash_6_delivered'), skip: skip != null);
 }
