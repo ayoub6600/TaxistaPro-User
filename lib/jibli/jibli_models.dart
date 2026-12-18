@@ -112,6 +112,49 @@ class JibliSaved {
   final num goodsEstimate;
 }
 
+/// May this rider (home) or this basket (quote) pay cash at the door (§10). Null: a server without cash.
+class JibliCash {
+  const JibliCash({this.allowed = false, this.max = 0, this.why = '', this.code = ''});
+
+  static JibliCash? of(Object? v) =>
+      v is Map ? JibliCash(allowed: v['allowed'] == true, max: jbNum0(v['max']), why: jbStr(v['why']), code: jbStr(v['code'])) : null;
+
+  final bool allowed;
+
+  /// the goods a cash order may have (0 = cash off)
+  final num max;
+
+  /// the server's reason when not allowed
+  final String why;
+
+  /// off · banned · over_max (or the order's cash_off / cash_banned / cash_max)
+  final String code;
+
+  /// cash is closed in this country: nothing to say about it
+  bool get off => code == 'off' || code == 'cash_off';
+}
+
+/// What the rider hands the captain at the door on a cash order (§10); «تقريبًا» until [exact].
+class JibliToCollect {
+  const JibliToCollect({required this.total, this.goods, this.delivery, this.serviceFee, this.exact = false});
+
+  static JibliToCollect? of(Object? v) {
+    if (v is Map) {
+      final total = jbNum(v['total']);
+      if (total == null) return null;
+      return JibliToCollect(total: total, goods: jbNum(v['goods']), delivery: jbNum(v['delivery']), serviceFee: jbNum(v['service_fee']), exact: v['exact'] == true);
+    }
+    final n = jbNum(v);
+    return n == null ? null : JibliToCollect(total: n);
+  }
+
+  final num total;
+  final num? goods;
+  final num? delivery;
+  final num? serviceFee;
+  final bool exact;
+}
+
 class JibliHome {
   const JibliHome({
     required this.enabled,
@@ -125,6 +168,7 @@ class JibliHome {
     this.saved,
     this.openOrderId,
     this.openOrderLabel = '',
+    this.cash,
   });
 
   factory JibliHome.of(Map d) {
@@ -141,6 +185,7 @@ class JibliHome {
       saved: JibliSaved.of(d['saved_basket']),
       openOrderId: jbInt(open['id']),
       openOrderLabel: jbStr(open['status_label']),
+      cash: JibliCash.of(d['cash']),
     );
   }
 
@@ -157,6 +202,7 @@ class JibliHome {
   final JibliSaved? saved;
   final int? openOrderId;
   final String openOrderLabel;
+  final JibliCash? cash;
 }
 
 /// one product of a store's list (Taxista price, the crossed normal price)
@@ -209,6 +255,9 @@ class JibliQuote {
     this.shortBy = 0,
     this.goodsCap = 100,
     this.currency = 'LYD',
+    this.pay = 'wallet',
+    this.cash,
+    this.toPay,
   });
 
   factory JibliQuote.of(Map d) => JibliQuote(
@@ -225,6 +274,9 @@ class JibliQuote {
         shortBy: jbNum0(d['short_by']),
         goodsCap: jbNum(d['goods_cap']) ?? 100,
         currency: jbStr(d['currency']).isEmpty ? 'LYD' : jbStr(d['currency']),
+        pay: jbStr(d['pay']) == 'cash' ? 'cash' : 'wallet',
+        cash: JibliCash.of(d['cash']),
+        toPay: jbNum(d['to_pay']),
       );
 
   final num goodsEstimate;
@@ -241,7 +293,22 @@ class JibliQuote {
   final num goodsCap;
   final String currency;
 
-  bool get enough => shortBy <= 0 && balance >= hold;
+  /// wallet · cash
+  final String pay;
+
+  /// may this basket go cash (null: a server without cash)
+  final JibliCash? cash;
+
+  /// cash: «تقريبًا تدفع كاش للكابتن» (goods estimate + fare)
+  final num? toPay;
+
+  bool get isCash => pay == 'cash';
+
+  /// what he pays the captain at the door, about
+  num get cashTotal => toPay ?? goodsEstimate + fare;
+
+  /// a cash order holds nothing: the wallet never stops it
+  bool get enough => isCash || (shortBy <= 0 && balance >= hold);
 }
 
 class JibliItem {
@@ -448,6 +515,8 @@ class JibliOrder {
     this.createdAt,
     this.acceptedAt,
     this.droppedItems = const [],
+    this.pay = 'wallet',
+    this.toCollect,
   });
 
   factory JibliOrder.of(Map o) {
@@ -487,6 +556,8 @@ class JibliOrder {
       createdAt: DateTime.tryParse(jbStr(times['created_at'])),
       acceptedAt: DateTime.tryParse(jbStr(times['accepted_at'])),
       droppedItems: [for (final d in (o['dropped_items'] is List ? o['dropped_items'] as List : const [])) if (jbStr(d).isNotEmpty) jbStr(d)],
+      pay: jbStr(o['pay']) == 'cash' ? 'cash' : 'wallet',
+      toCollect: JibliToCollect.of(o['to_collect']),
     );
   }
 
@@ -523,7 +594,21 @@ class JibliOrder {
   final DateTime? acceptedAt;
   final List<String> droppedItems;
 
-  static const finals = {'delivered', 'expired', 'cancelled'};
+  /// wallet · cash (§10)
+  final String pay;
+
+  /// cash: what he hands the captain at the door (null on a wallet order)
+  final JibliToCollect? toCollect;
+
+  bool get isCash => pay == 'cash';
+
+  /// cash at the door: the server's figure, else the goods so far (or the estimate) + the fare
+  num get cashTotal => toCollect?.total ?? ((money.spentTotal > 0 ? money.spentTotal : money.goodsEstimate) + money.fare);
+
+  /// «بالضبط» once the captain left the store with the store's amount and the receipts
+  bool get cashExact => toCollect?.exact ?? false;
+
+  static const finals = {'delivered', 'expired', 'cancelled', 'refused'};
   bool get isFinal => finals.contains(status);
 
   /// a captain took it: from now on only support can cancel (owner 2026-12-18)

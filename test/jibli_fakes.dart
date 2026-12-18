@@ -54,10 +54,14 @@ Map<String, Object?> catalogJson() => {
       ],
     };
 
-Map<String, Object?> quoteJson({num balance = 120.5, num hold = 93}) => {
-      'goods_estimate': 70, 'reserve': 14, 'goods_hold': 84, 'delivery': 6, 'km': 2.6, 'service_fee': 3, 'fare': 9, 'hold': hold,
-      'balance': balance, 'available_after': balance - hold, 'short_by': balance >= hold ? 0 : hold - balance, 'goods_cap': 100, 'currency': 'LYD',
+Map<String, Object?> quoteJson({num balance = 120.5, num hold = 93, Map? cash, bool payCash = false}) => {
+      'goods_estimate': 70, 'reserve': 14, 'goods_hold': 84, 'delivery': 6, 'km': 2.6, 'service_fee': 3, 'fare': 9, 'hold': payCash ? 0 : hold,
+      'balance': balance, 'available_after': payCash ? balance : balance - hold, 'short_by': payCash || balance >= hold ? 0 : hold - balance, 'goods_cap': 100, 'currency': 'LYD',
+      if (cash != null) ...{'pay': payCash ? 'cash' : 'wallet', 'cash': cash, 'to_pay': payCash ? 79 : null},
     };
+
+/// §10: the cash answer of a home or a quote
+Map<String, Object?> cashJson({bool allowed = true, String? code, String? why}) => {'allowed': allowed, 'max': 100, 'why': why, 'code': code};
 
 List<Map<String, Object?>> steps(int now) => [
       for (final (i, k, l) in [(0, 'to_store', 'للمحل'), (1, 'shopping', 'في المحل'), (2, 'to_rider', 'لعندك')])
@@ -76,6 +80,8 @@ Map<String, Object?> orderJson({
   Map? fin,
   String code = '',
   String mode = 'store',
+  String pay = 'wallet',
+  Map? toCollect,
 }) {
   final accepted = const {'to_store', 'shopping', 'to_rider', 'delivered'}.contains(status);
   return {
@@ -120,7 +126,9 @@ Map<String, Object?> orderJson({
     'cancelled_by': status == 'cancelled' ? 'rider' : null,
     'cancel_reason': '',
     'version': version,
-    'times': {'created_at': '2026-12-18T10:00:00Z', 'accepted_at': accepted ? '2026-12-18T10:01:00Z' : null},
+    'times': {'created_at': '2026-12-18T10:00:00Z', 'accepted_at': accepted || status == 'refused' ? '2026-12-18T10:01:00Z' : null},
+    'pay': pay,
+    'to_collect': toCollect,
   };
 }
 
@@ -135,6 +143,9 @@ class FakeJibli implements JibliBackend {
   JibliAnswer storeA = ok(catalogJson());
   JibliAnswer photoA = ok({'photo_id': 'jb/2026/12/p9.jpg', 'url': 'https://cdn.test/p9.jpg'});
   JibliAnswer quoteA = ok(quoteJson());
+
+  /// an answer that depends on the body (cash or wallet); null → [quoteA]
+  JibliAnswer? Function(Map<String, Object?> body)? quoteBy;
   JibliAnswer orderA = ok(orderJson());
   JibliAnswer showA = ok(orderJson());
   JibliAnswer cancelA = ok(orderJson(status: 'cancelled', version: 2));
@@ -152,7 +163,7 @@ class FakeJibli implements JibliBackend {
   @override
   Future<JibliAnswer> quote(Map<String, Object?> body) async {
     lastQuote = body;
-    return _say('quote', quoteA);
+    return _say(body['pay'] == 'cash' ? 'quote cash' : 'quote', quoteBy?.call(body) ?? quoteA);
   }
 
   @override

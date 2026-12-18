@@ -223,7 +223,10 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         textDirection: appRtl ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
           title: Text(tr('نلغوا الطلب؟', 'Cancel the order?'), style: Jb.t(17, w: FontWeight.w900)),
-          content: Text(tr('ما قبلهش حتى كابتن توّا، فالإلغاء مجاني وترجعلك ${Jb.money(o.money.held, o.money.currency)} كاملة.', 'No captain took it yet: it is free and ${Jb.money(o.money.held, o.money.currency)} comes back in full.'),
+          content: Text(
+              o.isCash
+                  ? tr('ما قبلهش حتى كابتن توّا، فالإلغاء مجاني.', 'No captain took it yet: it is free.')
+                  : tr('ما قبلهش حتى كابتن توّا، فالإلغاء مجاني وترجعلك ${Jb.money(o.money.held, o.money.currency)} كاملة.', 'No captain took it yet: it is free and ${Jb.money(o.money.held, o.money.currency)} comes back in full.'),
               style: Jb.t(14, c: Jb.sub)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا، خليه', 'No, keep it'), style: Jb.t(14, w: FontWeight.w900, c: Jb.blue))),
@@ -336,6 +339,23 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
 
   String get _cur => _o?.money.currency ?? 'LYD';
 
+  /// «كاش · تقريبًا 79 د.ل» on a cash order: what he pays the captain at the door
+  Widget _cashChip(JibliOrder o) => JbChip(
+      key: const ValueKey('jb-cash-chip'),
+      o.cashExact ? tr('كاش · ${Jb.money(o.cashTotal, _cur)}', 'Cash · ${Jb.money(o.cashTotal, _cur)}') : tr('كاش · تقريبًا ${Jb.money(o.cashTotal, _cur)}', 'Cash · about ${Jb.money(o.cashTotal, _cur)}'),
+      tone: JbTone.green,
+      icon: Icons.payments_rounded);
+
+  /// «تدفع كاش عند الباب ........ 79 د.ل»
+  Widget _cashLine(JibliOrder o, {bool total = false}) => JbKv(
+      tr('تدفع كاش عند الباب', 'Cash at the door'),
+      Jb.money(o.cashTotal, _cur),
+      hint: o.cashExact ? tr('(بالضبط)', '(exact)') : tr('(تقريبًا)', '(about)'),
+      total: total,
+      size: 13.5,
+      valueColor: total ? Jb.green : null,
+      valueKey: const ValueKey('jb-to-collect'));
+
   Widget _searching(JibliOrder o) {
     final left = _deadline == null ? null : math.max(0, _deadline!.difference(DateTime.now()).inSeconds);
     final total = o.searchUntil != null && o.createdAt != null ? math.max(60, o.searchUntil!.difference(o.createdAt!).inSeconds) : 300;
@@ -358,12 +378,14 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         ),
         const SizedBox(height: 10),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          JbChip(tr('حجزنا ${Jb.money(o.money.held, _cur)}', 'Held ${Jb.money(o.money.held, _cur)}'), icon: Icons.lock_rounded),
+          if (o.isCash) _cashChip(o) else JbChip(tr('حجزنا ${Jb.money(o.money.held, _cur)}', 'Held ${Jb.money(o.money.held, _cur)}'), icon: Icons.lock_rounded),
           if (mm.isNotEmpty) JbChip(left == 0 ? tr('لحظة…', 'A moment…') : mm, tone: JbTone.grey, icon: Icons.timer_outlined),
         ]),
         const SizedBox(height: 10),
-        JbNote(tr('لو ما قبلش حد في $minutes دقايق، الطلب يتلغى بروحه والـ${IcStyle.money(o.money.held)} ترجعلك كاملة.',
-            'If nobody accepts in $minutes minutes, the order ends by itself and ${IcStyle.money(o.money.held)} comes back in full.')),
+        JbNote(o.isCash
+            ? tr('لو ما قبلش حد في $minutes دقايق، الطلب يتلغى بروحه. كاش: ما انحجز شي من محفظتك.', 'If nobody accepts in $minutes minutes, the order ends by itself. Cash: nothing was held from your wallet.')
+            : tr('لو ما قبلش حد في $minutes دقايق، الطلب يتلغى بروحه والـ${IcStyle.money(o.money.held)} ترجعلك كاملة.',
+                'If nobody accepts in $minutes minutes, the order ends by itself and ${IcStyle.money(o.money.held)} comes back in full.')),
         const SizedBox(height: 12),
         _basketSummary(o),
       ],
@@ -391,7 +413,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         const SizedBox(height: 10),
         _captainCard(o),
         const SizedBox(height: 8),
-        JbKv(tr('محجوز من محفظتك', 'Held from your wallet'), Jb.money(o.money.held, _cur), size: 13),
+        if (o.isCash) _cashLine(o) else JbKv(tr('محجوز من محفظتك', 'Held from your wallet'), Jb.money(o.money.held, _cur), size: 13),
         Row(children: [
           Expanded(child: Text(tr('تقدر تكلمه وتبعتله صور من المحادثة', 'You can talk to him and send photos in the chat'), style: Jb.t(13, c: Jb.sub))),
           const Icon(Icons.chat_bubble_rounded, size: 18, color: Jb.blue),
@@ -475,8 +497,13 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           ),
           const SizedBox(height: 10),
         ],
-        JbKv(tr('تدفع تقريبًا', 'You pay, about'), Jb.money(pay, _cur), size: 13.5),
-        JbKv(tr('يرجعلك من الحجز', 'Back from the hold'), Jb.money(back, _cur), valueColor: Jb.green, size: 13.5),
+        if (o.isCash) ...[
+          _cashLine(o, total: true),
+          Text(tr('جهّز المبلغ كاش للكابتن. ما يتخصمش شي من محفظتك.', 'Have it ready in cash for the captain. Nothing comes off your wallet.'), style: Jb.t(12, c: Jb.sub)),
+        ] else ...[
+          JbKv(tr('تدفع تقريبًا', 'You pay, about'), Jb.money(pay, _cur), size: 13.5),
+          JbKv(tr('يرجعلك من الحجز', 'Back from the hold'), Jb.money(back, _cur), valueColor: Jb.green, size: 13.5),
+        ],
         const SizedBox(height: 8),
         _captainCard(o),
         for (final a in o.openAsks) ...[const SizedBox(height: 10), _askCard(o, a)],
@@ -501,11 +528,15 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
             for (final r in o.receipts) JbKv(tr('${r.storeName.isEmpty ? 'محل قريب' : r.storeName} · بالإيصال', '${r.storeName.isEmpty ? 'A shop near' : r.storeName} · receipt'), Jb.two(r.amount)),
             JbKv(m.km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(m.km!)} كم', 'Delivery · ${IcStyle.money(m.km!)} km'), Jb.two(m.delivery)),
             JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(m.serviceFee)),
-            JbKv(tr('دفعت', 'You paid'), Jb.money(paid, _cur), total: true, valueColor: Jb.ink, valueKey: const ValueKey('jb-paid')),
+            JbKv(o.isCash ? tr('دفعت كاش', 'You paid in cash') : tr('دفعت', 'You paid'), Jb.money(o.isCash ? (m.paid ?? o.cashTotal) : paid, _cur),
+                total: true, valueColor: Jb.ink, valueKey: const ValueKey('jb-paid')),
           ]),
         ),
         const SizedBox(height: 10),
-        JbNote(tr('كان محجوز ${Jb.two(m.held)} · رجعلك ${Jb.money(back, _cur)} للمحفظة', 'Held ${Jb.two(m.held)} · ${Jb.money(back, _cur)} back to your wallet'), kind: JbNoteKind.ok),
+        if (o.isCash)
+          JbNote(tr('دفعت للكابتن كاش. ما تحرّك شي من محفظتك.', 'You paid the captain in cash. Nothing moved in your wallet.'), kind: JbNoteKind.ok)
+        else
+          JbNote(tr('كان محجوز ${Jb.two(m.held)} · رجعلك ${Jb.money(back, _cur)} للمحفظة', 'Held ${Jb.two(m.held)} · ${Jb.money(back, _cur)} back to your wallet'), kind: JbNoteKind.ok),
         if (photos.isNotEmpty) ...[
           const SizedBox(height: 10),
           JbCard(
@@ -568,7 +599,10 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           ),
           const SizedBox(height: 8),
           Text(tr('ما لقيناش كابتن متاح توّا', 'No captain is free right now'), key: const ValueKey('jb-status'), textAlign: TextAlign.center, style: Jb.t(18, w: FontWeight.w900)),
-          Text(tr('الطلب تلغى بروحه، ورجعنالك ${Jb.money(o.money.held, _cur)} كاملة. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself and ${Jb.money(o.money.held, _cur)} came back in full. Your basket is saved: try again with one tap.'),
+          Text(
+              o.isCash
+                  ? tr('الطلب تلغى بروحه. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself. Your basket is saved: try again with one tap.')
+                  : tr('الطلب تلغى بروحه، ورجعنالك ${Jb.money(o.money.held, _cur)} كاملة. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself and ${Jb.money(o.money.held, _cur)} came back in full. Your basket is saved: try again with one tap.'),
               textAlign: TextAlign.center, style: Jb.t(13, c: Jb.sub)),
           const SizedBox(height: 10),
           JbNote(tr('ما عليك حتى رسوم. نفس السلة ونفس المكان، وما نحجزوا من جديد إلا لما تضغط «جرّب تاني».', 'No fee at all. Same basket, same place; nothing is held again until you tap «Try again».'),
@@ -581,7 +615,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   Widget _cancelled(JibliOrder o) {
     final before = !o.accepted;
     return JbPage(
-      title: tr('الطلب تلغى', 'The order was cancelled'),
+      title: o.status == 'refused' ? tr('رفضت استلام الطلب', 'You refused the order') : tr('الطلب تلغى', 'The order was cancelled'),
       subtitle: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
       onBack: _back,
       bottom: o.canRetry
@@ -595,7 +629,15 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           ]),
         ),
         const SizedBox(height: 10),
-        if (before)
+        if (o.status == 'refused')
+          JbNote(
+              key: const ValueKey('jb-refused-note'),
+              tr('أجرة الكابتن (${Jb.money(o.money.fare, _cur)}) تتحسب عليك وتندفع مع أول مشوار كاش، والكاش في جيب لي توقف عليك. لو فيه غلط كلّم الدعم.',
+                  'The captain\'s fare (${Jb.money(o.money.fare, _cur)}) is a debt paid with your next cash ride, and cash here is closed for you. Talk to support if this is wrong.'),
+              kind: JbNoteKind.warn)
+        else if (before && o.isCash)
+          JbNote(tr('ما انحجز شي من محفظتك.', 'Nothing was held from your wallet.'), kind: JbNoteKind.ok)
+        else if (before)
           JbNote(tr('رجعنالك ${Jb.money(o.money.held, _cur)} كاملة للمحفظة.', '${Jb.money(o.money.held, _cur)} came back to your wallet in full.'), kind: JbNoteKind.ok)
         else
           JbNote(tr('الحساب يتسكّر عن طريق الدعم. لو عندك سؤال كلّمنا.', 'Support settles the account. Talk to us if you have a question.')),
@@ -695,8 +737,11 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
             : tr('الكابتن زاد صنف: ${item?.name ?? a.note}${(item?.qty ?? 1) > 1 ? ' ×${item!.qty}' : ''}', 'The captain added: ${item?.name ?? a.note}${(item?.qty ?? 1) > 1 ? ' ×${item!.qty}' : ''}');
     final line = a.kind == 'raise'
         ? (a.note.isEmpty ? tr('الأسعار زادت على التقدير', 'Prices came above the estimate') : '«${a.note}»')
-        : tr('تقريبًا ${Jb.money(item?.estimate ?? a.amount, _cur)} · هذا فوق المحجوز بـ ${Jb.money(a.amount, _cur)}',
-            'About ${Jb.money(item?.estimate ?? a.amount, _cur)} · ${Jb.money(a.amount, _cur)} over the hold');
+        : o.isCash
+            ? tr('تقريبًا ${Jb.money(item?.estimate ?? a.amount, _cur)} · فوق اللي وافقت عليه بـ ${Jb.money(a.amount, _cur)}',
+                'About ${Jb.money(item?.estimate ?? a.amount, _cur)} · ${Jb.money(a.amount, _cur)} over what you agreed')
+            : tr('تقريبًا ${Jb.money(item?.estimate ?? a.amount, _cur)} · هذا فوق المحجوز بـ ${Jb.money(a.amount, _cur)}',
+                'About ${Jb.money(item?.estimate ?? a.amount, _cur)} · ${Jb.money(a.amount, _cur)} over the hold');
     final busy = _askBusy == a.id;
     return JbHero(
       key: ValueKey('jb-ask-${a.id}'),
@@ -724,15 +769,18 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         Row(children: [
           Expanded(
             child: _heroButton(ValueKey('jb-approve-${a.id}'), busy ? null : () => _answer(a, true), Icons.check_rounded,
-                tr('موافق · نزيدوا ${Jb.money(a.amount, _cur)}', 'OK · add ${Jb.money(a.amount, _cur)}'), true),
+                o.isCash ? tr('موافق · +${Jb.money(a.amount, _cur)} كاش', 'OK · +${Jb.money(a.amount, _cur)} cash') : tr('موافق · نزيدوا ${Jb.money(a.amount, _cur)}', 'OK · add ${Jb.money(a.amount, _cur)}'), true),
           ),
           const SizedBox(width: 8),
           SizedBox(width: 96, child: _heroButton(ValueKey('jb-decline-${a.id}'), busy ? null : () => _answer(a, false), Icons.close_rounded, tr('لا', 'No'), false)),
         ]),
         const SizedBox(height: 8),
         Text(
-            tr('بعد الموافقة: محجوز ${Jb.money(o.money.held + a.amount, _cur)} (حد البضاعة ${IcStyle.money(o.money.goodsCap)})',
-                'After OK: ${Jb.money(o.money.held + a.amount, _cur)} held (goods limit ${IcStyle.money(o.money.goodsCap)})'),
+            o.isCash
+                ? tr('بعد الموافقة: تدفع كاش تقريبًا ${Jb.money(o.cashTotal + a.amount, _cur)} (حد البضاعة ${IcStyle.money(o.money.goodsCap)})',
+                    'After OK: about ${Jb.money(o.cashTotal + a.amount, _cur)} in cash (goods limit ${IcStyle.money(o.money.goodsCap)})')
+                : tr('بعد الموافقة: محجوز ${Jb.money(o.money.held + a.amount, _cur)} (حد البضاعة ${IcStyle.money(o.money.goodsCap)})',
+                    'After OK: ${Jb.money(o.money.held + a.amount, _cur)} held (goods limit ${IcStyle.money(o.money.goodsCap)})'),
             style: Jb.t(11.5, c: Colors.white.withValues(alpha: .85))),
       ]),
     );
@@ -843,10 +891,14 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       child: Column(children: [
         if (o.mode == 'store') JbKv(tr('من ${o.placeName}', 'From ${o.placeName}'), o.storeConfirmed == null ? tr('لما يأكّد المحل', 'when the store confirms') : Jb.two(m.spentStore), size: 13),
         if (m.spentReceipts > 0 || o.items.any((i) => i.source == 'near')) JbKv(tr('بالإيصال (محل قريب)', 'By receipt (shop near)'), m.spentReceipts > 0 ? Jb.two(m.spentReceipts) : tr('بعد الإيصال', 'after the receipt'), size: 13),
-        JbKv(tr('محجوز', 'Held'), Jb.money(m.held, _cur), total: true, valueColor: Jb.ink),
+        if (o.isCash) _cashLine(o, total: true) else JbKv(tr('محجوز', 'Held'), Jb.money(m.held, _cur), total: true, valueColor: Jb.ink),
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
-          child: Text(tr('تدفع بس اللي يجيبه، والباقي يرجعلك.', 'You pay only what he brings; the rest comes back.'), style: Jb.t(11.5, c: Jb.sub)),
+          child: Text(
+              o.isCash
+                  ? tr('كاش: تدفع للكابتن عند الباب بس اللي جابه + التوصيل.', 'Cash: at the door you pay only what he brought + delivery.')
+                  : tr('تدفع بس اللي يجيبه، والباقي يرجعلك.', 'You pay only what he brings; the rest comes back.'),
+              style: Jb.t(11.5, c: Jb.sub)),
         ),
       ]),
     );
