@@ -54,6 +54,7 @@ class JibliStore {
     this.openNow = true,
     this.hours = '',
     this.badge = '',
+    this.goodsCap,
   });
 
   factory JibliStore.of(Map s) {
@@ -73,6 +74,7 @@ class JibliStore {
       openNow: h['open_now'] != false,
       hours: hours,
       badge: jbStr(s['badge']),
+      goodsCap: (jbNum(s['goods_cap']) ?? 0) > 0 ? jbNum(s['goods_cap']) : null,
     );
   }
 
@@ -88,6 +90,9 @@ class JibliStore {
   final bool openNow;
   final String hours;
   final String badge;
+
+  /// this store's own goods limit (the parts store 400); null = the country's
+  final num? goodsCap;
 }
 
 /// the last basket that found no captain (24 h): one tap books it again

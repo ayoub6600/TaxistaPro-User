@@ -141,7 +141,10 @@ class JibliCart extends ChangeNotifier {
   /// the goods, roughly (what the hold is built on)
   num get estimate => lines.fold<num>(0, (s, l) => s + l.unit(rules.offListPrice) * l.qty);
 
-  bool get overCap => estimate > rules.goodsCap;
+  /// the goods limit of this basket: the store's own, else the country's
+  num get cap => store?.goodsCap ?? rules.goodsCap;
+
+  bool get overCap => estimate > cap;
 
   List<Map<String, Object?>> items() => [for (final l in lines) l.body(mode)];
 }

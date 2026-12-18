@@ -189,8 +189,8 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
           if (q != null && _error != null) ...[const SizedBox(height: 10), JbNote(_error!, kind: JbNoteKind.error)],
           const SizedBox(height: 10),
           JbNote(
-            tr('بالمحفظة بس، ما فيش كاش. تدفع اللي جابه الكابتن بالضبط، والباقي يرجعلك أول ما تستلم. حد البضاعة ${Jb.money(widget.home.rules.goodsCap, _cur)} في البداية.',
-                'Wallet only, no cash. You pay exactly what the captain brought; the rest comes back when you receive it. Goods limit ${Jb.money(widget.home.rules.goodsCap, _cur)} for now.'),
+            tr('بالمحفظة بس، ما فيش كاش. تدفع اللي جابه الكابتن بالضبط، والباقي يرجعلك أول ما تستلم. حد البضاعة ${Jb.money(_cart.cap, _cur)} في البداية.',
+                'Wallet only, no cash. You pay exactly what the captain brought; the rest comes back when you receive it. Goods limit ${Jb.money(_cart.cap, _cur)} for now.'),
             kind: JbNoteKind.warn,
           ),
         ]),

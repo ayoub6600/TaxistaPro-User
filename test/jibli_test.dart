@@ -138,6 +138,22 @@ void main() {
       expect(near.items().single['source'], 'near', reason: 'in «أي محل قريب» every line is near');
     });
 
+    test('a store with its own goods limit (the parts store 400) uses it, the others the country\'s', () {
+      final h = _home();
+      addTearDown(JibliCart.forgetAll);
+      final parts = JibliStore.of({'id': 77, 'name': 'الرائدة لقطع غيار السيارات', 'goods_cap': 400});
+      expect(parts.goodsCap, 400);
+      final cart = JibliCart.of(mode: 'store', store: parts, rules: h.rules);
+      cart.addLine(JibliLine.free(name: 'بطارية 70 أمبير', estimate: 280));
+      expect(cart.cap, 400);
+      expect(cart.overCap, isFalse);
+      cart.addLine(JibliLine.free(name: 'إطار', estimate: 220));
+      expect(cart.overCap, isTrue);
+      final grocery = JibliStore.of({'id': 78, 'name': 'سوق منير', 'goods_cap': null});
+      expect(grocery.goodsCap, isNull);
+      expect(JibliCart.of(mode: 'store', store: grocery, rules: h.rules).cap, h.rules.goodsCap);
+    });
+
     test('Firebase: a new version re-reads, the shown one does not; a «جيب لي» push pokes its order', () async {
       final live = StreamController<Object?>();
       JibliLive.source = (_) => live.stream;

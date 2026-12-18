@@ -252,7 +252,7 @@ class JibliBasketBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cap = cart.rules.goodsCap;
+    final cap = cart.cap;
     final why = cart.overCap ? tr('حد البضاعة ${Jb.money(cap, currency)} في البداية. نقّص شوية.', 'The goods limit is ${Jb.money(cap, currency)} for now. Remove a little.') : blocked;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (why != null && !cart.isEmpty) ...[
