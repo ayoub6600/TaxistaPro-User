@@ -28,7 +28,7 @@ mixin _BookingConfirmationImmediateRequest
               'Content-Type': 'application/json',
             },
             body: jsonEncode(immediateOfferQuoteInput(fields)),
-          );
+          ).timeout(etaTimeout);
           if (response.statusCode != 200)
             throw const FormatException('ETA unavailable');
           final quotes = jsonDecode(response.body)['data'] as List;
@@ -86,7 +86,7 @@ mixin _BookingConfirmationImmediateRequest
                     'Authorization': 'Bearer ${bearerToken[0].token}',
                     'Content-Type': 'application/json',
                   },
-                  body: jsonEncode(etaInput));
+                  body: jsonEncode(etaInput)).timeout(etaTimeout);
           if (response.statusCode != 200) {
             tripError = languages[choosenLanguage]['text_something_went_wrong'];
             tripReqError = true;

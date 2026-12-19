@@ -106,6 +106,7 @@ import 'widgets/sos_sheet.dart';
 import 'widgets/trip_details_sheet.dart';
 
 import 'booking_confirmation/searching/nearby_driver_selection.dart';
+import 'booking_confirmation/searching/search_start_sheet.dart';
 import 'booking_confirmation/waiting/request_menu.dart';
 import 'booking_confirmation/waiting/waiting_screen.dart';
 import 'booking_confirmation/waiting/waiting_search.dart';

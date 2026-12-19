@@ -5,6 +5,45 @@ mixin _BookingConfirmationPendingRequest
         State<BookingConfirmation>,
         _BookingConfirmationController,
         _BookingConfirmationWaitingTurns {
+  /// the captains of today's search screen, for the assistant's card over every search screen (booked by voice)
+  final _voiceDrivers = ValueNotifier<List<NearbyDriverCandidate>>(const []);
+  String? _voiceRide; // the ride those captains are for
+
+  void _feedVoice(List<NearbyDriverCandidate> drivers) {
+    if (!VoiceCompanion.on) return;
+    String key(List<NearbyDriverCandidate> d) => d.map((x) => '${x.driverId}:${x.counterOffer}:${x.distance.round()}').join(',');
+    final ride = '${userRequestData['id']}';
+    if (ride == _voiceRide && key(drivers) == key(_voiceDrivers.value)) return;
+    _voiceRide = ride;
+    // after this frame: the card listens to it and is drawn in the same pass
+    WidgetsBinding.instance.addPostFrameCallback((_) => _voiceDrivers.value = drivers);
+  }
+
+  /// «احكي مع تاكسيستا» over the search screens, while a ride booked by voice is searched
+  Widget? buildVoiceCompanionLayer() {
+    final id = userRequestData['id'];
+    if (!VoiceCompanion.on || id == null || userRequestData['accepted_at'] != null || '${userRequestData['is_later']}' == '1') return null;
+    if (_voiceRide != '$id' && _voiceDrivers.value.isNotEmpty) {
+      // another ride: never the captains of the one before
+      _voiceRide = '$id';
+      WidgetsBinding.instance.addPostFrameCallback((_) => _voiceDrivers.value = const []);
+    }
+    return VoiceCompanionCard.layer(context, rideId: '$id', drivers: _voiceDrivers, onAccept: _acceptRegularCounterOffer, onCancel: _voiceCancel);
+  }
+
+  /// «نبي نلغي» (owner 2026-12-19): the same cancel as the sheet's button, with his answer to the fee
+  Future<String?> _voiceCancel(String reason, bool? compensate) async {
+    pendingCancelCompensate = compensate;
+    final result = await cancelRequestWithReason(reason);
+    if (!mounted) return result;
+    if (result == 'logout') {
+      navigateLogout();
+    } else {
+      setState(() {});
+    }
+    return result;
+  }
+
   Widget buildPendingRequestOverlay(Size media) {
     if (userRequestData['silent_search'] == true || userRequestData['next_driver'] is Map) {
       return Positioned(
@@ -814,11 +853,11 @@ mixin _BookingConfirmationPendingRequest
       counterOfferMetadata,
     );
 
+    // booked by voice: the assistant's card (over every search screen) reads these offers
+    _feedVoice(candidates);
     // «العروض والبحث» v2: the new screen for a negotiated ride, when the admin turned it on
-    // booked by voice: the assistant stays on this screen, reads the offers and accepts the one he says
-    Widget voice(Widget screen) => VoiceCompanionCard.over(screen, drivers: candidates, onAccept: _acceptRegularCounterOffer);
     if (OffersV2.activeFor(userRequestData, userDetails)) {
-      return voice(_OffersV2Overlay(
+      return _OffersV2Overlay(
         drivers: candidates,
         remainingSeconds: max(remaining, 0),
         isRtl: languageDirection == 'rtl',
@@ -826,10 +865,10 @@ mixin _BookingConfirmationPendingRequest
         onSupport: () => guardedPush(context, MaterialPageRoute(builder: (_) => const SupportPage())),
         onAcceptOffer: _acceptRegularCounterOffer,
         onCancel: _confirmAndCancelSearchingRequest,
-      ));
+      );
     }
 
-    return voice(_SearchingDriverOverlay(
+    return _SearchingDriverOverlay(
       drivers: candidates,
       fare: _resolveRideFare(userRequestData),
       originalFare: _resolveRideFare(userRequestData)?.value ?? 0,
@@ -845,7 +884,7 @@ mixin _BookingConfirmationPendingRequest
         );
       },
       onAcceptOffer: _acceptRegularCounterOffer,
-    ));
+    );
   }
 
   double _signupBonusAmountForCounterOffers(Map<dynamic, dynamic> request) {

@@ -27,8 +27,9 @@ abstract class VoiceEars {
   Future<bool> warm();
 
   /// One sentence: [onWords] with what is heard so far; the result is the whole sentence, or '' when
-  /// nothing was heard. Always completes.
-  Future<String> listen({required void Function(String words) onWords, VoiceListen mode = VoiceListen.sentence});
+  /// nothing was heard. Always completes. [onOthers]: the recogniser's other guesses for the same words, when
+  /// it has some (Apple gives several once a stretch of speech settles): «يا تاكسيستا» may be in one of them.
+  Future<String> listen({required void Function(String words) onWords, VoiceListen mode = VoiceListen.sentence, void Function(List<String> others)? onOthers});
 
   /// he finished: what was heard so far is the sentence
   Future<void> stop();
@@ -150,7 +151,7 @@ class PhoneEars implements VoiceEars {
   }
 
   @override
-  Future<String> listen({required void Function(String words) onWords, VoiceListen mode = VoiceListen.sentence}) async {
+  Future<String> listen({required void Function(String words) onWords, VoiceListen mode = VoiceListen.sentence, void Function(List<String> others)? onOthers}) async {
     await cancel();
     if (!_ready) return '';
     final sentence = _sentence = Completer<String>();
@@ -167,6 +168,9 @@ class PhoneEars implements VoiceEars {
             if (_sentence != sentence || sentence.isCompleted) return;
             _last = r.recognizedWords;
             onWords(_last);
+            if (onOthers != null && r.alternates.length > 1) {
+              onOthers([for (final a in r.alternates.skip(1)) a.recognizedWords]);
+            }
             if (r.finalResult) return _finish(sentence);
             if (wake || _last.trim().isEmpty) return;
             // he is talking: the sentence ends at his first real pause, without waiting for the recogniser

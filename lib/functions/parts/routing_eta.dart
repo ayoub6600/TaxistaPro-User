@@ -489,6 +489,25 @@ Future<void> refreshEtaPrices() async {
   }
 }
 
+/// The services of a quote become the screen's: the default one chosen (never a «قريبًا» service), or the one
+/// he said to «احكي مع تاكسيستا» a moment ago. True when there is one to book.
+bool takeEtaDetails(List data) {
+  etaDetails = data;
+  if (etaDetails.isEmpty) return false;
+  choosenVehicle = WomenRide.firstBookable(
+      etaDetails,
+      (etaDetails.where((element) => element['is_default'] == true).isNotEmpty)
+          ? etaDetails.indexWhere((element) => element['is_default'] == true)
+          : 0);
+  choosenVehicle = VoiceBooking.pick(etaDetails, choosenVehicle);
+  valueNotifierBook.incrementNotifier();
+  valueNotifierHome.incrementNotifier();
+  return true;
+}
+
+/// a quote that does not come is an error the rider can retry, never a screen that waits for ever
+const etaTimeout = Duration(seconds: 20);
+
 etaRequest({transport, outstation}) async {
   etaDetails.clear();
   dynamic result;
@@ -582,11 +601,10 @@ etaRequest({transport, outstation}) async {
                     'is_outstation': outstation,
                     ...etaPickupTime(),
                     ...etaPassengers(),
-                  }));
+                  })).timeout(etaTimeout);
 
     if (response.statusCode == 200) {
-      etaDetails = jsonDecode(response.body)['data'];
-      if (etaDetails.isEmpty) {
+      if (!takeEtaDetails(jsonDecode(response.body)['data'])) {
         serviceNotAvailable = true;
         debugPrint(
             'ETA returned no active vehicle types for the selected zone.');
@@ -594,18 +612,7 @@ etaRequest({transport, outstation}) async {
         valueNotifierHome.incrementNotifier();
         return false;
       }
-      choosenVehicle = WomenRide.firstBookable(
-          etaDetails,
-          (etaDetails
-                  .where((element) => element['is_default'] == true)
-                  .isNotEmpty)
-              ? etaDetails.indexWhere((element) => element['is_default'] == true)
-              : 0); // never a «قريبًا» service
-      // «نبي موتو» said to «احكي مع تاكسيستا» a moment ago: the screen opens on it (else nothing changes)
-      choosenVehicle = VoiceBooking.pick(etaDetails, choosenVehicle);
       result = true;
-      valueNotifierBook.incrementNotifier();
-      valueNotifierHome.incrementNotifier();
     } else if (response.statusCode == 401) {
       result = 'logout';
     } else {

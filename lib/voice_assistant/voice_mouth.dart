@@ -28,7 +28,7 @@ abstract class VoiceMouth {
 class ClipMouth implements VoiceMouth {
   ClipMouth({http.Client? client, Directory? folder})
       : _client = client ?? _shared,
-        _folder = folder ?? Directory('${Directory.systemTemp.path}/voice_clips');
+        _folder = folder ?? _defaultFolder;
 
   static final http.Client _shared = http.Client();
 
@@ -68,16 +68,28 @@ class ClipMouth implements VoiceMouth {
     }
   }
 
-  /// the clip's file on the phone, fetched once (null: play it from the network)
-  Future<File?> _file(String url) {
+  /// Fetches clips before any page plays them (the home screen warms the greeting, so «يا تاكسيستا» is answered
+  /// from the phone itself, owner 2026-12-19). No player is made for it.
+  static void warm(Iterable<String> urls) {
+    for (final u in urls) {
+      fileFor(u, _shared, _defaultFolder);
+    }
+  }
+
+  static Directory get _defaultFolder => Directory('${Directory.systemTemp.path}/voice_clips');
+
+  Future<File?> _file(String url) => fileFor(url, _client, _folder);
+
+  /// the clip's file on the phone, fetched once per run of the app (null: play it from the network)
+  static Future<File?> fileFor(String url, http.Client client, Directory folder) {
     final uri = Uri.tryParse(url);
     if (uri == null || !uri.hasScheme || !uri.scheme.startsWith('http')) return Future.value(null);
     return _files[url] ??= () async {
       try {
-        final file = File('${_folder.path}/${fileKey(url)}${_ext(uri.path)}');
-        final r = await _client.get(uri).timeout(fetchFor);
+        final file = File('${folder.path}/${fileKey(url)}${_ext(uri.path)}');
+        final r = await client.get(uri).timeout(fetchFor);
         if (r.statusCode != 200 || r.bodyBytes.isEmpty) throw StateError('clip ${r.statusCode}');
-        await _folder.create(recursive: true);
+        await folder.create(recursive: true);
         await file.writeAsBytes(r.bodyBytes, flush: true);
         return file;
       } catch (_) {

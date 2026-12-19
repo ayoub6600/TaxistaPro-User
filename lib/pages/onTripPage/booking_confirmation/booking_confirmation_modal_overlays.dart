@@ -11,18 +11,27 @@ mixin _BookingConfirmationModalOverlays
         _BookingConfirmationRequestHandler,
         _BookingConfirmationPendingRequest,
         _BookingConfirmationActiveRide {
-  /// the trip's details confirmed (his button, or a booking by voice): false when a place is one we do not go to
+  /// the trip's details confirmed (his button, or a booking by voice): false when a place is one we do not go to.
+  /// Owner 2026-12-19 (slow on a weak network): the places are checked while the prices are asked, no longer one
+  /// after the other; the prices (and a press by voice) still wait for the check's yes.
   Future<bool> _confirmTrip() async {
-    final pickups = addressList.where((e) => e.type == 'pickup');
-    if (!isOutStation && pickups.isNotEmpty) {
-      for (final drop in addressList.where((e) => e.type == 'drop')) {
-        if (!await destinationAllowed(context, pickups.first.latlng, drop.latlng)) return false;
+    final pickups = addressList.where((e) => e.type == 'pickup').toList();
+    final drops = addressList.where((e) => e.type == 'drop').toList();
+    Future<bool> check() async {
+      if (isOutStation || pickups.isEmpty) return true;
+      for (final drop in drops) {
+        if (!mounted || !await destinationAllowed(context, pickups.first.latlng, drop.latlng)) return false;
       }
+      return true;
     }
-    if (!mounted) return false;
-    await _confirmTripDetails();
-    return true;
+
+    final allowed = check();
+    await _confirmTripDetails(allowed: allowed);
+    return await allowed && mounted;
   }
+
+  /// one search sheet from the voice booking's start to the request sent: its radar goes on, never restarts
+  final _searchStart = GlobalKey();
 
   List<Widget> buildModalOverlays(Size media, Query fdb, GeoHasher geo) {
     // chosen by voice (owner 2026-12-15): the screen presses its own button once, with every check it has
@@ -41,7 +50,7 @@ mixin _BookingConfirmationModalOverlays
     }
     if (VoiceBooking.pressPending && !VoiceBooking.queued && ready()) {
       VoiceBooking.queued = true;
-      Future.delayed(const Duration(milliseconds: 700), () {
+      Future.delayed(const Duration(milliseconds: 250), () {
         VoiceBooking.queued = false;
         if (ready() && VoiceBooking.takePress()) {
           handleRideRequest(media, geo);
@@ -54,7 +63,9 @@ mixin _BookingConfirmationModalOverlays
       });
     }
     return [
-      if (VoiceBooking.covering) const Positioned.fill(child: VoiceBookingCover()),
+      // booked by voice: the trip's details and the prices are never seen; the search sheet is there at once
+      if (VoiceBooking.covering && !(isLoading && sendingRideRequest))
+        Positioned(top: 0, child: SearchStartSheet(key: _searchStart, rtl: languageDirection == 'rtl')),
       buildNoDriverOverlay(
         onRetry: () async {
           setState(() {
@@ -101,6 +112,8 @@ mixin _BookingConfirmationModalOverlays
           userRequestData['is_later'].toString() != '1' &&
           userRequestData['is_cancelled'].toString() != '1')
         Positioned.fill(child: FarCaptainsPanel(requestId: '${userRequestData['id']}')),
+      // booked by voice: the assistant stays over every search screen (offers, «نبي نلغي»)
+      if (buildVoiceCompanionLayer() case final voice?) voice,
       // accepted while the waiting screen was up: about 2 s of «قبل طلبك وجاي لك», then the captain's details
       if (_showWaitingAccepted)
         _buildWaitingAccepted(media)
@@ -494,20 +507,17 @@ mixin _BookingConfirmationModalOverlays
               // re-sending a booking whose answer never arrived: say so, and that it is safe
               child: ValueListenableBuilder<int>(
                 valueListenable: BookingSend.attempt,
-                builder: (context, attempt, _) => attempt < 2
-                    ? (sendingRideRequest
-                        ? Loading(
-                            quiet: true,
-                            message: languageDirection == 'rtl' ? 'نبحث لك عن كابتن…' : 'Finding you a captain…',
-                            submessage: languageDirection == 'rtl' ? 'نوصّل طلبك للكباتن القريبين منك' : 'Sending your request to the captains near you',
-                          )
-                        : const Loading())
-                    : Loading(
-                        message: languageDirection == 'rtl' ? 'الإنترنت ضعيف…' : 'Weak internet…',
-                        submessage: languageDirection == 'rtl'
-                            ? 'نعيد إرسال طلبك (المحاولة $attempt من ${BookingSend.attempts}). طلبك لن يتكرر ولن يضيع.'
-                            : 'Sending your booking again (try $attempt of ${BookingSend.attempts}). It will not be duplicated or lost.',
-                      ),
+                // the ride on its way: the search sheet at once over the map (owner 2026-12-19), the weak network said
+                builder: (context, attempt, _) => sendingRideRequest
+                    ? SearchStartSheet(key: _searchStart, attempt: attempt, attempts: BookingSend.attempts, rtl: languageDirection == 'rtl')
+                    : attempt < 2
+                        ? const Loading()
+                        : Loading(
+                            message: languageDirection == 'rtl' ? 'الإنترنت ضعيف…' : 'Weak internet…',
+                            submessage: languageDirection == 'rtl'
+                                ? 'نعيد إرسال طلبك (المحاولة $attempt من ${BookingSend.attempts}). طلبك لن يتكرر ولن يضيع.'
+                                : 'Sending your booking again (try $attempt of ${BookingSend.attempts}). It will not be duplicated or lost.',
+                          ),
               ),
             )
           : Container(),

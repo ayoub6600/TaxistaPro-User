@@ -11,6 +11,8 @@ import 'voice_apps.dart';
 import 'voice_assistant_api.dart';
 import 'voice_blind.dart';
 import 'voice_booking.dart';
+import 'voice_cancel.dart';
+import 'voice_companion.dart';
 import 'voice_ears.dart';
 import 'voice_finder.dart';
 import 'voice_mascot.dart';
@@ -86,6 +88,14 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       favourite: (order) => VoiceBooking.favourite(order),
       onBook: (order, choice, fav) {
         if (mounted) VoiceBooking.book(context, order, choice, fav: fav);
+      },
+      carry: (line) => unawaited(VoiceCompanion.carry(line)),
+      // «نبي نلغي» while a search runs: its screen opens with the assistant, which asks the fee and the reason
+      onCancelSearch: (words) {
+        if (!mounted || !VoiceCompanion.searching() || !VoiceCancel.wants(words)) return false;
+        VoiceCompanion.start(cancel: words);
+        VoiceBooking.openBooking(context);
+        return true;
       },
       onApp: (app) {
         if (mounted) VoiceApps.open(context, app);
@@ -418,6 +428,13 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
               onSubmitted: (v) => Navigator.of(ctx).pop(v),
               decoration: InputDecoration(hintText: 'يا تاكسيستا', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
             ),
+            // what his phone wrote for something like the name (owner 2026-12-19: so a call it missed can be told)
+            if (VoiceWake.missed.value != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('آخر حاجة سمعتها تشبه الاسم: «${VoiceWake.missed.value}»',
+                    key: const ValueKey('voice-wake-missed'), style: _font(12.5, FontWeight.w500, _muted)),
+              ),
             const SizedBox(height: 6),
             Row(children: [
               Expanded(

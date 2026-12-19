@@ -1461,7 +1461,8 @@ mixin _BookingConfirmationController
     addPickDropMarker();
   }
 
-  Future<void> _confirmTripDetails() async {
+  /// the trip's prices; [allowed]: the places' check running meanwhile, the prices are shown only after its yes
+  Future<void> _confirmTripDetails({Future<bool>? allowed}) async {
     if (isLoading) return;
     choosePets = false;
     chooseLuggages = false;
@@ -1485,14 +1486,31 @@ mixin _BookingConfirmationController
       );
     }
 
-    final result = widget.type == 1
-        ? await rentalEta()
-        : await etaRequest(outstation: isOutStation);
+    // booked by voice: the prices he just heard for this same trip, not a second quote
+    final heard = widget.type == null && !isOutStation ? VoiceBooking.takeQuote() : null;
+    final result = heard != null
+        ? takeEtaDetails(heard)
+        : widget.type == 1
+            ? await rentalEta()
+            : await etaRequest(outstation: isOutStation);
     if (!mounted) return;
     if (result == 'logout') {
       navigateLogout();
       return;
     }
+    if (allowed != null && !await allowed) {
+      // a place we do not go to: its own sheet said why; the trip's details stay as they were
+      if (!mounted) return;
+      VoiceBooking.want(null);
+      setState(() {
+        isLoading = false;
+        dropConfirmed = false;
+        serviceNotAvailable = false;
+        tripReqError = false;
+      });
+      return;
+    }
+    if (!mounted) return;
 
     setState(() {
       isLoading = false;

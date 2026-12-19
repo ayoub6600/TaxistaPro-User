@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../functions/calls/admin_call_controller.dart';
@@ -9,6 +10,7 @@ import 'voice_blind.dart';
 import 'voice_booking.dart';
 import 'voice_ears.dart';
 import 'voice_home_button.dart';
+import 'voice_session.dart' show VoiceHello;
 import 'voice_wake.dart';
 
 /// «احكي مع تاكسيستا» on the rider's home: the button, and (owner 2026-12-14) the hands-free call. When the
@@ -41,9 +43,13 @@ class VoiceHomeEntry extends StatefulWidget {
   /// the wait before the home starts listening
   static const breath = Duration(milliseconds: 600);
 
-  /// he only called: this long for his first word, then the assistant answers aloud (owner 2026-12-18:
-  /// «يا تاكسيستا» and nothing was heard back)
-  static const callWait = Duration(seconds: 3);
+  /// he only called («يا تاكسيستا», «نبي تاكسي»): this long without a new word and the assistant answers aloud,
+  /// from the clip already on the phone (owner 2026-12-19: «very fast»; was 3 s). Words that come sooner go on
+  /// as his first sentence.
+  static const callWait = Duration(milliseconds: 900);
+
+  /// «نبي تاكسي» and no more: a little longer, the place often comes after a breath («نبي تاكسي… للجامعة»)
+  static const wantWait = Duration(milliseconds: 1200);
 
   /// a session that ends at once (the recogniser would not start): the next try waits this long, twice as
   /// long each time up to [retryMost], and the first session that runs puts it back
@@ -87,7 +93,11 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
     VoiceBlind.on.addListener(_sync);
     _calls.addListener(_sync);
     unawaited(VoiceWake.load());
-    VoiceBlind.load().then((_) => _sync());
+    VoiceBlind.load().then((_) {
+      _sync();
+      // the greeting's clip comes to the phone now: the call is answered without a trip to the server
+      if (VoiceWake.on.value) unawaited(VoiceHello.warm());
+    });
     // prepared ahead for a rider who already allowed the microphone: his first press has nothing to wait for
     unawaited(_ears.warm());
   }
@@ -195,6 +205,38 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
     Timer? gap, pause;
     var before = 0; // the words of the utterances before this one
     var count = 0;
+    String? missed; // this utterance sounded like the name and called nobody
+
+    void onCall(VoiceWakeHit? hit) {
+      if (over == null) {
+        if (gen != _gen) return;
+        gap?.cancel();
+        gap = Timer(VoiceHomeEntry.gap, () {
+          before = count;
+          if (missed != null) unawaited(VoiceWake.noteMiss(missed!));
+          missed = null;
+        });
+        if (hit == null) return;
+        gap?.cancel();
+        missed = null;
+        over = _over = VoiceHandOver(hit.rest);
+        // he feels it the moment the call is heard, before the page is up
+        unawaited(HapticFeedback.lightImpact());
+        unawaited(_openPage(first: over));
+      } else if (hit != null) {
+        over!.words.value = hit.rest;
+      }
+      // from the call on, the sentence is over when he pauses; the call alone is answered at once
+      final rest = over!.words.value;
+      pause?.cancel();
+      final wait = rest.trim().isEmpty
+          ? VoiceHomeEntry.callWait
+          : VoiceWake.bare(rest)
+              ? VoiceHomeEntry.wantWait
+              : PhoneEars.pauseAfter(rest, blind: VoiceBlind.on.value);
+      pause = Timer(wait, () => unawaited(_ears.stop()));
+    }
+
     final all = await _ears.listen(
       mode: VoiceListen.wake,
       onWords: (said) {
@@ -202,31 +244,32 @@ class _VoiceHomeEntryState extends State<VoiceHomeEntry> with WidgetsBindingObse
         if (words.isNotEmpty) _heard = true;
         count = words.length;
         if (before > count) before = 0; // the recogniser wrote its text again
-        final hit = VoiceWake.match(words.skip(before).join(' '));
-        if (over == null) {
-          if (gen != _gen) return;
-          gap?.cancel();
-          gap = Timer(VoiceHomeEntry.gap, () => before = count);
-          if (hit == null) return;
-          gap?.cancel();
-          over = _over = VoiceHandOver(hit.rest);
-          unawaited(_openPage(first: over));
-        } else if (hit != null) {
-          over!.words.value = hit.rest;
+        final now = words.skip(before).join(' ');
+        final hit = VoiceWake.match(now);
+        if (hit == null && over == null) missed = VoiceWake.nearMiss(now) ?? missed;
+        onCall(hit);
+      },
+      // the recogniser's other guesses for the same stretch: the call may be in one of them
+      onOthers: (others) {
+        if (over != null || gen != _gen) return;
+        for (final o in others) {
+          final w = VoiceWake.words(o);
+          final hit = VoiceWake.match(w.skip(before > w.length ? 0 : before).join(' '));
+          if (hit != null) return onCall(hit);
         }
-        // from the call on, the sentence is over when he pauses; a rider who only called gets the time
-        // of a first word to say where he goes
-        pause?.cancel();
-        pause = Timer(over!.words.value.trim().isEmpty ? VoiceHomeEntry.callWait : PhoneEars.pauseAfter(over!.words.value, blind: VoiceBlind.on.value),
-            () => unawaited(_ears.stop()));
       },
     );
     gap?.cancel();
     pause?.cancel();
     final called = over;
-    if (called == null) return false;
+    if (called == null) {
+      if (missed != null) unawaited(VoiceWake.noteMiss(missed!));
+      return false;
+    }
     final hit = VoiceWake.match(VoiceWake.words(all).skip(before).join(' '));
-    called.finish(hit?.rest ?? called.words.value);
+    final rest = hit?.rest ?? called.words.value;
+    // «نبي تاكسي» alone is the call: the assistant greets him like after «يا تاكسيستا»
+    called.finish(VoiceWake.bare(rest) ? '' : rest);
     return true;
   }
 

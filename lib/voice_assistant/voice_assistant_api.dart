@@ -278,11 +278,15 @@ class VoiceAssistantApi {
   Future<VoiceAnswer> confirm(String session) => _post('confirm', {'session': session, 'auto': true});
 
   /// a sentence with numbers in the assistant's voice (owner 2026-12-17): «prices», «offers» ({price, km}) or «coming»;
-  /// the words, its recorded pieces in order (empty until the morning recording has them) and its fixed line
-  Future<VoiceReply?> said(String kind, {List<Map<String, Object?>> items = const [], int? minutes, String? currency}) async {
+  /// the words, its recorded pieces in order (empty until the morning recording has them) and its fixed line.
+  /// «line» with [key]: one of the server's fixed lines (owner 2026-12-19: the cancel by voice); null on an older server.
+  Future<VoiceReply?> said(String kind, {List<Map<String, Object?>> items = const [], int? minutes, String? currency, String? key}) async {
     try {
       final r = await _client
-          .post(_uri('say'), headers: _headers(), body: jsonEncode({'kind': kind, 'items': items, if (minutes != null) 'minutes': minutes, if (currency != null) 'currency': currency}))
+          .post(_uri('say'),
+              headers: _headers(),
+              body: jsonEncode(
+                  {'kind': kind, 'items': items, if (minutes != null) 'minutes': minutes, if (currency != null) 'currency': currency, if (key != null) 'key': key}))
           .timeout(const Duration(seconds: 5));
       if (r.statusCode != 200) return null;
       final d = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'];

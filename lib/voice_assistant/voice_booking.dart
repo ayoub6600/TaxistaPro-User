@@ -60,6 +60,22 @@ class VoiceBooking {
     _wanted = service;
     _wantedAt = service == null ? null : now();
     _confirmAt = _confirmedAt = null; // a booking by voice sets its own after this
+    if (service == null) _pressAt = null; // a refused place: no press later either
+  }
+
+  static ({String route, DateTime at, List details})? _quoted;
+
+  static String _route() =>
+      addressList.map((a) => '${a.type}:${a.latlng.latitude.toStringAsFixed(5)},${a.latlng.longitude.toStringAsFixed(5)}').join('|');
+
+  /// The prices the assistant just read him, for this same trip (one drop, under 90 s old): the booking screen
+  /// takes them instead of asking the server again (owner 2026-12-19: on a weak network that second quote was
+  /// the slow part after «تمام»). Once.
+  static List? takeQuote() {
+    final q = _quoted;
+    _quoted = null;
+    if (q == null || now().difference(q.at) > const Duration(seconds: 90) || q.route != _route()) return null;
+    return List.of(q.details);
   }
 
   static bool isMoto(Object? service) {
@@ -155,8 +171,10 @@ class VoiceBooking {
     if (order.service == 'parcel') return _parcelQuote(from, to);
     if (!(order.service == 'taxi' || order.service == 'moto')) return const [];
     HistoryAgain.fill(_place(from), _place(to), stops: [for (final s in order.stops) _place(s)]);
+    _quoted = null;
     final r = await etaRequest(outstation: false);
     if (r != true) return const [];
+    if (order.stops.isEmpty) _quoted = (route: _route(), at: now(), details: List.of(etaDetails));
     return choicesOf(etaDetails, moto: order.service == 'moto');
   }
 

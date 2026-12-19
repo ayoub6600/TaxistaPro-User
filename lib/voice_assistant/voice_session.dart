@@ -1,12 +1,64 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'voice_assistant_api.dart';
+import 'voice_blind.dart';
 import 'voice_ears.dart';
 import 'voice_mouth.dart';
 import 'voice_wake.dart';
+
+/// The greeting's clip from the last talk, kept on the phone (owner 2026-12-19: «يا تاكسيستا» must be answered at
+/// once, never after a trip to the server). The home warms the file; a bare call plays it while the server opens
+/// the conversation. The clip's link is signed for a day or two: an older one is not used.
+class VoiceHello {
+  VoiceHello._();
+
+  static const _pref = 'voice_hello_clip';
+  static const keepFor = Duration(hours: 30);
+
+  /// tests move the clock
+  static DateTime Function() now = DateTime.now;
+
+  /// fetches the clip to the phone (tests replace it)
+  static void Function(Iterable<String> urls) warmer = ClipMouth.warm;
+
+  static String _key() => VoiceBlind.on.value ? '${_pref}_blind' : _pref;
+
+  /// the greeting he hears next: its words and its clip (null: none kept, or too old)
+  static Future<({String say, String audio})?> load() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key());
+      final m = raw == null ? null : jsonDecode(raw);
+      if (m is! Map) return null;
+      final at = DateTime.tryParse('${m['at']}');
+      final say = '${m['say'] ?? ''}', audio = '${m['audio'] ?? ''}';
+      if (at == null || now().difference(at) > keepFor || say.isEmpty || !audio.startsWith('http')) return null;
+      return (say: say, audio: audio);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> keep(VoiceReply r) async {
+    final audio = r.audio;
+    if (r.stage != 'ask_to' || audio == null) return;
+    try {
+      await (await SharedPreferences.getInstance()).setString(_key(), jsonEncode({'say': r.say, 'audio': audio, 'at': now().toIso8601String()}));
+    } catch (_) {
+      // kept for this run only: the server's answer still has it
+    }
+  }
+
+  /// the home is listening for the call: the greeting's file comes to the phone now
+  static Future<void> warm() async {
+    final kept = await load();
+    if (kept != null) warmer([kept.audio]);
+  }
+}
 
 /// Where the talk stands on the phone.
 enum VoicePhase {
@@ -57,6 +109,8 @@ class VoiceSession extends ChangeNotifier {
     this.favourite,
     this.onBook,
     this.onApp,
+    this.carry,
+    this.onCancelSearch,
   }) {
     mouth.sounding.addListener(_sound);
   }
@@ -103,6 +157,13 @@ class VoiceSession extends ChangeNotifier {
 
   /// «قداش في محفظتي؟», «افتح مشاويري» (owner 2026-12-17): the page he named, once the line is said
   final void Function(String app)? onApp;
+
+  /// booked: «تمام، نبحثولك عن كابتن توا.» is said by someone else while the booking screen comes up at once
+  /// (owner 2026-12-19: the screens after booking were slow). Null: said here first, as before.
+  final void Function(VoiceReply line)? carry;
+
+  /// «نبي نلغي» while a search runs (owner 2026-12-19): the search screen takes it; true when it did
+  final bool Function(String words)? onCancelSearch;
 
   /// the line once booked (also the clip's words)
   static const booked = 'تمام، نبحثولك عن كابتن توا.';
@@ -231,6 +292,10 @@ class VoiceSession extends ChangeNotifier {
       first.words.addListener(live);
       _show(VoicePhase.listening);
       _hearing = true;
+      // only the call so far: the conversation is opened now, while he may still talk (owner 2026-12-19: fast)
+      var hello = VoiceWake.bare(first.words.value) ? _hello() : null;
+      String? opened;
+      unawaited(hello?.then((a) => opened = a.reply?.session));
       var rest = (await first.done).trim();
       first.words.removeListener(live);
       if (_stale(run)) return;
@@ -238,19 +303,24 @@ class VoiceSession extends ChangeNotifier {
       if (rest.length > maxWords) rest = rest.substring(0, maxWords);
       if (rest.isNotEmpty) {
         heard = rest;
-        return _send(rest, run); // no conversation yet: the server opens one for this sentence
+        // the conversation the greeting opened when it is already there, else the server opens one for it
+        _session = opened;
+        return _send(rest, run);
       }
-      // he called and said no more (the home gave him the time of a first word): the greeting aloud, then
-      // the microphone, as after any silent start
+      // he called and said no more: the greeting at once from the phone itself, the server's conversation meanwhile
       heard = '';
+      hello ??= _hello();
+      final kept = await VoiceHello.load();
+      if (_stale(run)) return;
+      if (kept != null) return _greetFrom(kept, hello, run);
       _show(VoicePhase.starting);
-      final answer = await api.hello(here());
+      final answer = await hello;
       if (_stale(run)) return;
       return _take(answer, run);
     }
 
     final talk = ++_talk;
-    final hello = api.hello(here());
+    final hello = _hello();
     // whoever sends the first sentence (the microphone, the keyboard) uses the conversation the greeting opened
     unawaited(hello.then((answer) {
       if (!_disposed && talk == _talk && _session == null && answer.reply != null) _session = answer.reply!.session;
@@ -283,6 +353,41 @@ class VoiceSession extends ChangeNotifier {
     if (!spoke) return _take(answer, run); // silent, or no microphone: the greeting aloud, then as usual
     _session = answer.reply!.session;
     await _send(words, run);
+  }
+
+  /// the server's greeting (a new conversation); its clip is kept for the next call
+  Future<VoiceAnswer> _hello() => api.hello(here()).then((a) {
+        final r = a.reply;
+        if (r != null) unawaited(VoiceHello.keep(r));
+        return a;
+      });
+
+  /// the greeting kept on the phone, said while the server opens the conversation; then he answers it
+  Future<void> _greetFrom(({String say, String audio}) kept, Future<VoiceAnswer> hello, int run) async {
+    say = kept.say;
+    note = null;
+    _talking = true;
+    _show(VoicePhase.speaking);
+    var played = false;
+    try {
+      played = await mouth.play(kept.audio);
+    } catch (_) {
+      played = false;
+    }
+    _talking = false;
+    if (_stale(run)) return;
+    if (!played) _show(VoicePhase.starting);
+    final answer = await hello;
+    if (_stale(run)) return;
+    final reply = answer.reply;
+    // not said (an old link), closed for him, the day's limit: the server's own answer, as usual
+    if (!played || reply == null || reply.stage != 'ask_to') return _take(answer, run);
+    _session = reply.session;
+    stage = reply.stage;
+    order = reply.order;
+    _finds = 0;
+    _asked = reply;
+    await _listen(run, auto: true);
   }
 
   Future<void> _take(VoiceAnswer answer, int run) async {
@@ -573,7 +678,15 @@ class VoiceSession extends ChangeNotifier {
     heard = '';
     note = null;
     say = booked;
-    await _speak(VoiceReply(session: _session ?? '', stage: 'booked', say: booked, audio: _bookedAudio), run);
+    final line = VoiceReply(session: _session ?? '', stage: 'booked', say: booked, audio: _bookedAudio);
+    final carry = this.carry;
+    if (carry != null && line.audio != null) {
+      _show(VoicePhase.done);
+      carry(line);
+      onBook?.call(order, c, favId);
+      return;
+    }
+    await _speak(line, run);
     if (_stale(run)) return;
     _show(VoicePhase.done);
     onBook?.call(order, c, favId);
@@ -603,6 +716,7 @@ class VoiceSession extends ChangeNotifier {
   }
 
   Future<void> _send(String text, int run) async {
+    if (onCancelSearch?.call(text) ?? false) return _show(VoicePhase.done);
     if ((stage == 'choose' && choices.isNotEmpty) || (stage == 'fav' && _chosen != null)) return _answer(text, run);
     _silent = 0;
     _show(VoicePhase.thinking);
