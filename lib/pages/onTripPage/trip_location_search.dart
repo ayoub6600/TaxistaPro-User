@@ -263,7 +263,7 @@ class _TripLocationSearchState extends State<TripLocationSearch> {
                 const SizedBox(height: 18),
                 Text(widget.copy?.asks[TripCopy.of(_role)] ?? (_role == TripPointRole.pickup
                     ? _copy('أين تريد أن يقابلك السائق؟', 'Where should your driver meet you?')
-                    : _copy('إلى أين تريد الذهاب؟', 'Where would you like to go?')),
+                    : _copy('وين ماشي؟', 'Where are you going?')),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 10),
                 TextField(

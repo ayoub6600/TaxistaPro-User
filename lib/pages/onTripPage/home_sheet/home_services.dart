@@ -34,7 +34,6 @@ class HomeServices {
 
   static const blue = Color(0xFF0873FF);
   static const teal = Color(0xFF0D9488);
-  static const orange = Color(0xFFEA580C);
   static const green = Color(0xFF16A34A);
   static const gold = Color(0xFFCA8A04);
   static const indigo = Color(0xFF4F46E5);
@@ -64,8 +63,8 @@ class HomeServices {
     String? deliveryName,
   }) {
     final freightName = _adminName(freight?.raw, rtl, 'نقل بضائع', 'Moving');
-    // «جيب لي» alone where parcels are closed: the same button carries its name
-    final parcelsName = deliveryName ?? _adminName(parcels?.raw, rtl, 'طرود', 'Parcels');
+    // «توصيل»: one button for parcels and «جيب لي», named by the server (`tile_name`) or «توصيل»
+    final parcelsName = (deliveryName ?? '').trim().isNotEmpty ? deliveryName!.trim() : ParcelHome.homeNameOf(parcels, rtl);
     final towName = _adminName(tow?.raw, rtl, 'ساحبة', 'Tow');
     return [
       HomeService(
@@ -81,7 +80,7 @@ class HomeServices {
         id: 'freight',
         label: freightName,
         icon: Icons.local_shipping_rounded,
-        color: orange,
+        color: sky,
         soon: onFreight == null,
         onTap: onFreight ?? () => onSoon(freightName),
       ),

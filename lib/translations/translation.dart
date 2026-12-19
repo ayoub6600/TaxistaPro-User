@@ -775,7 +775,7 @@ Map<String, dynamic> languages = {
     "text_choose_preference": "اختر التفضيلات",
     "text_recent_searches": "عمليات البحث الأخيرة",
     "text_map": "رسم خريطة",
-    "text_drop_loc": "إلى أين تريد الذهاب؟",
+    "text_drop_loc": "وين ماشي؟",
     "text_stop": "قف",
     "text_pickup_loc": "مكان مقابلة السائق",
     "text_search_no_results":

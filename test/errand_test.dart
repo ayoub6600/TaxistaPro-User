@@ -78,7 +78,8 @@ void main() {
     final c = _Calls();
     await t.pumpWidget(_page(c));
     await t.pumpAndSettle();
-    expect(find.text('طرد من مكان لمكان'), findsOneWidget);
+    expect(find.textContaining('زيد وقفات', findRichText: true), findsOneWidget, reason: 'a small link, not a second row');
+    await t.ensureVisible(find.byKey(const ValueKey('mode-errand')));
     await t.tap(find.byKey(const ValueKey('mode-errand')));
     await t.pumpAndSettle();
     expect(find.text('الوقفة 1'), findsOneWidget, reason: 'one empty stop to start');
@@ -284,7 +285,9 @@ void main() {
     expect(c.currency, 'LYD');
     expect(ErrandConfig.of(_home(null)), isNull);
     final bare = ErrandConfig({'enabled': true});
-    expect(bare.name, 'جيبلي حاجة');
+    expect(bare.name, 'مشوار بوقفات');
+    expect(ErrandConfig({'name': 'جيب لي حاجة'}).name, 'مشوار بوقفات', reason: '«جيب…» is «جيب لي»\'s name');
+    expect(ErrandConfig({'name': 'مشوار ومحطات'}).name, 'مشوار ومحطات');
     expect(bare.buyAllowed, isFalse);
   });
 }
