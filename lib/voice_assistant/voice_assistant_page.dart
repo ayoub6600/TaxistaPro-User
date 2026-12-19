@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../jibli/jibli_order_page.dart';
 import '../navigation/guarded_navigation.dart';
 import 'voice_apps.dart';
 import 'voice_assistant_api.dart';
@@ -15,6 +16,7 @@ import 'voice_cancel.dart';
 import 'voice_companion.dart';
 import 'voice_ears.dart';
 import 'voice_finder.dart';
+import 'voice_jibli.dart';
 import 'voice_mascot.dart';
 import 'voice_mouth.dart';
 import 'voice_session.dart';
@@ -53,6 +55,9 @@ class VoiceAssistantPage extends StatefulWidget {
 
   static Future<void> open(BuildContext context, {required LatLng? here, required LatLng near, VoiceHandOver? first}) =>
       guardedPush(context, MaterialPageRoute(builder: (_) => VoiceAssistantPage(here: here, near: near, first: first)));
+
+  /// «جيب لي» by voice: the order placed by the talk opens on its own page, the talk closes (tests replace it)
+  static void Function(BuildContext context, int orderId) openJibli = (context, id) => unawaited(JibliOrderPage.open(context, id, fresh: true));
 
   @override
   State<VoiceAssistantPage> createState() => _VoiceAssistantPageState();
@@ -99,6 +104,10 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       },
       onApp: (app) {
         if (mounted) VoiceApps.open(context, app);
+      },
+      // «راهم يجيبولك طلبك»: the «جيب لي» order placed by voice opens on its own page (owner 2026-12-19)
+      onJibli: (id) {
+        if (mounted) VoiceAssistantPage.openJibli(context, id);
       },
       announce: _announce,
       quiet: widget.quiet ?? _quiet,
@@ -258,10 +267,14 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                   const SizedBox(height: 14),
                   _saying(s),
                   if (s.note != null) ...[const SizedBox(height: 10), _note(s.note!)],
+                  if (s.jibli != null) ...[
+                    const SizedBox(height: 12),
+                    VoiceJibliPanel(view: s.jibli!, onPick: (type, id) => unawaited(s.pick(type, id)), enabled: !s.busy),
+                  ],
                   if (!s.order.empty) ...[const SizedBox(height: 12), VoiceRouteMap(order: s.order, captain: s.stage == 'fav' ? s.fav : null), const SizedBox(height: 10), _orderCard(s.order)],
                   if (s.heard.isNotEmpty) ...[const SizedBox(height: 12), _heard(s.heard)],
                   // his switch for the call from the home; the read-back stays alone on the page
-                  if (VoiceWake.supported() && !s.closed && s.order.empty) ...[const SizedBox(height: 14), _wakeCard()],
+                  if (VoiceWake.supported() && !s.closed && s.order.empty && s.jibli == null) ...[const SizedBox(height: 14), _wakeCard()],
                 ]),
               ),
             ),
@@ -311,7 +324,7 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: ring, width: 3)),
         // smaller once the order is on screen: the places and the two buttons need the room
-        child: VoiceMascot(talking: s.talking, happy: s.phase == VoicePhase.done, size: s.order.empty ? 176 : 128),
+        child: VoiceMascot(talking: s.talking, happy: s.phase == VoicePhase.done, size: s.order.empty && s.jibli == null ? 176 : 128),
       ),
     );
   }
@@ -533,7 +546,7 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
       VoicePhase.listening => 'نسمع فيك…',
       VoicePhase.thinking => s.looking ? 'ندوّر على المكان…' : 'لحظة…',
       VoicePhase.starting => 'لحظة…',
-      VoicePhase.done => s.say == VoiceSession.booked ? 'نطلبولك…' : 'نفتحولك في السعر…',
+      VoicePhase.done => s.stage == 'jibli_placed' ? 'نفتحولك الطلب…' : (s.say == VoiceSession.booked ? 'نطلبولك…' : 'نفتحولك في السعر…'),
       VoicePhase.failed => '',
       _ => s.micOk == false ? 'اكتب وابعث' : 'اضغط واحكي',
     };
@@ -569,6 +582,17 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
                 child: _wideButton('${c.name.replaceFirst('تاكسيستا ', '')} · ${c.price}',
                     spoken: c.name, key: ValueKey('voice-choice-${c.key}'), filled: i == 0, onTap: () => s.choose(c)),
               ),
+            ],
+          ]),
+          const SizedBox(height: 14),
+        ],
+        // «جيب لي» by voice: one tap answers the question, the same words as saying it
+        if (_jibliButtons(s) case (final String yes, final String yesWords, final String no, final String noWords)) ...[
+          Row(children: [
+            Expanded(child: _wideButton(yes, spoken: yesWords, key: ValueKey('voice-jibli-yes-${s.stage}'), filled: true, onTap: () => s.type(yesWords))),
+            if (no.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              Expanded(child: _wideButton(no, key: ValueKey('voice-jibli-no-${s.stage}'), filled: false, onTap: () => s.type(noWords))),
             ],
           ]),
           const SizedBox(height: 14),
@@ -631,6 +655,20 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
         ExcludeSemantics(child: SizedBox(height: 22, child: Text(status, style: _font(14, FontWeight.w700, listening ? _blue : _muted, height: 1.2)))),
       ]),
     );
+  }
+
+  /// (first label, its words, second label, its words) for the «جيب لي» question on screen, or null
+  static (String, String, String, String)? _jibliButtons(VoiceSession s) {
+    if (s.jibli == null || s.busy || s.phase == VoicePhase.failed) return null;
+    return switch (s.stage) {
+      'jibli_confirm' => ('نأكدوا ✅', 'نأكدوا', 'لا، نبدّل', 'لا'),
+      'jibli_pay' => ('من المحفظة', 'من المحفظة', 'كاش للكابتن', 'كاش'),
+      'jibli_pay_cash' => ('ايوا، كاش', 'كاش', 'لا', 'لا'),
+      'jibli_drop' => ('لمكاني 📍', 'لمكاني', 'للحوش 🏠', 'للحوش'),
+      'jibli_free' => ('ايوا، اكتبها', 'ايوا', 'لا', 'لا'),
+      'jibli_more' when s.jibli!.basket.isNotEmpty => ('خلاص، كمّل', 'خلاص', '', ''),
+      _ => null,
+    };
   }
 
   Widget _mic(VoiceSession s, bool listening, bool busy) {

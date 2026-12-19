@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'voice_assistant_api.dart';
 import 'voice_blind.dart';
 import 'voice_ears.dart';
+import 'voice_jibli.dart';
 import 'voice_mouth.dart';
 import 'voice_wake.dart';
 
@@ -109,6 +110,7 @@ class VoiceSession extends ChangeNotifier {
     this.favourite,
     this.onBook,
     this.onApp,
+    this.onJibli,
     this.carry,
     this.onCancelSearch,
   }) {
@@ -157,6 +159,9 @@ class VoiceSession extends ChangeNotifier {
 
   /// «قداش في محفظتي؟», «افتح مشاويري» (owner 2026-12-17): the page he named, once the line is said
   final void Function(String app)? onApp;
+
+  /// «راهم يجيبولك طلبك»: the «جيب لي» order placed by voice; the page opens it
+  final void Function(int orderId)? onJibli;
 
   /// booked: «تمام، نبحثولك عن كابتن توا.» is said by someone else while the booking screen comes up at once
   /// (owner 2026-12-19: the screens after booking were slow). Null: said here first, as before.
@@ -208,6 +213,12 @@ class VoiceSession extends ChangeNotifier {
   /// the server's stage of the last answer
   String stage = '';
   VoiceOrder order = const VoiceOrder();
+
+  /// the «جيب لي» basket on screen (owner 2026-12-19); null: none
+  VoiceJibliView? jibli;
+
+  /// «نأكدوا الطلب؟» of a basket: answered by words (the server places the order itself)
+  bool get jibliYes => stage == 'jibli_confirm' && !busy && phase != VoicePhase.failed;
 
   /// null until the phone was asked for the microphone
   bool? micOk;
@@ -277,6 +288,7 @@ class VoiceSession extends ChangeNotifier {
     _talking = false;
     stage = 'ask_to';
     order = const VoiceOrder();
+    jibli = null;
     say = greeting;
 
     if (first != null) {
@@ -396,6 +408,7 @@ class VoiceSession extends ChangeNotifier {
     _session = reply.session;
     stage = reply.stage;
     order = reply.order;
+    if (reply.jibli != null || reply.stage != 'find') jibli = reply.jibli;
 
     if (reply.stage == 'find' && reply.findQuery != null) {
       if (++_finds > maxFinds) return _fail(false);
@@ -438,6 +451,13 @@ class VoiceSession extends ChangeNotifier {
       _show(VoicePhase.done);
       final app = reply.app;
       if (app != null) onApp?.call(app);
+      return;
+    }
+    if (reply.stage == 'jibli_placed') {
+      _asked = null;
+      _show(VoicePhase.done);
+      final id = reply.jibli?.orderId;
+      if (id != null) onJibli?.call(id);
       return;
     }
     _asked = reply;
@@ -773,6 +793,22 @@ class VoiceSession extends ChangeNotifier {
     await Future.wait([ears.cancel(), mouth.stop()]);
     if (_stale(run)) return;
     final answer = await api.confirm(session);
+    if (_stale(run)) return;
+    await _take(answer, run);
+  }
+
+  /// a tap on a «جيب لي» card: the same as saying it
+  Future<void> pick(String type, int id) async {
+    final session = _session;
+    if (jibli == null || session == null || busy || closed) return;
+    final run = ++_run;
+    _talking = false;
+    _hearing = false;
+    _silent = 0;
+    _show(VoicePhase.thinking);
+    await Future.wait([ears.cancel(), mouth.stop()]);
+    if (_stale(run)) return;
+    final answer = await api.pick(session, type, id, here());
     if (_stale(run)) return;
     await _take(answer, run);
   }

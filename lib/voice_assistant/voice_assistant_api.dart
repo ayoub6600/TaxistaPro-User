@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../functions/functions.dart' show bearerToken, url;
 import 'voice_blind.dart';
+import 'voice_jibli.dart';
 
 /// One end of the order the assistant has understood so far.
 class VoicePlace {
@@ -79,7 +80,8 @@ class VoiceReply {
       this.order = const VoiceOrder(),
       this.findSlot,
       this.findQuery,
-      this.app});
+      this.app,
+      this.jibli});
 
   final String session;
 
@@ -110,6 +112,9 @@ class VoiceReply {
   /// stage app: the page he asked for (wallet, history, support, settings, profile, notifications)
   final String? app;
 
+  /// «جيب لي» by voice (owner 2026-12-19): what the screen shows while a basket is filled; null: no basket
+  final VoiceJibliView? jibli;
+
   static VoiceReply? parse(Object? v) {
     if (v is! Map || '${v['session'] ?? ''}'.isEmpty || '${v['stage'] ?? ''}'.isEmpty) return null;
     final find = v['find'];
@@ -133,6 +138,7 @@ class VoiceReply {
       findSlot: find is Map ? '${find['slot'] ?? ''}' : null,
       findQuery: find is Map && '${find['query'] ?? ''}'.trim().isNotEmpty ? '${find['query']}'.trim() : null,
       app: '${v['app'] ?? ''}'.isEmpty ? null : '${v['app']}',
+      jibli: VoiceJibliView.parse(v['jibli']),
     );
   }
 }
@@ -251,7 +257,11 @@ class VoiceAssistantApi {
 
   /// what the phone heard, or what the rider typed
   Future<VoiceAnswer> turn(String? session, String text, LatLng? at) =>
-      _post('turn', {if (session != null) 'session': session, 'text': text, 'auto': true, 'apps': true, ..._at(at)});
+      _post('turn', {if (session != null) 'session': session, 'text': text, 'auto': true, 'apps': true, 'jibli': true, ..._at(at)});
+
+  /// a tap on a «جيب لي» card: a kind, a store, an item, or «مكان ثاني» (never counted as a sentence)
+  Future<VoiceAnswer> pick(String session, String type, int id, LatLng? at) =>
+      _post('turn', {'session': session, 'pick': {'type': type, 'id': id}, 'auto': true, 'apps': true, 'jibli': true, ..._at(at)});
 
   /// the place the phone found for the server's «find» ([place] null: nothing found)
   Future<VoiceAnswer> found(String session, String query, VoiceFound? place, LatLng? at) => _post('turn', {
