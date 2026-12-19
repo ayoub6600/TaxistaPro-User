@@ -8,6 +8,7 @@ import '../../search_rounds/search_rounds.dart';
 import '../../women/women_soon.dart';
 import '../../trips/destination_change.dart';
 import '../../trips/taxi_meter.dart';
+import '../../passengers/passengers_ask_card.dart';
 import '../../trips/mid_stops.dart';
 import '../../trips/open_steps.dart';
 import '../../trips/in_trip_wait_pill.dart';

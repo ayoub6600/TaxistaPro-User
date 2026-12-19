@@ -366,7 +366,8 @@ Future<void> initMessaging() async {
       DestinationChangeState.reload('${userRequestData['id']}');
     }
     // «🚕 عداد تاكسيستا»: «الكابتن يبي يخليها بالعداد» comes with the ride (owner 2026-12-11)
-    if (message.data['push_type'].toString() == 'ride_meter' && userRequestData.isNotEmpty) {
+    if ((message.data['push_type'].toString() == 'ride_meter' || message.data['push_type'].toString() == 'passengers_change') && userRequestData.isNotEmpty) {
+      // «عدد الركاب» (owner 2026-12-19): the captain's count comes with the ride too
       unawaited(refreshUserRequestState());
     }
     // «وقفة في النص» / «رحلة مفتوحة»: the stop card, the next place, the long-ride note come with the ride
@@ -454,7 +455,8 @@ Future<void> initMessaging() async {
       DestinationChangeState.reload('${userRequestData['id']}');
     }
     // «🚕 عداد تاكسيستا»: «الكابتن يبي يخليها بالعداد» comes with the ride (owner 2026-12-11)
-    if (message.data['push_type'].toString() == 'ride_meter' && userRequestData.isNotEmpty) {
+    if ((message.data['push_type'].toString() == 'ride_meter' || message.data['push_type'].toString() == 'passengers_change') && userRequestData.isNotEmpty) {
+      // «عدد الركاب» (owner 2026-12-19): the captain's count comes with the ride too
       unawaited(refreshUserRequestState());
     }
     // «وقفة في النص» / «رحلة مفتوحة»: the stop card, the next place, the long-ride note come with the ride

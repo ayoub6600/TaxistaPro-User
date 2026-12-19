@@ -112,6 +112,15 @@ mixin _BookingConfirmationModalOverlays
                   ),
           ),
         ),
+      // «عدد الركاب»: «الكابتن يقول إنكم 5 أنفار · يزيد 4 دينار · موافق؟» (owner 2026-12-19, same place)
+      if (userRequestData.isNotEmpty && PassengersAskCard.shows(userRequestData))
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 70,
+          left: 16,
+          right: 16,
+          child: PassengersAskCard(
+              key: ValueKey('passengers-ask-${userRequestData['passengers_change']?['id']}'), ride: userRequestData, onAnswered: () => refreshUserRequestState()),
+        ),
       // «🚕 عداد تاكسيستا»: «الكابتن يبي يخليها بالعداد», the rider answers with one tap (owner 2026-12-11)
       if (userRequestData.isNotEmpty && MeterAskCard.shows(userRequestData))
         Positioned(
