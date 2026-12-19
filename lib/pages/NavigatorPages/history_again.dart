@@ -1,76 +1,133 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../functions/freight_api.dart';
 import '../../functions/functions.dart' show AddressList, ismulitipleride, polyList, userDetails, userRequestData;
-import '../../functions/intercity_api.dart' show IcPlace;
+import '../../functions/intercity_api.dart';
 import '../../functions/parcel_api.dart';
-import '../../functions/service_kind.dart';
-import '../../functions/tr.dart';
+import '../../functions/tow_api.dart';
+import '../../history/history_entry.dart';
+import '../../jibli/jibli_again.dart';
+import '../../jibli/jibli_api.dart';
+import '../../jibli/jibli_models.dart';
+import '../freight/freight_page.dart';
+import '../intercity/intercity_flow.dart';
 import '../onTripPage/booking_confirmation.dart';
 import '../onTripPage/map_page.dart' show addressList, choosenTransportType;
 import '../parcels/parcel_page.dart';
+import '../tow/tow_page.dart';
 
-/// «🔁 اطلبها مرة ثانية» from the trip history (owner 2026-11-19): a parcel opens the parcels page
-/// filled (both places, the receiver, the size); a ride opens the booking with the same pickup and
-/// destination, the way the home screen books a chosen destination. The time, the car and the price
-/// are chosen again there; stops of the old ride are not carried over.
+/// What «اطلبه مرة ثانية» opens, filled from the old order (board F answer 23): the same places and the same
+/// kind; the price is worked out again there.
+class HistoryAgainPlan {
+  const HistoryAgainPlan(this.kind, {this.pick, this.drop, this.fill = const {}, this.jibliId});
+
+  final HistoryAgainKind kind;
+  final IcPlace? pick;
+  final IcPlace? drop;
+
+  /// what the page keeps: the receiver and size of a parcel, a tow's condition and car, a move's vehicle and load
+  final Map<String, String> fill;
+  final int? jibliId;
+}
+
+/// «اطلبه مرة ثانية» from «سجل المشاوير» (and the order's details page): a ride books the same pickup and
+/// destination; a parcel, a tow, a move or a trip between cities opens its page filled; «جيب لي» refills the
+/// same basket at today's prices, or searches again for a basket nobody took.
 class HistoryAgain {
-  static double? _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+  static const busyText = 'عندك طلب ماشي توّا. كمّله أو ألغيه الأول.';
 
-  static IcPlace? _place(Map ride, String side) {
-    final lat = _n(ride['${side}_lat']), lng = _n(ride['${side}_lng']);
-    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
-    return IcPlace(lat, lng, '${ride['${side}_address'] ?? ''}');
+  static IcPlace? _ic(({double lat, double lng, String address})? p) => p == null ? null : IcPlace(p.lat, p.lng, p.address);
+
+  static IcPlace? pick(Map ride) => _ic(HistoryEntry.of(ride).pick);
+  static IcPlace? drop(Map ride) => _ic(HistoryEntry.of(ride).drop);
+
+  static bool can(Map ride) => HistoryEntry.of(ride).again != null;
+
+  static HistoryAgainPlan? plan(HistoryEntry e) {
+    final k = e.again;
+    if (k == null) return null;
+    String s(Map? m, String key) => '${m?[key] ?? ''}'.trim() == 'null' ? '' : '${m?[key] ?? ''}'.trim();
+    Map? block(String key) => e.raw[key] is Map ? e.raw[key] as Map : null;
+    final fill = switch (k) {
+      HistoryAgainKind.parcel => {
+          'receiver_name': s(block('parcel'), 'receiver_name'),
+          'receiver_phone': s(block('parcel'), 'receiver_phone'),
+          'size': s(block('parcel'), 'size'),
+        },
+      HistoryAgainKind.tow => {'condition': s(block('tow'), 'condition'), 'car': s(block('tow'), 'car_type')},
+      HistoryAgainKind.freight => {'vehicle': s(block('freight'), 'class'), 'category': s(block('freight'), 'category')},
+      _ => <String, String>{},
+    }
+      ..removeWhere((_, v) => v.isEmpty);
+    return HistoryAgainPlan(k, pick: _ic(e.pick), drop: _ic(e.drop), fill: fill, jibliId: e.jibliId);
   }
 
-  static IcPlace? pick(Map ride) => _place(ride, 'pick');
-  static IcPlace? drop(Map ride) => _place(ride, 'drop');
+  /// a ride, parcel or order still running (the old order is the one on screen)
+  static bool Function() busy = () => userRequestData.isNotEmpty && userRequestData['is_completed'] != 1 && userRequestData['is_cancelled'] != 1;
 
-  /// only a parcel or an ordinary ride with both places (not a rental, not a trip between cities, a
-  /// tow or a freight: those have their own pages and questions)
-  static bool can(Map ride) {
-    final k = ServiceKind.of(ride);
-    if (!k.isParcel && !k.isRide) return false;
-    if (ride['is_rental'] == true || ride['is_rental'] == 1) return false;
-    return pick(ride) != null && drop(ride) != null;
-  }
+  /// tests replace what opens
+  static Future<void> Function(BuildContext context, HistoryAgainPlan plan)? run;
 
   static Future<void> open(BuildContext context, Map ride) async {
-    if (!can(ride)) return;
-    if (userRequestData.isNotEmpty && userRequestData['is_completed'] != 1 && userRequestData['is_cancelled'] != 1) {
-      _say(context, tr('عندك طلب شغّال الآن. كمّله أو ألغيه الأول.', 'You have a request running now. Finish or cancel it first.'));
-      return;
+    final p = plan(HistoryEntry.of(ride));
+    if (p == null) return;
+    if (busy()) return _say(context, busyText);
+    if (run != null) return run!(context, p);
+    switch (p.kind) {
+      case HistoryAgainKind.ride:
+        return _ride(context, p);
+      case HistoryAgainKind.parcel:
+        return _parcel(context, p);
+      case HistoryAgainKind.intercity:
+        await IntercityApi.refresh(p.pick!.lat, p.pick!.lng);
+        if (!context.mounted) return;
+        final home = IntercityApi.notifier.value;
+        if (home == null || !home.enabled) return _say(context, _later);
+        return IntercityFlow.start(context, home: home, pick: p.pick!, drop: p.drop);
+      case HistoryAgainKind.tow:
+        if (TowApi.notifier.value == null) await TowApi.refresh(p.pick!.lat, p.pick!.lng);
+        if (!context.mounted) return;
+        final home = TowApi.notifier.value;
+        if (home == null) return _say(context, _later);
+        return TowPage.open(context, home: home, pick: p.pick!, drop: p.drop, condition: p.fill['condition'], car: p.fill['car']);
+      case HistoryAgainKind.freight:
+        if (FreightApi.notifier.value == null) await FreightApi.refresh(p.pick!.lat, p.pick!.lng);
+        if (!context.mounted) return;
+        final home = FreightApi.notifier.value;
+        if (home == null) return _say(context, _later);
+        return FreightPage.open(context, home: home, pick: p.pick!, drop: p.drop, vehicle: p.fill['vehicle'], category: p.fill['category']);
+      case HistoryAgainKind.jibli:
+        final a = await JibliApi.instance.show(p.jibliId!);
+        if (!context.mounted) return;
+        if (!a.ok) return _say(context, a.message);
+        return JibliAgain.open(context, JibliOrder.of(a.data));
     }
-    if (ServiceKind.of(ride).isParcel) return _parcel(context, ride);
-    _ride(context, ride);
   }
 
-  static void _say(BuildContext context, String text) =>
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text, textDirection: appRtl ? TextDirection.rtl : TextDirection.ltr)));
+  static const _later = 'ما قدرناش نفتحوها توّا، جرّب بعد شوية.';
 
-  static Future<void> _parcel(BuildContext context, Map ride) async {
-    final p = pick(ride)!, d = drop(ride)!;
-    if (ParcelApi.notifier.value == null) await ParcelApi.refresh(p.lat, p.lng);
+  static void _say(BuildContext context, String text) =>
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text, textDirection: TextDirection.rtl)));
+
+  static Future<void> _parcel(BuildContext context, HistoryAgainPlan p) async {
+    if (ParcelApi.notifier.value == null) await ParcelApi.refresh(p.pick!.lat, p.pick!.lng);
     if (!context.mounted) return;
     final home = ParcelApi.notifier.value;
-    if (home == null) {
-      _say(context, tr('ما قدرناش نفتح التوصيل الآن، جرّب بعد شوية.', 'We could not open delivery now, try again shortly.'));
-      return;
-    }
-    final parcel = ride['parcel'] is Map ? ride['parcel'] as Map : const {};
+    if (home == null) return _say(context, _later);
     await ParcelPage.open(context,
         home: home,
-        pick: p,
+        pick: p.pick!,
         pickIsHere: false,
-        drop: d,
-        receiverName: '${parcel['receiver_name'] ?? ''}'.trim().isEmpty ? null : '${parcel['receiver_name']}'.trim(),
-        receiverPhone: '${parcel['receiver_phone'] ?? ''}'.trim().isEmpty ? null : '${parcel['receiver_phone']}'.trim(),
-        size: parcel['size'] is String ? parcel['size'] as String : null);
+        drop: p.drop,
+        receiverName: p.fill['receiver_name'],
+        receiverPhone: p.fill['receiver_phone'],
+        size: p.fill['size']);
   }
 
   /// the same globals the home screen fills before it opens the booking (map_destination_state.dart)
-  static void _ride(BuildContext context, Map ride) {
-    final p = pick(ride)!, d = drop(ride)!;
+  static void _ride(BuildContext context, HistoryAgainPlan plan) {
+    final p = plan.pick!, d = plan.drop!;
     addressList
       ..clear()
       ..add(AddressList(

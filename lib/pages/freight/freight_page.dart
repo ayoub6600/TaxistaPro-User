@@ -21,10 +21,15 @@ import '../parcels/parcel_map.dart';
 /// workers, when (now, in an hour…), what moves with optional photos, the floors, and his price — the
 /// owners of that vehicle accept it or send their offer.
 class FreightPage extends StatefulWidget {
-  const FreightPage({super.key, required this.home, required this.pick, this.send, this.quotes, this.pickPlace, this.map});
+  const FreightPage({super.key, required this.home, required this.pick, this.drop, this.vehicle, this.category, this.send, this.quotes, this.pickPlace, this.map});
 
   final FreightHome home;
   final IcPlace pick;
+
+  /// «اطلبه مرة ثانية» (board F): the old drop, vehicle and load, when the city still offers them
+  final IcPlace? drop;
+  final String? vehicle;
+  final String? category;
 
   /// tests replace the network and the map
   final Future<IntercityResult> Function(Map<String, Object?> body)? send;
@@ -32,12 +37,12 @@ class FreightPage extends StatefulWidget {
   final Future<IcPlace?> Function(TripPointRole role)? pickPlace;
   final Widget Function(IcPlace pick, IcPlace? drop)? map;
 
-  static Future<void> open(BuildContext context, {required FreightHome home, required IcPlace pick}) {
+  static Future<void> open(BuildContext context, {required FreightHome home, required IcPlace pick, IcPlace? drop, String? vehicle, String? category}) {
     if (!home.enabled) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr('${FreightHome.homeNameOf(FreightApi.notifier.value, true)} مش متاح في مدينتك حاليًا.', '${FreightHome.homeNameOf(FreightApi.notifier.value, false)} is not available in your city yet.'), textDirection: (appRtl ? TextDirection.rtl : TextDirection.ltr))));
       return Future.value();
     }
-    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => FreightPage(home: home, pick: pick)));
+    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => FreightPage(home: home, pick: pick, drop: drop, vehicle: vehicle, category: category)));
   }
 
   static const icons = {'pickup': '🛻', 'van': '🚚', 'truck': '🚛'};
@@ -53,17 +58,17 @@ class _When {
 }
 
 class _FreightPageState extends State<FreightPage> {
-  String? _category;
+  late String? _category = widget.home.categories.any((c) => c.$1 == widget.category) ? widget.category : null;
   final _items = TextEditingController();
   final List<File> _photos = [];
-  late String? _class = widget.home.defaultClass;
+  late String? _class = widget.home.classes.any((c) => c.key == widget.vehicle) ? widget.vehicle : widget.home.defaultClass;
   int _workers = 0;
   int _pickFloor = 0;
   bool _pickLift = false;
   int _dropFloor = 0;
   bool _dropLift = false;
   late IcPlace _pick = widget.pick;
-  IcPlace? _drop;
+  late IcPlace? _drop = widget.drop;
   int _when = 0;
   DateTime? _custom;
   Map<String, FreightQuote> _quotes = const {};
@@ -83,6 +88,12 @@ class _FreightPageState extends State<FreightPage> {
     _When(tr('بعد ساعتين', 'In two hours'), () => DateTime.now().add(const Duration(hours: 2))),
     _When(tr('بكرة 9 الصبح', 'Tomorrow 9 am'), () => _day(1, 9)),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_drop != null) WidgetsBinding.instance.addPostFrameCallback((_) => _requote());
+  }
 
   @override
   void dispose() {

@@ -3,12 +3,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../functions/service_kind.dart';
 import '../../functions/tr.dart';
+import '../../history/history_entry.dart';
 import 'history_again.dart';
 
 TextStyle _t(double s, {FontWeight w = FontWeight.w700, Color c = const Color(0xff102A56)}) =>
     GoogleFonts.cairo(fontSize: s, fontWeight: w, color: c, height: 1.4);
 
-/// The trip's kind on its history card: «📦 طرد لـأحمد», «🚛 ونش», «🚕 رحلة», each in its own colour.
+/// The order's kind on its details page: «📦 طرد لـأحمد», «🚛 ساحبة», «🚕 مشوار», each in its own colour.
 class HistoryServiceTitle extends StatelessWidget {
   const HistoryServiceTitle({super.key, required this.ride});
 
@@ -27,7 +28,7 @@ class HistoryServiceTitle extends StatelessWidget {
   }
 }
 
-/// the history card's first line under the status: the kind, and «اطلبها مرة ثانية» when it can be
+/// the details page's first line under the status: the kind, and «اطلبه مرة ثانية» when it can be
 class HistoryServiceHeader extends StatelessWidget {
   const HistoryServiceHeader({super.key, required this.ride, this.onAgain});
 
@@ -45,7 +46,7 @@ class HistoryServiceHeader extends StatelessWidget {
       );
 }
 
-/// «🔁 اطلبها مرة ثانية»: a parcel or an ordinary ride with both places
+/// «اطلبه مرة ثانية» (or «جرّب تاني» for a «جيب لي» basket nobody took): every service that can be ordered again
 class HistoryAgainButton extends StatelessWidget {
   const HistoryAgainButton({super.key, required this.ride, this.onAgain});
 
@@ -56,19 +57,19 @@ class HistoryAgainButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!HistoryAgain.can(ride)) return const SizedBox.shrink();
-    final k = ServiceKind.of(ride);
+    final e = HistoryEntry.of(ride);
+    if (e.again == null) return const SizedBox.shrink();
     return TextButton.icon(
       key: const ValueKey('history-again'),
       onPressed: onAgain ?? () => HistoryAgain.open(context, ride),
       style: TextButton.styleFrom(
-        foregroundColor: k.color,
-        backgroundColor: k.color.withValues(alpha: .08),
+        foregroundColor: e.color,
+        backgroundColor: e.color.withValues(alpha: .08),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      icon: const Text('🔁', style: TextStyle(fontSize: 14)),
-      label: Text(tr('اطلبها مرة ثانية', 'Book it again'), style: _t(13.5, w: FontWeight.w900, c: k.color)),
+      icon: const Icon(Icons.replay_outlined, size: 17),
+      label: Text(e.againLabel, style: _t(13.5, w: FontWeight.w900, c: e.color)),
     );
   }
 }

@@ -655,7 +655,11 @@ class _TransferPageState extends State<TransferPage> {
       if (left != null) _left(left),
       if (matches.isNotEmpty) _matches(matches),
       if (_limitNote != null) _note(_limitNote!),
-      if (_looking) const Padding(padding: EdgeInsets.only(top: 12), child: SkeletonCard(key: ValueKey('transfer-looking'), height: 92, leading: true)),
+      if (_looking)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Shimmer(child: SkeletonCard(key: const ValueKey('transfer-looking'), height: 92, color: _card, dark: isDarkTheme)),
+        ),
       if (!_looking && _lookupError != null) _errorBox(_lookupError!),
       if (!_looking && _to != null) _receiverCard(_to!),
       if (!_looking && _to == null && _accounts.length > 1) _twoAccounts(),
