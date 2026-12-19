@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'update_checker.dart';
 import 'update_images.dart';
 import 'update_policy.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Remembers, across restarts, that a ride was in progress: a mandatory update must not stop a
 /// driver or a rider from finishing it, and the startup check runs before the ride is loaded.
@@ -237,10 +238,8 @@ class _UpdateOfferSheetState extends State<UpdateOfferSheet> {
                 key: const ValueKey('update_offer_now'),
                 style: FilledButton.styleFrom(backgroundColor: _accent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                 onPressed: _opening ? null : _update,
-                child: _opening
-                    ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                    : Text(_t('تحديث الآن', 'Update now'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                child: BusyLine(busy: _opening, child: Text(_t('تحديث الآن', 'Update now'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white))),
               ),
             ),
             if (_failed)

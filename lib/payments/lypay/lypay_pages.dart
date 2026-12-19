@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../moamalat/moamalat_env.dart';
 import 'lypay_api.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Picks the transfer screenshot; replaced in tests.
 typedef ReceiptPicker = Future<File?> Function();
@@ -92,9 +93,7 @@ Widget _button(MoamalatEnv env, String text, VoidCallback? onTap, {bool busy = f
         key: key,
         onPressed: busy ? null : onTap,
         style: FilledButton.styleFrom(backgroundColor: env.accent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-        child: busy
-            ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-            : Text(text, style: env.style(size: 17, weight: FontWeight.w900, color: Colors.white)),
+        child: BusyLine(busy: busy, child: Text(text, style: env.style(size: 17, weight: FontWeight.w900, color: Colors.white))),
       ),
     );
 

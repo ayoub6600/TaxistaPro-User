@@ -5,6 +5,7 @@ import '../functions/functions.dart' show languageDirection;
 import '../widgets/chat/chat_kit.dart';
 import 'community_api.dart';
 import 'community_kit.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// "ختام الرحلة": after the invoice, one light card slides up over it and walks through small
 /// widgets - the stars (and an optional note), then, only when this ride has something to offer,
@@ -371,9 +372,7 @@ class _RideWrapUpState extends State<RideWrapUp> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           onPressed: enabled && !_sending ? _next : null,
-          child: _sending
-              ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-              : Text(label, style: p.text(16, weight: FontWeight.w800, color: enabled ? Colors.white : p.sub)),
+          child: BusyLine(busy: _sending, child: Text(label, style: p.text(16, weight: FontWeight.w800, color: enabled ? Colors.white : p.sub))),
         ),
       ),
     ]);

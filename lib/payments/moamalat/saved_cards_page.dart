@@ -9,6 +9,7 @@ import 'card_vault.dart';
 import 'card_visual.dart';
 import 'moamalat_env.dart';
 import 'saved_card.dart';
+import 'package:taxista/widgets/loading.dart';
 
 const Color _amber = Color(0xFFB26A00);
 const Color _red = Color(0xFFD92D20);
@@ -186,7 +187,7 @@ class _SavedCardsPageState extends State<SavedCardsPage> {
         ),
         body: SafeArea(
           child: cards == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(count: 3, itemHeight: 96)
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
                   children: [
@@ -633,9 +634,7 @@ class _CardFormPageState extends State<CardFormPage> {
                 key: const Key('save-card'),
                 style: FilledButton.styleFrom(backgroundColor: env.accent, foregroundColor: env.onAccent, minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 onPressed: _saving ? null : _save,
-                child: _saving
-                    ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: env.onAccent))
-                    : Text(env.t('حفظ البطاقة', 'Save card'), style: env.style(size: 15, weight: FontWeight.w800, color: env.onAccent)),
+                child: BusyLine(busy: _saving, color: env.onAccent, child: Text(env.t('حفظ البطاقة', 'Save card'), style: env.style(size: 15, weight: FontWeight.w800, color: env.onAccent))),
               ),
               const SizedBox(height: 12),
               SecurityNote(env: env),

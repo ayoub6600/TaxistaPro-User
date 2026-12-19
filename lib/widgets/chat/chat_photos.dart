@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../../functions/functions.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Photos in the chats (support, current ride, past ride): the photo in the bubble, full screen
 /// with zoom on tap, and sending one (camera or gallery -> preview with an optional caption ->
@@ -147,7 +148,7 @@ class ChatPhotos {
         const Icon(Icons.photo_outlined, color: Colors.white, size: 18),
         const SizedBox(width: 8),
         Expanded(child: Text(rtl ? 'جارٍ إرسال الصورة…' : 'Sending the photo…')),
-        const SizedBox(width: 60, child: LinearProgressIndicator(color: Colors.white, backgroundColor: Colors.white24)),
+        const SizedBox(width: 60, child: SlimProgress(color: Colors.white, track: Colors.white24)),
       ]),
     ));
     Map<String, dynamic>? data;

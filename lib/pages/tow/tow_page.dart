@@ -13,6 +13,7 @@ import '../onTripPage/open_booked_ride.dart';
 import '../onTripPage/place_on_map.dart';
 import '../onTripPage/trip_place.dart';
 import '../../functions/money_label.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «ساحبة · شن صار للسيارة؟»: what happened and which car (that decides if a flatbed is needed),
 /// where the car is and where it goes (a known workshop or any place), an optional photo, the
@@ -303,7 +304,7 @@ class _TowPageState extends State<TowPage> {
         _row(Icons.photo_camera_outlined, _photo == null ? tr('صورة السيارة (اختياري)', 'Photo of the car (optional)') : tr('تمت إضافة الصورة ✅', 'Photo added ✅'), _photo == null ? tr('أضف', 'Add') : tr('غيّر', 'Change'), _takePhoto,
             const ValueKey('tow-photo')),
         const SizedBox(height: 12),
-        if (_quoting) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2))),
+        if (_quoting) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: SlimProgress()),
         if (q != null && !_quoting) _price(q),
         const SizedBox(height: 10),
         _check(_owner, tr('السيارة متاعي، أو عندي إذن صاحبها نحركها', 'The car is mine, or I have the owner\'s permission to move it'), () => setState(() => _owner = !_owner), const ValueKey('tow-owner')),

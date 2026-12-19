@@ -115,6 +115,7 @@ import '../../games/waiting_games.dart';
 import '../../games/ride_host.dart';
 import '../../functions/schedule_time.dart';
 import '../../trips/next_driver.dart';
+import 'package:taxista/widgets/loading.dart';
 
 part 'booking_confirmation/booking_confirmation_controller.dart';
 part 'booking_confirmation/booking_confirmation_waiting_turns.dart';

@@ -8,6 +8,7 @@ import 'auth_policy.dart';
 import 'phone_country_picker.dart';
 import 'signup_location_resolver.dart';
 import '../../../navigation/guarded_navigation.dart';
+import 'package:taxista/widgets/loading.dart';
 
 class ModernSignup extends StatefulWidget {
   const ModernSignup({super.key});
@@ -315,17 +316,12 @@ class _ModernSignupState extends State<ModernSignup> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18)),
                     ),
-                    child: _loading
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : Text(
+                    child: BusyLine(busy: _loading, child: Text(
                             _step == SignupField.gender
                                 ? _copy('مراجعة ومتابعة', 'Review and continue')
                                 : _copy('متابعة', 'Continue'),
                             style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700)),
+                                fontSize: 16, fontWeight: FontWeight.w700))),
                   ),
                   if (_step == SignupField.email)
                     TextButton(
@@ -579,10 +575,7 @@ class _LocationStatus extends StatelessWidget {
         ),
         child: Row(children: [
           if (loading)
-            const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+            const PulseDot(size: 18, color: LoadingLook.blue)
           else
             Icon(icon, color: theme, size: 20),
           const SizedBox(width: 10),

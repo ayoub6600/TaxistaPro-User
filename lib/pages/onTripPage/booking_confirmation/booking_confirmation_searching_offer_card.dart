@@ -308,19 +308,14 @@ class _OfferAcceptButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: isAccepting
-              ? const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(
+          child: BusyLine(busy: isAccepting, color: LoadingLook.blue, child: Text(
                   isRtl ? 'قبول عرض' : 'Accept',
                   style: GoogleFonts.cairo(
                     color: const Color(0xff087F65),
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
-                ),
+                )),
         ),
       ),
     );

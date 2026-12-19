@@ -11,6 +11,7 @@ import 'modern_forgot_password.dart';
 import 'modern_signup.dart';
 import 'signup_location_resolver.dart';
 import '../../../navigation/guarded_navigation.dart';
+import 'package:taxista/widgets/loading.dart';
 
 enum _LoginMethod { email, phone }
 
@@ -364,14 +365,9 @@ class _ModernLoginState extends State<ModernLogin> {
                         minimumSize: const Size.fromHeight(56),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18))),
-                    child: _loading
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : Text(_copy('تسجيل الدخول', 'Sign in'),
+                    child: BusyLine(busy: _loading, child: Text(_copy('تسجيل الدخول', 'Sign in'),
                             style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700)),
+                                fontSize: 16, fontWeight: FontWeight.w700))),
                   ),
                   const SizedBox(height: 14),
                   OutlinedButton(

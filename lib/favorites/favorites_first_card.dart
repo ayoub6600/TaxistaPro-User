@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 
 import '../pages/onTripPage/booking_confirmation/waiting/waiting_camera.dart' show MapView;
 import 'favorites_first.dart';
+import 'package:taxista/widgets/loading.dart';
 
 const _navy = Color(0xff102A56);
 const _blue = Color(0xff0873FF);
@@ -291,7 +292,7 @@ class _SendButton extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               busy
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  ? const PulseDot(size: 20, color: Colors.white)
                   : Container(
                       width: 22,
                       height: 22,

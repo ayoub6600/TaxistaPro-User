@@ -179,8 +179,8 @@ class _RidesLogPageState extends State<RidesLogPage> {
           Container(
             width: 72,
             height: 72,
-            decoration: BoxDecoration(color: Loading.blue.withValues(alpha: .08), shape: BoxShape.circle),
-            child: const Icon(Icons.history_rounded, color: Loading.blue, size: 34),
+            decoration: BoxDecoration(color: LoadingLook.blue.withValues(alpha: .08), shape: BoxShape.circle),
+            child: const Icon(Icons.history_rounded, color: LoadingLook.blue, size: 34),
           ),
           const SizedBox(height: 14),
           Text(_all.isEmpty ? 'ما عندكش طلبات لين توّا' : 'ما فيش طلبات هنا', textAlign: TextAlign.center, style: _t(17, weight: FontWeight.w800)),
@@ -200,7 +200,7 @@ class _RidesLogPageState extends State<RidesLogPage> {
             const Icon(Icons.error_outline_rounded, color: Color(0xffD92D20), size: 20),
             const SizedBox(width: 8),
             Expanded(child: Text(text, style: _t(13.5, color: const Color(0xffB42318)))),
-            TextButton(onPressed: _next, child: Text('جرّب', style: _t(14, weight: FontWeight.w800, color: Loading.blue))),
+            TextButton(onPressed: _next, child: Text('جرّب', style: _t(14, weight: FontWeight.w800, color: LoadingLook.blue))),
           ]),
         ),
       );
@@ -237,7 +237,7 @@ class _RidesLogPageState extends State<RidesLogPage> {
               child: first
                   ? SkeletonList(key: const ValueKey('history-loading'), count: 5, itemHeight: 128, action: true, color: _card, dark: isDarkTheme)
                   : RefreshIndicator(
-                      color: Loading.blue,
+                      color: LoadingLook.blue,
                       onRefresh: _refresh,
                       child: ListView.builder(
                         key: const ValueKey('history-list'),
@@ -290,11 +290,11 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = on ? (strong ? Loading.blue : Loading.blue.withValues(alpha: .1)) : textColor.withValues(alpha: .05);
-    final fg = on ? (strong ? Colors.white : Loading.blue) : textColor.withValues(alpha: .75);
+    final bg = on ? (strong ? LoadingLook.blue : LoadingLook.blue.withValues(alpha: .1)) : textColor.withValues(alpha: .05);
+    final fg = on ? (strong ? Colors.white : LoadingLook.blue) : textColor.withValues(alpha: .75);
     return Material(
       color: bg,
-      shape: StadiumBorder(side: !strong && on ? BorderSide(color: Loading.blue.withValues(alpha: .35)) : BorderSide.none),
+      shape: StadiumBorder(side: !strong && on ? BorderSide(color: LoadingLook.blue.withValues(alpha: .35)) : BorderSide.none),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
@@ -376,14 +376,14 @@ class HistoryCard extends StatelessWidget {
                     key: ValueKey('history-again-${e.id}'),
                     onPressed: onAgain,
                     style: TextButton.styleFrom(
-                      foregroundColor: Loading.blue,
-                      backgroundColor: Loading.blue.withValues(alpha: .08),
+                      foregroundColor: LoadingLook.blue,
+                      backgroundColor: LoadingLook.blue.withValues(alpha: .08),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       minimumSize: const Size(0, 38),
                       shape: const StadiumBorder(),
                     ),
                     icon: const Icon(Icons.replay_outlined, size: 17),
-                    label: Text(e.againLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13.5, weight: FontWeight.w800, color: Loading.blue)),
+                    label: Text(e.againLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(13.5, weight: FontWeight.w800, color: LoadingLook.blue)),
                   ),
                 ),
               const Spacer(),

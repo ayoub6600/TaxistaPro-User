@@ -15,6 +15,7 @@ import '../onTripPage/open_booked_ride.dart';
 import '../onTripPage/place_on_map.dart';
 import '../onTripPage/trip_place.dart';
 import '../parcels/parcel_map.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «النقل» (owner 2026-11-26, like Porter): where from and where to first, on the real map; then every
 /// vehicle of the city with its photo and its suggested price for this move (the city's default chosen),
@@ -332,7 +333,7 @@ class _FreightPageState extends State<FreightPage> {
           _requote();
         }, 'drop'),
         const SizedBox(height: 14),
-        if (_quoting) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2))),
+        if (_quoting) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: SlimProgress()),
         if (q != null && !_quoting && _fare != null) _price(q),
         const SizedBox(height: 8),
         Text(tr('أصحاب السيارات يشوفوا طلبك وصورك، ويقبلوا سعرك ولا يبعتوا عرضهم. الدفع نقدًا لصاحب السيارة. الحمولة لو أكبر من الموصوف، يقدر يعتذر بدون عقوبة.',

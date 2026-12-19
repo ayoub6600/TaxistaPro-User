@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../functions/functions.dart';
 import '../styles/styles.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Design v2: the frame every bottom sheet shares — handle, title and a short line, the content, and
 /// one primary button. Light and dark follow the app's `page` / `textColor`.
@@ -77,9 +78,7 @@ class V2SheetFrame extends StatelessWidget {
                   disabledBackgroundColor: const Color(0xff0873FF).withValues(alpha: .4),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                 ),
-                child: primaryBusy
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                    : Text(primaryLabel!, style: GoogleFonts.cairo(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800)),
+                child: BusyLine(busy: primaryBusy, child: Text(primaryLabel!, style: GoogleFonts.cairo(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800))),
               ),
             ),
           ],

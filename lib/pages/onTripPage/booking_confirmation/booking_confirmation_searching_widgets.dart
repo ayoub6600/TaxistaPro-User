@@ -806,54 +806,24 @@ class _SearchTimer extends StatelessWidget {
   final int totalSeconds;
   final bool isRtl;
 
+  /// board G: a round countdown in place of the bar (the same one as «جيب لي» and the parcels)
   @override
   Widget build(BuildContext context) {
-    final safeTotal = max(totalSeconds, 1);
-    final progress = (remainingSeconds / safeTotal).clamp(0.0, 1.0);
-    final minutes = remainingSeconds ~/ 60;
-    final seconds = remainingSeconds % 60;
-    final time =
-        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      key: const ValueKey('ride-search-countdown'),
+      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
       decoration: BoxDecoration(
         color: _searchBlue.withValues(alpha: 0.065),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, color: _searchBlue, size: 19),
-          const SizedBox(width: 7),
-          Text(
-            time,
-            textDirection: ui.TextDirection.ltr,
-            style: GoogleFonts.nunitoSans(
-              color: _searchNavy,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(width: 11),
+          CountdownRing(left: remainingSeconds, total: max(totalSeconds, 1), size: 40, color: _searchBlue),
+          const SizedBox(width: 10),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                color: _searchBlue,
-                backgroundColor: _searchBlue.withValues(alpha: 0.13),
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Text(
-            isRtl ? 'وقت البحث' : 'Search time',
-            style: GoogleFonts.cairo(
-              color: _searchMuted,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+            child: Text(
+              isRtl ? 'وقت البحث' : 'Search time',
+              style: GoogleFonts.cairo(color: _searchMuted, fontSize: 12.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],

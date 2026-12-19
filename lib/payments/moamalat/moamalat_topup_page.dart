@@ -6,6 +6,7 @@ import 'moamalat_env.dart';
 import 'saved_card.dart';
 import 'saved_cards_page.dart';
 import 'topup_flow.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Wallet -> Add money -> Moamalat: choose an amount and (optionally) a saved
 /// card, then continue to the secure payment page.
@@ -227,9 +228,7 @@ class _MoamalatTopUpPageState extends State<MoamalatTopUpPage> {
                 key: const Key('topup-continue'),
                 style: FilledButton.styleFrom(backgroundColor: env.accent, minimumSize: const Size.fromHeight(52)),
                 onPressed: _starting ? null : _continue,
-                child: _starting
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                    : Text(env.t('المتابعة إلى الدفع الآمن', 'Continue to secure payment'), style: env.style(size: 15, weight: FontWeight.w800, color: Colors.white)),
+                child: BusyLine(busy: _starting, child: Text(env.t('المتابعة إلى الدفع الآمن', 'Continue to secure payment'), style: env.style(size: 15, weight: FontWeight.w800, color: Colors.white))),
               ),
               const SizedBox(height: 10),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [

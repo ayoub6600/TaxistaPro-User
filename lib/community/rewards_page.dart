@@ -9,6 +9,7 @@ import 'community_api.dart';
 import 'community_kit.dart';
 import 'campaign_page.dart';
 import '../navigation/guarded_navigation.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// "مكافآتي": every balance apart (ride credit, the rider's own money, rewards on their way),
 /// gold coins and their conversion, campaign progress with their terms, achievements, the last
@@ -235,9 +236,7 @@ class _RewardsPageState extends State<RewardsPage> {
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: CommunityLook.gold, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: _converting ? null : _convert,
-              child: _converting
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                  : Text('حوّل العملات إلى رصيد مشاوير', style: p.text(14.5, weight: FontWeight.w700, color: Colors.white)),
+              child: BusyLine(busy: _converting, child: Text('حوّل العملات إلى رصيد مشاوير', style: p.text(14.5, weight: FontWeight.w700, color: Colors.white))),
             ),
           ),
         ],

@@ -11,6 +11,7 @@ import 'jibli_models.dart';
 import 'jibli_order_page.dart';
 import 'jibli_places.dart';
 import 'jibli_ui.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «أكّد طلبك»: where from and where to, the basket, and the hold read from the server (goods + 20% + delivery + the
 /// captain's fee) against his wallet: «رصيدك يكفي ✓» and «اطلب · نحجزوا 93 د.ل», or «اشحن محفظتك». Nothing is
@@ -227,7 +228,7 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
             JbHoldBox(
                 goods: q.goodsEstimate, reserve: q.reserve, reservePct: widget.home.rules.reservePct, delivery: q.delivery, km: q.km, fee: q.serviceFee, hold: q.hold, currency: q.currency)
           else if (_quoting)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+            const Shimmer(child: SkeletonBox(key: ValueKey('jb-quoting'), height: 150, radius: 20))
           else if (_error != null)
             JbNote(_error!, kind: JbNoteKind.error),
           if (q != null && !q.isCash) ...[const SizedBox(height: 10), _wallet(q)],

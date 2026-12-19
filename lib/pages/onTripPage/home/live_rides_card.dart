@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../functions/rider_rides.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The rides going on now, on the home page (owner 2026-12-13): one line for each, where it is and who comes; a tap
 /// opens it. Beside them he asks for another ride as usual.
@@ -77,7 +78,7 @@ class LiveRidesCard extends StatelessWidget {
           SizedBox.square(
             dimension: 40,
             child: Stack(alignment: Alignment.center, children: [
-              if (searching || busy == id) SizedBox.square(dimension: 40, child: CircularProgressIndicator(strokeWidth: 2.4, color: color)),
+              if (searching || busy == id) PulseDot(size: 40, color: color),
               Container(
                 width: 32,
                 height: 32,

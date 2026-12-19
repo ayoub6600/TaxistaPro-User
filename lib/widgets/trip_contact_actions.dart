@@ -5,6 +5,7 @@ import '../functions/calls/admin_call_api.dart';
 import '../functions/calls/admin_call_controller.dart';
 import '../functions/functions.dart';
 import '../pages/chatPage/trip_chat_page.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Under the driver of a ride in the trip history: a free call through Taxista (during the ride
 /// and up to 24 hours after it) and the chat of that ride. The driver's phone number is not shown.
@@ -68,7 +69,7 @@ class _TripContactActionsState extends State<TripContactActions> {
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             busy
-                ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: color))
+                ? PulseDot(size: 18, color: color)
                 : Icon(icon, color: color, size: 20),
             const SizedBox(width: 8),
             Flexible(

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../../functions/functions.dart';
 import '../../functions/recurring_api.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The server's action_card under a support-chat message about a recurring ride (design v2):
 /// «مشوار الدوام» with its buttons (confirm / skip a day, accept / decline a schedule) answered in
@@ -145,7 +146,7 @@ class _RecurringChatCardState extends State<RecurringChatCard> {
                         ),
                         onPressed: _busy == null ? () => _press(buttons[i]) : null,
                         child: _busy == '${buttons[i]['action']}'
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                            ? const PulseDot(size: 18, color: Colors.white)
                             : Row(mainAxisSize: MainAxisSize.min, children: [
                                 Icon(_icon('${buttons[i]['action']}'), size: 18, color: Colors.white),
                                 const SizedBox(width: 5),

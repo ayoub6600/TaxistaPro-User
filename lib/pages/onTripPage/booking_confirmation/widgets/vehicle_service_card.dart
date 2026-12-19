@@ -8,6 +8,7 @@ import '../models/ride_pricing_mode.dart';
 import '../../../../functions/money_label.dart';
 import '../../../../women/women_ride.dart';
 import '../../../../widgets/surcharge_chip.dart';
+import 'package:taxista/widgets/loading.dart';
 
 class VehicleServiceCard extends StatelessWidget {
   const VehicleServiceCard({
@@ -481,10 +482,7 @@ class _VehicleImage extends StatelessWidget {
                   height: 38,
                   fit: BoxFit.contain,
                   fadeInDuration: const Duration(milliseconds: 160),
-                  placeholder: (_, __) => const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  placeholder: (_, __) => const PulseDot(size: 18, color: LoadingLook.blue),
                   errorWidget: (_, __, ___) => fallback,
                 ),
         ),

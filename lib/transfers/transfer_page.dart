@@ -295,7 +295,6 @@ class _TransferPageState extends State<TransferPage> {
           ),
           child: BusyLine(
             busy: _busy,
-            inset: 0,
             child: Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

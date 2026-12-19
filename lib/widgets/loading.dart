@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 ///  * buttons and refreshes: a slim running line ([SlimProgress]), the button keeps its words;
 ///  * a search for a captain: rings out of the pin ([MapPulse]) and a round countdown ([CountdownRing]).
 /// «حركة أقل» on the phone: everything stands still.
-class Loading {
-  Loading._();
+class LoadingLook {
+  LoadingLook._();
 
   static const blue = Color(0xff0873FF);
   static const block = Color(0xffE6EBF3);
@@ -33,7 +33,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (Loading.still(context)) {
+    if (LoadingLook.still(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -48,7 +48,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (Loading.still(context)) return widget.child;
+    if (LoadingLook.still(context)) return widget.child;
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _c,
@@ -93,7 +93,7 @@ class SkeletonBox extends StatelessWidget {
         width: circle ? height : width,
         height: height,
         decoration: BoxDecoration(
-          color: color ?? Loading.block,
+          color: color ?? LoadingLook.block,
           shape: circle ? BoxShape.circle : BoxShape.rectangle,
           borderRadius: circle ? null : BorderRadius.circular(radius),
         ),
@@ -113,7 +113,7 @@ class SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final block = dark ? const Color(0xff262C36) : Loading.block;
+    final block = dark ? const Color(0xff262C36) : LoadingLook.block;
     return Container(
       height: height,
       padding: const EdgeInsets.all(14),
@@ -184,7 +184,7 @@ class SkeletonPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final block = dark ? const Color(0xff262C36) : Loading.block;
+    final block = dark ? const Color(0xff262C36) : LoadingLook.block;
     final card = dark ? const Color(0xff171B22) : Colors.white;
     return Shimmer(
       highlight: dark ? const Color(0xff3A4250) : const Color(0xffF7F9FC),
@@ -206,7 +206,7 @@ class SkeletonPage extends StatelessWidget {
 /// The slim line: running while [value] is null, filling when it is given. Under a button's words, under a
 /// page's title while it refreshes.
 class SlimProgress extends StatefulWidget {
-  const SlimProgress({super.key, this.value, this.color = Loading.blue, this.track, this.height = 3});
+  const SlimProgress({super.key, this.value, this.color = LoadingLook.blue, this.track, this.height = 3});
 
   final double? value;
   final Color color;
@@ -233,7 +233,7 @@ class _SlimProgressState extends State<SlimProgress> with SingleTickerProviderSt
   }
 
   void _sync() {
-    final run = widget.value == null && !Loading.still(context);
+    final run = widget.value == null && !LoadingLook.still(context);
     if (run && !_c.isAnimating) _c.repeat();
     if (!run && _c.isAnimating) _c.stop();
   }
@@ -258,7 +258,7 @@ class _SlimProgressState extends State<SlimProgress> with SingleTickerProviderSt
             animation: _c,
             builder: (_, __) => CustomPaint(
               painter: _SlimPainter(
-                value: widget.value ?? (Loading.still(context) ? .35 : null),
+                value: widget.value ?? (LoadingLook.still(context) ? .35 : null),
                 t: _c.value,
                 color: widget.color,
                 track: track,
@@ -307,31 +307,32 @@ class _SlimPainter extends CustomPainter {
   bool shouldRepaint(_SlimPainter old) => old.t != t || old.value != value || old.color != color || old.rtl != rtl;
 }
 
-/// A button's words with the slim line running under them while it waits (it does not take taps then).
+/// A button's words with the slim line running under them while it waits (the words stay; the button should
+/// not take taps then). The line reaches [reach] past the words on each side, so a short word still gets a line.
 class BusyLine extends StatelessWidget {
-  const BusyLine({super.key, required this.child, required this.busy, this.color = Colors.white, this.inset = 10});
+  const BusyLine({super.key, required this.child, required this.busy, this.color = Colors.white, this.reach = 18});
 
   final Widget child;
   final bool busy;
   final Color color;
-  final double inset;
+  final double reach;
 
   @override
   Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
         child,
         if (busy)
           PositionedDirectional(
-            start: inset,
-            end: inset,
-            bottom: 6,
-            child: SlimProgress(color: color, track: color.withValues(alpha: .22), height: 2.5),
+            start: -reach,
+            end: -reach,
+            bottom: -7,
+            child: SlimProgress(key: const ValueKey('busy-line'), color: color, track: color.withValues(alpha: .22), height: 2.5),
           ),
       ]);
 }
 
 /// A soft pulse in an icon's place (a small wait inside a row).
 class PulseDot extends StatefulWidget {
-  const PulseDot({super.key, this.size = 18, this.color = Loading.blue});
+  const PulseDot({super.key, this.size = 18, this.color = LoadingLook.blue});
 
   final double size;
   final Color color;
@@ -346,7 +347,7 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (Loading.still(context)) {
+    if (LoadingLook.still(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -367,7 +368,7 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
           child: AnimatedBuilder(
             animation: _c,
             builder: (_, __) {
-              final t = Loading.still(context) ? .5 : _c.value;
+              final t = LoadingLook.still(context) ? .5 : _c.value;
               return Stack(alignment: Alignment.center, children: [
                 Container(
                   width: widget.size * (.45 + .55 * t),
@@ -384,7 +385,7 @@ class _PulseDotState extends State<PulseDot> with SingleTickerProviderStateMixin
 
 /// Rings coming out of a pin on the map while we look for a captain.
 class MapPulse extends StatefulWidget {
-  const MapPulse({super.key, this.size = 200, this.color = Loading.blue, this.rings = 3});
+  const MapPulse({super.key, this.size = 200, this.color = LoadingLook.blue, this.rings = 3});
 
   final double size;
   final Color color;
@@ -400,7 +401,7 @@ class _MapPulseState extends State<MapPulse> with SingleTickerProviderStateMixin
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (Loading.still(context)) {
+    if (LoadingLook.still(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -420,7 +421,7 @@ class _MapPulseState extends State<MapPulse> with SingleTickerProviderStateMixin
             dimension: widget.size,
             child: AnimatedBuilder(
               animation: _c,
-              builder: (_, __) => CustomPaint(painter: _RingsPainter(t: Loading.still(context) ? .45 : _c.value, color: widget.color, rings: widget.rings)),
+              builder: (_, __) => CustomPaint(painter: _RingsPainter(t: LoadingLook.still(context) ? .45 : _c.value, color: widget.color, rings: widget.rings)),
             ),
           ),
         ),
@@ -459,7 +460,7 @@ class _RingsPainter extends CustomPainter {
 
 /// The round countdown of a search: the arc that is left and «4:51» in its middle.
 class CountdownRing extends StatelessWidget {
-  const CountdownRing({super.key, required this.left, required this.total, this.size = 64, this.color = Loading.blue, this.label});
+  const CountdownRing({super.key, required this.left, required this.total, this.size = 64, this.color = LoadingLook.blue, this.label});
 
   /// seconds left; null = unknown (the ring is full and says nothing)
   final int? left;

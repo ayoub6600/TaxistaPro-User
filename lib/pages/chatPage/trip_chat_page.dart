@@ -15,6 +15,7 @@ import '../../widgets/chat/chat_reactions.dart';
 import '../../widgets/chat/chat_photos.dart';
 import '../../widgets/voice/voice_bubble.dart';
 import '../../widgets/voice/voice_send.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The chat with the driver of one ride from the trip history or the call log: the same
 /// conversation as during the ride, voice messages, and a free call while the server allows it
@@ -310,7 +311,7 @@ class _TripChatPageState extends State<TripChatPage> {
 
   Widget _body(ChatPalette p) {
     if (_loading && _messages.isEmpty) {
-      return Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.6, color: theme)));
+      return Center(child: PulseDot(size: 28, color: theme));
     }
     if (_loadFailed) {
       return ChatNotice(

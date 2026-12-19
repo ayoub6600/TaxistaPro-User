@@ -31,6 +31,7 @@ import '../noInternet/noInternet.dart';
 import 'booking_confirmation.dart';
 import 'map_page.dart';
 import 'widgets/smooth_page_route.dart';
+import 'package:taxista/widgets/loading.dart';
 
 part 'drop_location/drop_location_controller.dart';
 part 'drop_location/drop_location_picker_widgets.dart';

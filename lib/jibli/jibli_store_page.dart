@@ -10,6 +10,7 @@ import 'jibli_checkout_page.dart';
 import 'jibli_item_sheet.dart';
 import 'jibli_models.dart';
 import 'jibli_ui.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «محلاتنا»: one partner store's list with photos and Taxista prices («تقريبًا»), his own lines on top, and the
 /// basket at the bottom.
@@ -89,10 +90,10 @@ class _JibliStorePageState extends State<JibliStorePage> {
       title: s.name,
       subtitle: sub,
       body: _catalog == null
-          ? Center(
-              child: _error == null
-                  ? const CircularProgressIndicator()
-                  : Padding(
+          ? _error == null
+              ? const SkeletonList(count: 6, itemHeight: 76)
+              : Center(
+                  child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(_error!, textAlign: TextAlign.center, style: Jb.t(14, c: Jb.sub)),

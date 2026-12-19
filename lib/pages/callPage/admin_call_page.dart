@@ -7,6 +7,7 @@ import '../../functions/functions.dart';
 import '../NavigatorPages/adminchatpage.dart';
 import '../chatPage/chat_page.dart';
 import 'call_sound_sheet.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Taxista's call screen: who is on the other side (photo, name, what they are), the call's state
 /// and clock, and the controls - answer / decline when it rings, mute / speaker / hang up during
@@ -189,7 +190,7 @@ class _AdminCallPageState extends State<AdminCallPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (call.status == 'reconnecting') ...[
-                          const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.amberAccent)),
+                          const PulseDot(size: 14, color: Colors.amberAccent),
                           const SizedBox(width: 8),
                         ],
                         Text(call.status == 'accepted' ? _elapsed() : call.statusLabel,
