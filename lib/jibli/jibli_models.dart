@@ -525,6 +525,151 @@ class JibliStep {
   final String state;
 }
 
+/// «زيد حاجة» on the rider's order (contract §11): may he add now, and how much room is left.
+class JibliAdd {
+  const JibliAdd({this.can = false, this.code = '', this.why = '', this.room, this.goodsCap, this.linesLeft = 10, this.timesLeft = 2, this.waitStore = false, this.answerMinutes = 3});
+
+  static JibliAdd? of(Object? v) {
+    if (v is! Map) return null;
+    return JibliAdd(
+      can: v['can'] == true,
+      code: jbStr(v['code']),
+      why: jbStr(v['why']),
+      room: jbNum(v['room']),
+      goodsCap: jbNum(v['goods_cap']),
+      linesLeft: jbInt(v['lines_left']) ?? 10,
+      timesLeft: jbInt(v['times_left']) ?? 2,
+      waitStore: v['wait_store'] == true,
+      answerMinutes: jbInt(v['answer_minutes']) ?? 3,
+    );
+  }
+
+  final bool can;
+
+  /// at_store · addition_waiting · additions_max · full · closed
+  final String code;
+  final String why;
+
+  /// the goods he may still add («باقيلك 75 د.ل»)
+  final num? room;
+  final num? goodsCap;
+  final int linesLeft;
+  final int timesLeft;
+
+  /// the store will be asked (a partner store, a captain on his way)
+  final bool waitStore;
+  final int answerMinutes;
+}
+
+/// One line of an addition and the store's answer: null (waiting or direct) · found · missing · check.
+class JibliAdditionItem {
+  const JibliAdditionItem({required this.id, required this.name, this.qty = 1, this.estimate = 0, this.answer = ''});
+
+  factory JibliAdditionItem.of(Map i) =>
+      JibliAdditionItem(id: jbInt(i['id']) ?? 0, name: jbStr(i['name']), qty: jbInt(i['qty']) ?? 1, estimate: jbNum0(i['estimate']), answer: jbStr(i['answer']));
+
+  final int id;
+  final String name;
+  final int qty;
+  final num estimate;
+  final String answer;
+}
+
+/// What he added while the order was on its way: waiting · accepted · refused · unanswered · direct · void.
+class JibliAddition {
+  const JibliAddition({
+    required this.id,
+    required this.status,
+    this.statusLabel = '',
+    this.goods = 0,
+    this.held = 0,
+    this.released = 0,
+    this.secondsLeft,
+    this.items = const [],
+  });
+
+  factory JibliAddition.of(Map a) => JibliAddition(
+        id: jbInt(a['id']) ?? 0,
+        status: jbStr(a['status']),
+        statusLabel: jbStr(a['status_label']),
+        goods: jbNum0(a['goods']),
+        held: jbNum0(a['held']),
+        released: jbNum0(a['released']),
+        secondsLeft: jbInt(a['seconds_left']),
+        items: [for (final i in jbMaps(a['items'])) JibliAdditionItem.of(i)],
+      );
+
+  final int id;
+  final String status;
+  final String statusLabel;
+  final num goods;
+  final num held;
+  final num released;
+  final int? secondsLeft;
+  final List<JibliAdditionItem> items;
+
+  bool get waiting => status == 'waiting';
+  List<JibliAdditionItem> get found => [for (final i in items) if (i.answer != 'missing') i];
+  List<JibliAdditionItem> get missing => [for (final i in items) if (i.answer == 'missing') i];
+}
+
+/// «طلبك بعد الزيادة» before sending (POST jibli/orders/{id}/additions/quote).
+class JibliAddQuote {
+  const JibliAddQuote({
+    this.goodsBefore = 0,
+    this.goodsAdded = 0,
+    this.goodsAfter = 0,
+    this.reserve = 0,
+    this.hold = 0,
+    this.fare = 0,
+    this.pay = 'wallet',
+    this.toPay,
+    this.balance = 0,
+    this.shortBy = 0,
+    this.goodsCap,
+    this.room,
+    this.waitStore = false,
+    this.answerMinutes = 3,
+    this.currency = 'LYD',
+  });
+
+  factory JibliAddQuote.of(Map d) => JibliAddQuote(
+        goodsBefore: jbNum0(d['goods_before']),
+        goodsAdded: jbNum0(d['goods_added']),
+        goodsAfter: jbNum0(d['goods_after']),
+        reserve: jbNum0(d['reserve']),
+        hold: jbNum0(d['hold']),
+        fare: jbNum0(d['fare']),
+        pay: jbStr(d['pay']) == 'cash' ? 'cash' : 'wallet',
+        toPay: jbNum(d['to_pay']),
+        balance: jbNum0(d['balance']),
+        shortBy: jbNum0(d['short_by']),
+        goodsCap: jbNum(d['goods_cap']),
+        room: jbNum(d['room']),
+        waitStore: d['wait_store'] == true,
+        answerMinutes: jbInt(d['answer_minutes']) ?? 3,
+        currency: jbStr(d['currency']).isEmpty ? 'LYD' : jbStr(d['currency']),
+      );
+
+  final num goodsBefore;
+  final num goodsAdded;
+  final num goodsAfter;
+  final num reserve;
+  final num hold;
+  final num fare;
+  final String pay;
+  final num? toPay;
+  final num balance;
+  final num shortBy;
+  final num? goodsCap;
+  final num? room;
+  final bool waitStore;
+  final int answerMinutes;
+  final String currency;
+
+  bool get isCash => pay == 'cash';
+}
+
 class JibliOrder {
   const JibliOrder({
     required this.id,
@@ -567,6 +712,8 @@ class JibliOrder {
     this.drop,
     this.searchRings = const [],
     this.searchRing,
+    this.add,
+    this.additions = const [],
   });
 
   factory JibliOrder.of(Map o) {
@@ -614,6 +761,8 @@ class JibliOrder {
       drop: JbPoint.of(o['drop']),
       searchRings: [for (final r in (search['rings'] is List ? search['rings'] as List : const [])) if (jbNum(r) != null) jbNum(r)!],
       searchRing: jbInt(search['ring']),
+      add: JibliAdd.of(o['add']),
+      additions: [for (final a in jbMaps(o['additions'])) JibliAddition.of(a)],
     );
   }
 
@@ -671,6 +820,21 @@ class JibliOrder {
   /// «من»: where the captain buys
   JbPoint? get from => mode == 'near' ? (point ?? store) : (store ?? point);
 
+  /// «زيد حاجة» (§11): null on an older server
+  final JibliAdd? add;
+  final List<JibliAddition> additions;
+
+  /// the addition the store still has to answer
+  JibliAddition? get waitingAddition {
+    for (final a in additions) {
+      if (a.waiting) return a;
+    }
+    return null;
+  }
+
+  /// the button shows only while he may add: searching, or the captain on his way to the store
+  bool get canAdd => (add?.can ?? false) && const {'searching', 'to_store'}.contains(status);
+
   bool get isCash => pay == 'cash';
 
   /// cash at the door: the server's figure, else the goods so far (or the estimate) + the fare
@@ -691,7 +855,7 @@ class JibliOrder {
   String get placeName => storeName.isNotEmpty ? storeName : (mode == 'near' ? 'محل قريب' : '');
 
   /// the items that count (not declined, not swapped away)
-  List<JibliItem> get counted => [for (final i in items) if (i.approval != 'declined' && i.state != 'replaced') i];
+  List<JibliItem> get counted => [for (final i in items) if (i.approval != 'declined' && i.approval != 'pending' && i.state != 'replaced') i];
 
   List<JibliAsk> get openAsks => [for (final a in asks) if (a.open) a];
 

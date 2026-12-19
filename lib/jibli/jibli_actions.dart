@@ -80,15 +80,21 @@ class JibliActions {
 
 /// «رصيدك ما يكفيش»: what the order needs, what the wallet has, then «اشحن محفظتك» or «نقّص السلة»
 class JibliShortSheet extends StatelessWidget {
-  const JibliShortSheet({super.key, required this.need, required this.balance, required this.currency, this.reduce = true});
+  const JibliShortSheet({super.key, required this.need, required this.balance, required this.currency, this.reduce = true, this.title, this.line, this.reduceText});
 
   final num need;
   final num balance;
   final String currency;
   final bool reduce;
 
+  /// «زيد حاجة»: «رصيدك ما يكفيش للزيادة», its own sentence and «نقّص»
+  final String? title;
+  final String? line;
+  final String? reduceText;
+
   /// true: he chose «نقّص السلة»
-  static Future<bool> show(BuildContext context, {required JibliAnswer answer, String currency = 'LYD', bool reduce = true}) async {
+  static Future<bool> show(BuildContext context,
+      {required JibliAnswer answer, String currency = 'LYD', bool reduce = true, String? title, String? line, String? reduceText}) async {
     final d = answer.data;
     final need = jbNum(d['hold']) ?? 0;
     final balance = jbNum(d['balance']) ?? 0;
@@ -97,7 +103,7 @@ class JibliShortSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => JibliShortSheet(need: need, balance: balance, currency: cur, reduce: reduce),
+      builder: (_) => JibliShortSheet(need: need, balance: balance, currency: cur, reduce: reduce, title: title, line: line, reduceText: reduceText),
     );
     if (r == 'topup' && context.mounted) await JibliActions.openWallet(context);
     return r == 'reduce';
@@ -122,12 +128,12 @@ class JibliShortSheet extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('رصيدك ما يكفيش', 'Your balance is not enough'), style: Jb.t(16, w: FontWeight.w900)),
+                  Text(title ?? tr('رصيدك ما يكفيش', 'Your balance is not enough'), style: Jb.t(16, w: FontWeight.w900)),
                   Text(
-                      need > 0
+                      line ?? (need > 0
                           ? tr('الطلب يحتاج ${Jb.money(need, currency)} وفي محفظتك ${Jb.money(balance, currency)}',
                               'The order needs ${Jb.money(need, currency)} and your wallet has ${Jb.money(balance, currency)}')
-                          : tr('اشحن محفظتك وبعدها اطلب.', 'Top up your wallet, then order.'),
+                          : tr('اشحن محفظتك وبعدها اطلب.', 'Top up your wallet, then order.')),
                       style: Jb.t(13, c: Jb.sub)),
                 ]),
               ),
@@ -142,7 +148,7 @@ class JibliShortSheet extends StatelessWidget {
             ),
             if (reduce) ...[
               const SizedBox(height: 10),
-              JbButton(key: const ValueKey('jb-reduce'), text: tr('نقّص السلة', 'Make the basket smaller'), style: JbButtonStyle.plain, onTap: () => Navigator.of(context).pop('reduce')),
+              JbButton(key: const ValueKey('jb-reduce'), text: reduceText ?? tr('نقّص السلة', 'Make the basket smaller'), style: JbButtonStyle.plain, onTap: () => Navigator.of(context).pop('reduce')),
             ],
             const SizedBox(height: 10),
             Text(tr('تشحن بكرت شحن، بالبطاقة، أو من أقرب موزع كروت.', 'Top up with a recharge card, a bank card, or at the nearest card seller.'),

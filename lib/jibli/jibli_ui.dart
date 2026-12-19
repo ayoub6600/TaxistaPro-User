@@ -415,6 +415,7 @@ class JbButton extends StatelessWidget {
             child: BusyLine(
               busy: busy,
               color: fg,
+              reach: 0,
               child: Row(mainAxisAlignment: trailing == null ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
                 if (icon != null) ...[Icon(icon, color: fg, size: 21), const SizedBox(width: 8)],
                 Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(height < 46 ? 14 : 16, w: FontWeight.w900, c: fg))),

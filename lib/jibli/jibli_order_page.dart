@@ -15,6 +15,7 @@ import '../pages/onTripPage/map_page.dart' show Maps;
 import '../widgets/cancel_sheet.dart';
 import '../widgets/loading.dart';
 import 'jibli_actions.dart';
+import 'jibli_add.dart';
 import 'jibli_again.dart';
 import 'jibli_api.dart';
 import 'jibli_cancel.dart';
@@ -97,6 +98,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   Timer? _tick;
   Timer? _poll;
   DateTime? _deadline;
+  DateTime? _addUntil;
   int? _askBusy;
   bool _retrying = false;
   bool _supporting = false;
@@ -184,10 +186,20 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
 
   /// the clocks follow the state: the search countdown only while searching, the slow read only while open
   void _took(JibliOrder o) {
+    final w = o.waitingAddition;
+    _addUntil = w?.secondsLeft == null ? null : DateTime.now().add(Duration(seconds: w!.secondsLeft!));
     if (o.status == 'searching') {
       _deadline = o.secondsLeft != null ? DateTime.now().add(Duration(seconds: o.secondsLeft!)) : o.searchUntil?.toLocal();
+    }
+    if (o.status == 'searching' || _addUntil != null) {
       _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        setState(() {});
+        // the store's 3 minutes are over: the server settles the addition on the next read
+        if (_addUntil != null && !DateTime.now().isBefore(_addUntil!)) {
+          _addUntil = null;
+          _load();
+        }
       });
     } else {
       _tick?.cancel();
@@ -280,7 +292,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   Future<void> _cancel() async {
     final o = _o;
     if (o == null) return;
-    await JibliCancel.ask(context, o, onCancel: (c) async {
+    await JibliCancel.ask(context, o, onAdd: o.canAdd ? _add : null, onCancel: (c) async {
       final r = await JibliApi.instance.cancel(_id, JibliCancel.reasonFor(c));
       if (!mounted) return false;
       if (r.ok) {
@@ -292,6 +304,45 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       unawaited(_load());
       return true;
     });
+  }
+
+  /// «زيد حاجة» (board D): the same store's list, «طلبك بعد الزيادة», then the order as the server sent it back
+  Future<void> _add() async {
+    final o = _o;
+    if (o == null || !o.canAdd) return;
+    final n = await JibliAddPage.open(context, o);
+    if (n == null || !mounted) return;
+    setState(() => _o = n);
+    _took(n);
+  }
+
+  /// the addition's card (the store's 3 minutes, then its answer) and, while he may add, «زيد حاجة»
+  List<Widget> _additions(JibliOrder o, {bool button = true}) {
+    final a = JibliAdditionCard.of(o);
+    return [
+      if (a != null) ...[
+        JibliAdditionCard(
+          order: o,
+          addition: a,
+          left: _addUntil == null ? null : math.max(0, _addUntil!.difference(DateTime.now()).inSeconds),
+          onDone: () => setState(() => JibliAdditionCard.seen.add(a.id)),
+          onChat: o.captain == null ? null : () => JibliOrderPage.openChat(context, o),
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (button && o.canAdd) ...[
+        JbButton(
+          key: const ValueKey('jb-add'),
+          text: tr('زيد حاجة', 'Add something'),
+          icon: Icons.add_rounded,
+          style: JbButtonStyle.outline,
+          height: 46,
+          trailing: o.add?.room == null ? null : 'باقيلك ${Jb.money(o.add!.room!, _cur)}',
+          onTap: _add,
+        ),
+        const SizedBox(height: 10),
+      ],
+    ];
   }
 
   /// after a captain accepted: what the problem is, then support with the order
@@ -497,6 +548,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
             : tr('لو ما قبلش حد في $minutes دقايق، الطلب يتلغى بروحه والـ${IcStyle.money(o.money.held)} ترجعلك كاملة.',
                 'If nobody accepts in $minutes minutes, the order ends by itself and ${IcStyle.money(o.money.held)} comes back in full.')),
         const SizedBox(height: 12),
+        ..._additions(o),
         _basketSummary(o),
       ],
       o.canCancel ? JbButton(key: const ValueKey('jb-cancel'), text: tr('ألغي الطلب · مجاني', 'Cancel the order · free'), style: JbButtonStyle.plain, onTap: _cancel) : null,
@@ -519,6 +571,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         if (o.isCash) _cashLine(o) else JbKv(tr('محجوز من محفظتك', 'Held from your wallet'), Jb.money(o.money.held, _cur), size: 13),
         Text(tr('تقدر تكلمه وتبعتله صور من المحادثة', 'You can talk to him and send photos in the chat'), style: Jb.t(12.5, c: Jb.sub)),
         const SizedBox(height: 12),
+        ..._additions(o),
         _basketSummary(o),
       ],
       _supportButton(o),

@@ -84,6 +84,8 @@ Map<String, Object?> orderJson({
   String mode = 'store',
   String pay = 'wallet',
   Map? toCollect,
+  Map? add,
+  List<Map<String, Object?>> additions = const [],
 }) {
   final accepted = const {'to_store', 'shopping', 'to_rider', 'delivered'}.contains(status);
   return {
@@ -131,8 +133,34 @@ Map<String, Object?> orderJson({
     'times': {'created_at': '2026-12-18T10:00:00Z', 'accepted_at': accepted || status == 'refused' ? '2026-12-18T10:01:00Z' : null},
     'pay': pay,
     'to_collect': toCollect,
+    if (add != null) 'add': add,
+    'additions': additions,
   };
 }
+
+/// §11: «زيد حاجة» on the order
+Map<String, Object?> addJson({bool can = true, String? code, num room = 75, int linesLeft = 10, bool waitStore = true}) =>
+    {'can': can, 'code': code, 'why': null, 'room': room, 'goods_cap': 100, 'lines_left': linesLeft, 'times_left': 2, 'wait_store': waitStore, 'answer_minutes': 3};
+
+Map<String, Object?> additionJson({int id = 9, String status = 'waiting', int? secondsLeft = 161, List<Map<String, Object?>>? items, num held = 22.8, num released = 0}) => {
+      'id': id,
+      'status': status,
+      'status_label': '',
+      'goods': 19,
+      'held': held,
+      'released': released,
+      'seconds_left': status == 'waiting' ? secondsLeft : null,
+      'items': items ??
+          [
+            {'id': 77, 'name': 'بيض طبق 30', 'qty': 1, 'estimate': 12, 'answer': null},
+            {'id': 78, 'name': 'معقّم يدين 250 مل', 'qty': 1, 'estimate': 7, 'answer': null},
+          ],
+    };
+
+Map<String, Object?> addQuoteJson({String pay = 'wallet', num shortBy = 0, bool waitStore = true}) => {
+      'goods_before': 70, 'goods_added': 19, 'goods_after': 89, 'reserve': 3.8, 'hold': pay == 'cash' ? 0 : 22.8, 'fare': 9, 'pay': pay,
+      'to_pay': pay == 'cash' ? 98 : null, 'balance': 120.5, 'short_by': shortBy, 'goods_cap': 100, 'room': 75, 'wait_store': waitStore, 'answer_minutes': 3, 'currency': 'LYD',
+    };
 
 /// the server, in memory: each call is written down, each answer can be changed by the test
 class FakeJibli implements JibliBackend {
@@ -155,6 +183,9 @@ class FakeJibli implements JibliBackend {
   JibliAnswer retryA = ok({...orderJson(id: 57), 'dropped_items': <String>[]});
   JibliAnswer supportA = ok({'chat_id': 1, 'context': {}});
   JibliAnswer rateA = ok({});
+  JibliAnswer addQuoteA = ok(addQuoteJson());
+  JibliAnswer addA = ok(orderJson(status: 'to_store', add: addJson(can: false, code: 'addition_waiting'), additions: [additionJson()], version: 6));
+  List<Map<String, Object?>>? lastAddItems;
 
   @override
   Future<JibliAnswer> home(double lat, double lng) async => _say('home', homeA);
@@ -192,6 +223,18 @@ class FakeJibli implements JibliBackend {
   Future<JibliAnswer> support(String type, String id) async => _say('support $type $id', supportA);
   @override
   Future<JibliAnswer> rate(String requestId, int stars) async => _say('rate $requestId $stars', rateA);
+  @override
+  Future<JibliAnswer> additionQuote(int id, List<Map<String, Object?>> items) async {
+    lastAddItems = items;
+    return _say('add-quote $id', addQuoteA);
+  }
+
+  @override
+  Future<JibliAnswer> addition(int id, List<Map<String, Object?>> items, String clientKey) async {
+    lastAddItems = items;
+    keys.add(clientKey);
+    return _say('add $id', addA);
+  }
 
   JibliAnswer _say(String what, JibliAnswer a) {
     log.add(what);
