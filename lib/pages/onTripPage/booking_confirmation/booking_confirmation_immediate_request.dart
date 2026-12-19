@@ -6,6 +6,8 @@ mixin _BookingConfirmationImmediateRequest
 
   Future<dynamic> postImmediateRequest(String payload, String endpoint) async {
     final fields = Map<String, dynamic>.from(jsonDecode(payload));
+    // «عدد الركاب»: the count the price on the screen was made for (only a service whose quote offers it)
+    if (endpoint == 'api/v1/request/create') PassengerCount.addTo(fields, chosenServiceQuote());
     if (endpoint == 'api/v1/request/create' && fields.containsKey('drop_lat')) {
       final token = etaDetails[choosenVehicle]['fare_quote_token']?.toString();
       if (currentImmediateFareQuote(token, fields)) {

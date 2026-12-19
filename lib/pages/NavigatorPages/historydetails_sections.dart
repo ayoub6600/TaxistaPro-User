@@ -209,7 +209,10 @@ extension _HistoryDetailSections on _HistoryDetailsState {
                                             mainAxisAlignment: MainAxisAlignment.end,
                                             children: [
                                               MyText(
-                                                text: myHistory[selectedHistory]["vehicle_type_name"],
+                                                // «تاكسيستا اقتصادي · 4 ركاب» (two passengers or more)
+                                                text: '${myHistory[selectedHistory]["vehicle_type_name"] ?? ''}' +
+                                                    PassengerWords.afterService(myHistory[selectedHistory],
+                                                        arabic: languageDirection == 'rtl'),
                                                 size: 14.sp,
                                                 color: Colors.black,
                                               ),
@@ -812,6 +815,36 @@ extension _HistoryDetailSections on _HistoryDetailsState {
                                                             ],
                                                           )
                                                         : Container(),
+                                                    // «عدد الركاب»: the 4th passenger's fee, already inside the total
+                                                    if (PassengerWords.rideFee(myHistory[selectedHistory]) > 0)
+                                                      Column(
+                                                        children: [
+                                                          Row(
+                                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                            children: [
+                                                              MyText(
+                                                                text: PassengerWords.feeLabel(myHistory[selectedHistory],
+                                                                    arabic: languageDirection == 'rtl'),
+                                                                size: media.width * fourteen,
+                                                              ),
+                                                              MyText(
+                                                                text: PassengerWords.plus(
+                                                                    PassengerWords.rideFee(myHistory[selectedHistory]),
+                                                                    myHistory[selectedHistory]['requested_currency_symbol'],
+                                                                    arabic: languageDirection == 'rtl'),
+                                                                size: media.width * twelve,
+                                                              ),
+                                                            ],
+                                                          ),
+                                                          Container(
+                                                            margin: EdgeInsets.only(
+                                                                top: media.width * 0.03,
+                                                                bottom: media.width * 0.03),
+                                                            height: 1.5,
+                                                            color: const Color(0xffE0E0E0),
+                                                          ),
+                                                        ],
+                                                      ),
                                                     if (myHistory[selectedHistory]['requestBill']['data']
                                                             ['waiting_charge'] !=
                                                         0)

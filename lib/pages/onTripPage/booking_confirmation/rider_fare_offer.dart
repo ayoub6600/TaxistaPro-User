@@ -64,6 +64,8 @@ Map<String, dynamic> immediateOfferQuoteInput(Map<String, dynamic> booking) {
     'ride_type': 1,
     'transport_type': 'taxi',
     if (booking.containsKey('stops')) 'stops': booking['stops'],
+    // «عدد الركاب»: a fresh quote is asked for the same count as the booking
+    if (booking['passengers'] is int && booking['passengers'] > 1) 'passengers': booking['passengers'],
   };
 }
 

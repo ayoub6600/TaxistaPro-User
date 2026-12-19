@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../functions/money_label.dart';
 import '../../functions/prior_balance.dart';
+import '../../passengers/passenger_count.dart';
 import '../../trips/mid_stops.dart' show MidStops;
 
 /// The end-of-ride screen «تفاصيل الرحلة» (owner 2026-12-05): the captain, the amount big with how it is
@@ -303,6 +304,9 @@ class RideReceiptModel {
       add(tr('حماية التسعيرة الأصلية', 'Upfront fare protection'), 'fare_floor_adjustment');
       add(tr('رسوم إلغاء سابق', 'Earlier cancellation fee'), 'cancellation_fee');
       add(tr('رسوم المطار', 'Airport fee'), 'airport_surge_fee');
+      // «عدد الركاب»: the 4th passenger's fee, already inside the total
+      final paxFee = PassengerWords.rideFee(ride);
+      if (paxFee > 0) lines.add(ReceiptLine(PassengerWords.feeLabel(ride, arabic: arabic), plus(paxFee)));
       add(tr('رسوم الخدمة', 'Service fee'), 'admin_commision');
       if (bill['promo_discount'] != null) add(tr('الخصم', 'Discount'), 'promo_discount', discount: true, extra: true);
       add(tr('الضريبة', 'Tax'), 'service_tax');
@@ -316,7 +320,11 @@ class RideReceiptModel {
       captainPhoto: photo.startsWith('http') ? photo : null,
       carLine: car.isEmpty ? null : car,
       plate: _real(driver['car_number']) ? '${driver['car_number']}'.trim() : null,
-      service: rental ?? (_real(ride['vehicle_type_name']) ? '${ride['vehicle_type_name']}'.trim() : null),
+      // «تاكسيستا اقتصادي · 4 ركاب» (two passengers or more)
+      service: rental ??
+          (_real(ride['vehicle_type_name'])
+              ? '${ride['vehicle_type_name']}'.trim() + PassengerWords.afterService(ride, arabic: arabic)
+              : null),
       requestNumber: _real(ride['request_number']) ? '${ride['request_number']}'.trim() : '',
       distance: receiptDistance(ride['total_distance'], ride['unit'], arabic: arabic),
       minutes: receiptMinutes(ride['total_time'], arabic: arabic),

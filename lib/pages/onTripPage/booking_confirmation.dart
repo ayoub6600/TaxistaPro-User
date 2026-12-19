@@ -18,6 +18,7 @@ import '../../functions/route_trim.dart';
 import '../../functions/prior_balance.dart';
 import '../../widgets/prior_balance_widgets.dart';
 import '../../widgets/surcharge_chip.dart';
+import '../../passengers/passenger_count.dart';
 import '../../functions/nav_eta.dart';
 import 'dart:async';
 import 'dart:convert';

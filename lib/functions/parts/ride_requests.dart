@@ -4,6 +4,10 @@ part of '../functions.dart';
 
 Map<String, dynamic> userRequestData = {};
 
+/// the quote of the service chosen on the booking screen; null when there is none
+dynamic chosenServiceQuote() =>
+    choosenVehicle is int && choosenVehicle >= 0 && choosenVehicle < etaDetails.length ? etaDetails[choosenVehicle] : null;
+
 //create request
 String tripError = '';
 
@@ -124,8 +128,8 @@ createRequestLater(val, api) async {
           'Authorization': 'Bearer ${bearerToken[0].token}',
           'Content-Type': 'application/json',
         },
-        // «تاكسيستا نسائي»: who rides, when a man books it for later
-        body: WomenRide.withPassenger(val));
+        // «تاكسيستا نسائي»: who rides, when a man books it for later; «عدد الركاب»: how many
+        body: PassengerCount.withCount(WomenRide.withPassenger(val), chosenServiceQuote()));
     WomenRide.passenger = null;
     print("------>response ${response.body}");
     if (response.statusCode == 200) {

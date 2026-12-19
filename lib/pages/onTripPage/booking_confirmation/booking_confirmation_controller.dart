@@ -503,6 +503,9 @@ mixin _BookingConfirmationController
     promoKey.text = '';
     addPetPreferences = false;
     addLuggagePreferences = false;
+    // «عدد الركاب»: a new booking starts from one passenger; a change asks the prices again in place
+    PassengerCount.reset();
+    PassengerCount.reprice = refreshEtaPrices;
     if (widget.type == 1 || widget.type == 2) {
       setState(() {
         dropConfirmed = true;
