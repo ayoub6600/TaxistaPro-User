@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../widgets/glass.dart';
 import 'home_services.dart';
 
 const _ink = Color(0xFF10213F);
@@ -204,13 +205,14 @@ class _Panel extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: _radius,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        // a live blur over the map is costly on Android (measured ~3 ms/frame): there the panel is almost solid
+        child: _Frost(
+          on: Glass.blurs(),
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: _radius,
               // frosted white with a hairline edge
-              color: Colors.white.withValues(alpha: .9),
+              color: Colors.white.withValues(alpha: Glass.blurs() ? .9 : .97),
               border: Border(top: BorderSide(color: Colors.black.withValues(alpha: .06), width: .5)),
             ),
             child: Material(
@@ -616,4 +618,16 @@ class _MoreLine extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// the panel's frost: a real blur where it is cheap, nothing elsewhere
+class _Frost extends StatelessWidget {
+  const _Frost({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      on ? BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14), child: child) : child;
 }

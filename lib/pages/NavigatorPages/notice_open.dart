@@ -15,7 +15,6 @@ import '../onTripPage/booking_confirmation.dart';
 import '../onTripPage/invoice.dart';
 import '../onTripPage/map_page.dart';
 import '../recurring/recurring_rides_page.dart';
-import 'history.dart' show selectedHistory;
 import 'historydetails.dart';
 import 'notice_target.dart';
 import 'upcoming_scheduled_rides.dart';
