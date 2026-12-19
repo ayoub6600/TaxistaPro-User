@@ -113,6 +113,9 @@ class TransferLine {
     required this.total,
     required this.at,
     required this.reversed,
+    this.phone = '',
+    this.role = 'driver',
+    this.photo = '',
   });
 
   final int id;
@@ -122,6 +125,14 @@ class TransferLine {
   final double amount, fee, total;
   final String at;
   final bool reversed;
+
+  /// the other side's number, role and photo when the server sends them («حوّل تاني» needs the number)
+  final String phone;
+  final String role;
+  final String photo;
+
+  /// [at] in ms since epoch (0 when unreadable)
+  int get atMs => DateTime.tryParse(at.contains('T') ? at : at.replaceFirst(' ', 'T'))?.millisecondsSinceEpoch ?? 0;
 
   factory TransferLine.fromJson(Map<String, dynamic> j) => TransferLine(
         id: _int(j['id']),
@@ -133,6 +144,9 @@ class TransferLine {
         total: _num(j['total']),
         at: _str(j['at']),
         reversed: _bool(j['reversed']),
+        phone: _str(j['phone']),
+        role: _str(j['role']).isEmpty ? 'driver' : _str(j['role']),
+        photo: _str(j['photo']),
       );
 }
 
