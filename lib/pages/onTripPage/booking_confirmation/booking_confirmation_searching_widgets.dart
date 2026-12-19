@@ -678,56 +678,56 @@ class _SearchRadarPulse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Only the rings move: they repaint through the painter's own listenable, while the blue dot
+    // and its soft shadow are drawn once in their own layer instead of on every frame.
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, child) {
-          return CustomPaint(
-            painter: _SearchRadarPainter(animation.value),
-            child: const SizedBox.square(
-              dimension: 190,
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _searchBlue,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x551677FF),
-                        blurRadius: 18,
-                        spreadRadius: 6,
+      child: CustomPaint(
+        painter: _SearchRadarPainter(animation),
+        child: const RepaintBoundary(
+          child: SizedBox.square(
+            dimension: 190,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _searchBlue,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x551677FF),
+                      blurRadius: 18,
+                      spreadRadius: 6,
+                    ),
+                  ],
+                ),
+                child: SizedBox.square(
+                  dimension: 25,
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
                       ),
-                    ],
-                  ),
-                  child: SizedBox.square(
-                    dimension: 25,
-                    child: Center(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: SizedBox.square(dimension: 9),
-                      ),
+                      child: SizedBox.square(dimension: 9),
                     ),
                   ),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
 class _SearchRadarPainter extends CustomPainter {
-  const _SearchRadarPainter(this.progress);
+  _SearchRadarPainter(this.animation) : super(repaint: animation);
 
-  final double progress;
+  final Animation<double> animation;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final progress = animation.value;
     final center = size.center(Offset.zero);
     for (var index = 0; index < 3; index++) {
       final phase = (progress + index / 3) % 1;
@@ -761,7 +761,7 @@ class _SearchRadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SearchRadarPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.animation != animation;
 }
 
 class _LoadingDots extends StatelessWidget {
@@ -771,26 +771,29 @@ class _LoadingDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(3, (index) {
-            final phase = (animation.value + index * 0.22) % 1;
-            final opacity = 0.28 + (sin(phase * pi) * 0.72);
-            return Container(
-              width: 5,
-              height: 5,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(
-                color: _searchBlue.withValues(alpha: opacity),
-                shape: BoxShape.circle,
-              ),
-            );
-          }),
-        );
-      },
+    return RepaintBoundary(
+      // its own layer: the dots blink every frame without repainting the whole sheet around them
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(3, (index) {
+              final phase = (animation.value + index * 0.22) % 1;
+              final opacity = 0.28 + (sin(phase * pi) * 0.72);
+              return Container(
+                width: 5,
+                height: 5,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  color: _searchBlue.withValues(alpha: opacity),
+                  shape: BoxShape.circle,
+                ),
+              );
+            }),
+          );
+        },
+      ),
     );
   }
 }

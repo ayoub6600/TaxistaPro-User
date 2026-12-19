@@ -125,9 +125,9 @@ mixin _BookingConfirmationView
             height: media.height * 1,
             width: media.width * 1,
             color: page,
-            child: ValueListenableBuilder(
-                valueListenable: valueNotifierBook.value,
-                builder: (context, value, child) {
+            child: ListenableBuilder(
+                listenable: _bookingChanges,
+                builder: (context, child) {
                   _noteWaitingRide();
                   _noteNextDriver();
                   if (_controller != null) {

@@ -240,6 +240,13 @@ mixin _BookingConfirmationController
   String _cancelCustomReason = '';
   dynamic timers;
   int _pendingRequestRefreshTick = 0;
+
+  /// The search countdown's second. Only this screen listens to it: a tick used to go through
+  /// [valueNotifierBook], which also rebuilds the app root and every open page once a second.
+  final ValueNotifier<int> _searchTick = ValueNotifier<int>(0);
+
+  /// What the screen's body listens to: real changes ([valueNotifierBook]) and the countdown.
+  late final Listenable _bookingChanges = Listenable.merge([valueNotifierBook.value, _searchTick]);
   bool pendingRecoveryOfferDialogShown = false;
   bool _dateTimePicker = false;
   bool showSos = false;
@@ -688,6 +695,7 @@ mixin _BookingConfirmationController
     _controller?.dispose();
     _controller = null;
     animationController?.dispose();
+    _searchTick.dispose();
 
     super.dispose();
   }
@@ -756,7 +764,7 @@ mixin _BookingConfirmationController
                   }
                 }
               }
-              valueNotifierBook.incrementNotifier();
+              _searchTick.value++;
             } else if (userRequestData.isNotEmpty &&
                 userRequestData['accepted_at'] == null &&
                 timing == 0) {
