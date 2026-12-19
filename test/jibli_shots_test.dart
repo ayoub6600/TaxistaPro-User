@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taxista/functions/intercity_api.dart' show IcPlace, IntercityResult;
 import 'package:taxista/functions/parcel_api.dart';
 import 'package:taxista/jibli/jibli_actions.dart';
+import 'package:taxista/jibli/jibli_add.dart';
 import 'package:taxista/jibli/jibli_cart.dart';
 import 'package:taxista/jibli/jibli_checkout_page.dart';
 import 'package:taxista/jibli/jibli_item_sheet.dart';
@@ -349,6 +350,41 @@ void main() {
   testWidgets('cash 3 checkout: over 100, wallet only', (t) async {
     cashQuotes(refuse: cashJson(allowed: false, code: 'over_max', why: 'الكاش لين 100 د.ل بضاعة. فوقها ادفع من المحفظة.'));
     await _shot(t, JibliCheckoutPage(home: home(), cart: basket(), here: _here), 'cash_3_checkout_over_100', then: () => toPayChoice(t));
+  }, skip: skip != null);
+
+  // board D «زيد حاجة»
+  Map<String, Object?> adding({List<Map<String, Object?>> additions = const [], bool can = true}) =>
+      {..._order('to_store'), 'add': addJson(can: can, code: can ? null : 'addition_waiting'), 'additions': additions};
+  final answered = additionJson(status: 'accepted', items: [
+    {'id': 77, 'name': 'فيتامين سي', 'qty': 1, 'estimate': 12, 'answer': 'found'},
+    {'id': 78, 'name': 'معقّم يدين 250 مل', 'qty': 1, 'estimate': 7, 'answer': 'missing'},
+  ]);
+  Future<void> picked(WidgetTester t) async {
+    for (final k in ['jb-add-plus-14', 'jb-add-plus-15']) {
+      await t.tap(find.byKey(ValueKey(k)));
+      await t.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  testWidgets('add 1 order: «زيد حاجة»', (t) async => _shot(t, order(adding()), 'add_1_order_button', then: () async {
+        await t.drag(find.byType(Scrollable).last, const Offset(0, -300));
+        await t.pump(const Duration(milliseconds: 300));
+      }), skip: skip != null);
+  testWidgets('add 2 «زيد من ماركت النصر»', (t) async => _shot(t, JibliAddPage(order: JibliOrder.of(adding())), 'add_2_page', then: () => picked(t)), skip: skip != null);
+  testWidgets('add 3 «طلبك بعد الزيادة»', (t) async => _shot(t, JibliAddPage(order: JibliOrder.of(adding())), 'add_3_summary', then: () async {
+        await picked(t);
+        await t.tap(find.byKey(const ValueKey('jb-add-next')));
+        await t.pump(const Duration(milliseconds: 600));
+      }), skip: skip != null);
+  testWidgets('add 4 waiting for the store', (t) async => _shot(t, order(adding(can: false, additions: [additionJson()])), 'add_4_waiting'), skip: skip != null);
+  testWidgets('add 5 one line missing', (t) async => _shot(t, order(adding(additions: [answered])), 'add_5_partial'), skip: skip != null);
+  testWidgets('add 6 short wallet', (t) async {
+    rig.api.addQuoteA = ok({...addQuoteJson(shortBy: 6.8), 'balance': 16});
+    await _shot(t, JibliAddPage(order: JibliOrder.of(adding())), 'add_6_short', then: () async {
+      await picked(t);
+      await t.tap(find.byKey(const ValueKey('jb-add-next')));
+      await t.pump(const Duration(milliseconds: 600));
+    });
   }, skip: skip != null);
 
   testWidgets('cash 4 order searching', (t) async => _shot(t, order({..._order('searching', held: 0), 'pay': 'cash', 'to_collect': {'goods': 70, 'delivery': 6, 'service_fee': 3, 'total': 79, 'exact': false}}), 'cash_4_searching'), skip: skip != null);

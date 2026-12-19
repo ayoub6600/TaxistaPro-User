@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'moamalat_env.dart';
 import 'smart_fill_controller.dart';
+import 'package:taxista/widgets/loading.dart';
 
 const Color _successGreen = Color(0xff0E8A4B);
 
@@ -108,9 +109,7 @@ class SmartFillAssistant extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16),
       ),
       onPressed: (busy || done) ? null : controller.fill,
-      child: busy
-          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-          : label,
+      child: BusyLine(busy: busy, child: label),
     );
     return compact ? button : SizedBox(width: double.infinity, child: button);
   }

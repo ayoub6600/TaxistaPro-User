@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 
 import '../functions/functions.dart' show bearerToken, url;
+import 'package:taxista/widgets/loading.dart';
 
 bool _yes(Object? v) => v == true || v == 1 || '$v' == '1' || '$v' == 'true';
 
@@ -156,9 +157,7 @@ class _InstantNotMeCardState extends State<InstantNotMeCard> {
                     minimumSize: const Size.fromHeight(42),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: _sending
-                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _red))
-                      : Text('مش أنا', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w900)),
+                  child: BusyLine(busy: _sending, color: _red, child: Text('مش أنا', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w900))),
                 ),
               ),
               const SizedBox(width: 8),

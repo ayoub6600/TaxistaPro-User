@@ -35,6 +35,10 @@ abstract class JibliBackend {
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve);
   Future<JibliAnswer> retry(int id, String clientKey);
 
+  /// «زيد حاجة» (§11): «طلبك بعد الزيادة» before sending, then the addition itself (201 <Order>)
+  Future<JibliAnswer> additionQuote(int id, List<Map<String, Object?>> items);
+  Future<JibliAnswer> addition(int id, List<Map<String, Object?>> items, String clientKey);
+
   /// «تواصل مع الدعم»: the order goes with him into the support chat
   Future<JibliAnswer> support(String type, String id);
 
@@ -123,6 +127,13 @@ class JibliApi implements JibliBackend {
 
   @override
   Future<JibliAnswer> retry(int id, String clientKey) => _post('jibli/orders/$id/retry', {'client_key': clientKey});
+
+  @override
+  Future<JibliAnswer> additionQuote(int id, List<Map<String, Object?>> items) => _post('jibli/orders/$id/additions/quote', {'items': items});
+
+  @override
+  Future<JibliAnswer> addition(int id, List<Map<String, Object?>> items, String clientKey) =>
+      _post('jibli/orders/$id/additions', {'items': items, 'client_key': clientKey});
 
   @override
   Future<JibliAnswer> support(String type, String id) => _post('support/context', {'type': type, 'id': id});

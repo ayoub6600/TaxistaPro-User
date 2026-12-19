@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../styles/styles.dart';
 import 'chat_photos.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The look shared by the app's conversations (support, the driver of a trip): colours for both
 /// themes, dates and times, bubbles with time and delivery ticks, the header and the composer.
@@ -210,10 +211,7 @@ class ChatHeader extends StatelessWidget {
                           dimension: 46,
                           child: Center(
                             child: calling
-                                ? SizedBox.square(
-                                    dimension: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2.4, color: online ? Colors.white : theme))
+                                ? PulseDot(size: 20, color: online ? Colors.white : theme)
                                 : Icon(Icons.call_rounded, size: 23, color: online ? Colors.white : theme),
                           ),
                         ),

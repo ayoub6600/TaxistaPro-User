@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../functions/tr.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The rider app's own colours for «سفر بين المدن» (same blue / navy as booking).
 class IcStyle {
@@ -163,9 +164,7 @@ class IcButton extends StatelessWidget {
         minimumSize: Size.fromHeight(height),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
-      child: busy
-          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white))
-          : Text(text, style: IcStyle.t(height < 50 ? 15 : 17, w: FontWeight.w900, c: ghost && danger ? const Color(0xffD92D20) : fg)),
+      child: BusyLine(busy: busy, child: Text(text, style: IcStyle.t(height < 50 ? 15 : 17, w: FontWeight.w900, c: ghost && danger ? const Color(0xffD92D20) : fg))),
     );
   }
 }

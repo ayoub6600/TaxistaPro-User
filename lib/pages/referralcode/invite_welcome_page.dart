@@ -5,6 +5,7 @@ import '../../functions/functions.dart';
 import '../../functions/invite_link.dart';
 import '../onTripPage/map_page.dart';
 import 'referral_code.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The app recognised who invited this new rider (board «سفراء تاكسيستا» · Invitee): one tap, no code
 /// to type; his first-ride discount said plainly, and «مش هو؟ اكتب الكود» when the guess is wrong.
@@ -122,9 +123,7 @@ class _InviteWelcomePageState extends State<InviteWelcomePage> {
                         disabledBackgroundColor: _blue.withValues(alpha: .75),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
-                      child: _busy
-                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                          : Text('تمام، يلا نطلب', style: _t(17, w: FontWeight.w800, color: Colors.white)),
+                      child: BusyLine(busy: _busy, child: Text('تمام، يلا نطلب', style: _t(17, w: FontWeight.w800, color: Colors.white))),
                     ),
                   ),
                   const SizedBox(height: 6),

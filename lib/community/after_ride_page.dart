@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/chat/chat_kit.dart';
 import 'community_api.dart';
 import 'community_kit.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The one screen after a ride (the star rating stays on the review page before it): add the
 /// driver to "سواقيني", pick what was good, leave a short word, and - when Taxista offers it -
@@ -210,9 +211,7 @@ class _AfterRidePageState extends State<AfterRidePage> {
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: p.mine, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
             onPressed: _sending ? null : _send,
-            child: _sending
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                : Text('إرسال', style: p.text(16, weight: FontWeight.w700, color: Colors.white)),
+            child: BusyLine(busy: _sending, child: Text('إرسال', style: p.text(16, weight: FontWeight.w700, color: Colors.white))),
           ),
         ),
       ),

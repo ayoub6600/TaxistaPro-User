@@ -274,19 +274,11 @@ class _DriverDetailsSheet extends StatelessWidget {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: isAccepting
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
+                      child: BusyLine(busy: isAccepting, child: Text(
                               isRtl ? 'قبول عرض' : 'Accept offer',
                               style: GoogleFonts.cairo(
                                   fontWeight: FontWeight.w700),
-                            ),
+                            )),
                     ),
                   ),
                 ],

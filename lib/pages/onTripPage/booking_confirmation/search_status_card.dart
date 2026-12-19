@@ -32,7 +32,7 @@ class _SearchStatusCard extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           if (next == null)
-            const SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3))
+            const PulseDot(size: 30, color: LoadingLook.blue)
           else if (favorite != null)
             const Icon(Icons.star_rounded, color: Color(0xffF5A524), size: 34)
           else

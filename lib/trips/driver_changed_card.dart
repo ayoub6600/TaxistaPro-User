@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../functions/tr.dart';
 import 'driver_changed.dart';
+import 'package:taxista/widgets/loading.dart';
 
 const _ink = Color(0xFF102A56);
 const _muted = Color(0xFF55678A);
@@ -116,9 +117,7 @@ class _DriverChangedCardState extends State<DriverChangedCard> {
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                   ),
-                  child: _busy
-                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(tr('تمام', 'OK'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                  child: BusyLine(busy: _busy, child: Text(tr('تمام', 'OK'), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800))),
                 ),
               ),
             ),

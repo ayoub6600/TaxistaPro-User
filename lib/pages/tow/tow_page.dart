@@ -13,28 +13,34 @@ import '../onTripPage/open_booked_ride.dart';
 import '../onTripPage/place_on_map.dart';
 import '../onTripPage/trip_place.dart';
 import '../../functions/money_label.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «ساحبة · شن صار للسيارة؟»: what happened and which car (that decides if a flatbed is needed),
 /// where the car is and where it goes (a known workshop or any place), an optional photo, the
 /// owner's word (and, in an accident, that nobody is hurt or the police allowed it), the fixed
 /// price line by line — then the nearest approved tow truck of the right kind is asked.
 class TowPage extends StatefulWidget {
-  const TowPage({super.key, required this.home, required this.pick, this.send, this.quote, this.pickPlace});
+  const TowPage({super.key, required this.home, required this.pick, this.drop, this.condition, this.car, this.send, this.quote, this.pickPlace});
 
   final TowHome home;
   final IcPlace pick;
+
+  /// «اطلبه مرة ثانية» (board F): the old drop, what happened and the car, when the city still offers them
+  final IcPlace? drop;
+  final String? condition;
+  final String? car;
 
   /// tests replace the network and the map
   final Future<IntercityResult> Function(Map<String, Object?> tow)? send;
   final Future<TowQuote?> Function(String condition, String car, IcPlace drop)? quote;
   final Future<IcPlace?> Function(TripPointRole role)? pickPlace;
 
-  static Future<void> open(BuildContext context, {required TowHome home, required IcPlace pick}) {
+  static Future<void> open(BuildContext context, {required TowHome home, required IcPlace pick, IcPlace? drop, String? condition, String? car}) {
     if (!home.enabled) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr('الساحبة مش متاحة في مدينتك حاليًا.', 'Towing is not available in your city yet.'), textDirection: (appRtl ? TextDirection.rtl : TextDirection.ltr))));
       return Future.value();
     }
-    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => TowPage(home: home, pick: pick)));
+    return Navigator.of(context).push(MaterialPageRoute(builder: (_) => TowPage(home: home, pick: pick, drop: drop, condition: condition, car: car)));
   }
 
   @override
@@ -45,11 +51,11 @@ class _TowPageState extends State<TowPage> {
   static const _amber = Color(0xff9A6700);
   static const _red = Color(0xffB42318);
 
-  String? _condition;
-  String? _car;
+  late String? _condition = widget.home.conditions.any((c) => c.key == widget.condition) ? widget.condition : null;
+  late String? _car = widget.home.cars.any((c) => c.key == widget.car) ? widget.car : null;
   late IcPlace _pick = widget.pick;
   TowWorkshop? _workshop;
-  IcPlace? _otherDrop;
+  late IcPlace? _otherDrop = widget.drop;
   final _note = TextEditingController();
   File? _photo;
   bool _owner = false;
@@ -58,6 +64,12 @@ class _TowPageState extends State<TowPage> {
   // «طريقة السعر»: offers when the admin says so (or he picks it)
   late bool _offers = widget.home.priceMode == 'offers';
   num? _fare;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_condition != null && _car != null && _otherDrop != null) WidgetsBinding.instance.addPostFrameCallback((_) => _requote());
+  }
   bool _quoting = false;
   bool _busy = false;
   String? _error;
@@ -292,7 +304,7 @@ class _TowPageState extends State<TowPage> {
         _row(Icons.photo_camera_outlined, _photo == null ? tr('صورة السيارة (اختياري)', 'Photo of the car (optional)') : tr('تمت إضافة الصورة ✅', 'Photo added ✅'), _photo == null ? tr('أضف', 'Add') : tr('غيّر', 'Change'), _takePhoto,
             const ValueKey('tow-photo')),
         const SizedBox(height: 12),
-        if (_quoting) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2))),
+        if (_quoting) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: SlimProgress()),
         if (q != null && !_quoting) _price(q),
         const SizedBox(height: 10),
         _check(_owner, tr('السيارة متاعي، أو عندي إذن صاحبها نحركها', 'The car is mine, or I have the owner\'s permission to move it'), () => setState(() => _owner = !_owner), const ValueKey('tow-owner')),

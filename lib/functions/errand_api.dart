@@ -14,9 +14,10 @@ class ErrandConfig {
   }
 
   bool get enabled => raw['enabled'] == true;
+  /// «مشوار بوقفات» (board C, answer 2): the admin's name unless it says «جيب…», which is «جيب لي»'s
   String get name {
     final v = '${raw['name'] ?? ''}'.trim();
-    return v.isNotEmpty ? v : tr('جيبلي حاجة', 'Bring me something');
+    return v.isNotEmpty && !v.contains('جيب') ? v : tr('مشوار بوقفات', 'Trip with stops');
   }
 
   int get maxStops => ((raw['max_stops'] as num?)?.toInt() ?? 3).clamp(1, 20);

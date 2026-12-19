@@ -39,18 +39,6 @@ extension _MapLocationServices on _MapsState {
     );
   }
 
-  Future<Uint8List> getBytesFromAsset(String path, int width) async {
-    final data = await rootBundle.load(path);
-    final codec = await ui.instantiateImageCodec(
-      data.buffer.asUint8List(),
-      targetWidth: width,
-    );
-    final frame = await codec.getNextFrame();
-    return (await frame.image.toByteData(format: ui.ImageByteFormat.png))!
-        .buffer
-        .asUint8List();
-  }
-
   void navigate() {
     ismulitipleride = false;
     if (choosenTransportType == 0) {
@@ -79,15 +67,9 @@ extension _MapLocationServices on _MapsState {
     _pickupByHand = false;
     serviceEnabled = await location.serviceEnabled();
     polyline.clear();
-    pinLocationIcon = BitmapDescriptor.fromBytes(
-      await getBytesFromAsset('assets/images/top-taxi.png', 80),
-    );
-    deliveryIcon = BitmapDescriptor.fromBytes(
-      await getBytesFromAsset('assets/images/deliveryicon.png', 40),
-    );
-    bikeIcon = BitmapDescriptor.fromBytes(
-      await getBytesFromAsset('assets/images/bike.png', 40),
-    );
+    pinLocationIcon = await _carIcon('assets/images/top-taxi.png', 80);
+    deliveryIcon = await _carIcon('assets/images/deliveryicon.png', 40);
+    bikeIcon = await _carIcon('assets/images/bike.png', 40);
 
     permission = await geolocs.GeolocatorPlatform.instance.checkPermission();
     if (!mounted) return;
@@ -173,4 +155,18 @@ extension _MapLocationServices on _MapsState {
         .startAt(lower)
         .endAt(higher);
   }
+}
+
+/// The car pictures are decoded once per app run: the home page is rebuilt from scratch often
+/// (back from a ride, a booking, a page that resets home), and each time it decoded them again.
+final Map<String, Future<BitmapDescriptor>> _carIcons = {};
+
+Future<BitmapDescriptor> _carIcon(String asset, int width) =>
+    _carIcons['$asset@$width'] ??= _assetPng(asset, width).then(BitmapDescriptor.fromBytes);
+
+Future<Uint8List> _assetPng(String path, int width) async {
+  final data = await rootBundle.load(path);
+  final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: width);
+  final frame = await codec.getNextFrame();
+  return (await frame.image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 }

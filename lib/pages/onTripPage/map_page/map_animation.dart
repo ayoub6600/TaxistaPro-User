@@ -1,5 +1,11 @@
 part of '../map_page.dart';
 
+/// The cars on the home map: drawn from the `drivers` query, a car that moved more than 100 m
+/// slides to its new spot in 1.5 s.
+///
+/// Light by design: markers are found by id (no string scans), each car has at most one slide
+/// (a new spot restarts it from where the car is, and every slide is disposed), and however
+/// many cars slide, the map gets one marker update per frame.
 extension _MapAnimationHelpers on _MapsState {
   double getBearing(LatLng begin, LatLng end) {
     final lat = (begin.latitude - end.latitude).abs();
@@ -24,58 +30,99 @@ extension _MapAnimationHelpers on _MapsState {
     return 0;
   }
 
-  Future<void> animateCar(
-    double fromLat,
-    double fromLong,
-    double toLat,
-    double toLong,
-    StreamSink<List<Marker>> mapMarkerSink,
-    TickerProvider provider,
-    dynamic markerid,
-    dynamic markerBearing,
-    dynamic icon,
-  ) async {
-    final bearing =
-        getBearing(LatLng(fromLat, fromLong), LatLng(toLat, toLong));
-    myBearings[markerBearing.toString()] = bearing;
-
-    var carMarker = Marker(
-      markerId: MarkerId(markerid),
-      position: LatLng(fromLat, fromLong),
-      icon: icon,
-      anchor: const Offset(0.5, 0.5),
-      flat: true,
-      draggable: false,
+  /// Applies one `drivers` event to [myMarkers]. Safe to run on every rebuild: the same event
+  /// changes nothing the second time.
+  void _syncHomeCars(DatabaseEvent event) {
+    final read = HomeCarSync.read(
+      event.snapshot.children.map((c) => c.value),
+      transportType: choosenTransportType,
+      privacyMeters: homeCarPrivacyMeters,
+      now: DateTime.now(),
     );
-
-    myMarkers.add(carMarker);
-    mapMarkerSink.add(Set<Marker>.from(myMarkers).toList());
-
-    final tween = Tween<double>(begin: 0, end: 1);
-    _animation = tween.animate(animationController)
-      ..addListener(() {
-        myMarkers.removeWhere(
-          (element) => element.markerId == MarkerId(markerid),
-        );
-
-        final v = _animation!.value;
-        final lng = v * toLong + (1 - v) * fromLong;
-        final lat = v * toLat + (1 - v) * fromLat;
-
-        carMarker = Marker(
-          markerId: MarkerId(markerid),
-          position: LatLng(lat, lng),
+    final byId = <String, Marker>{
+      for (final m in myMarkers.whereType<Marker>()) m.markerId.value: m,
+    };
+    for (final car in read.show) {
+      final icon = choosenTransportType == 1
+          ? (car.icon == 'truck' ? deliveryIcon : bikeIcon)
+          : (car.icon == 'taxi' ? pinLocationIcon : bikeIcon);
+      // the car pictures are still loading (getLocs): the cars come with the next event
+      if (icon is! BitmapDescriptor) continue;
+      final drawn = byId[car.markerId];
+      if (drawn == null) {
+        myMarkers.add(Marker(
+          markerId: MarkerId(car.markerId),
+          rotation: (myBearings[car.driverId] as double?) ?? 0.0,
+          position: LatLng(car.lat, car.lng),
           icon: icon,
-          anchor: const Offset(0.5, 0.5),
-          flat: true,
-          rotation: bearing,
-          draggable: false,
-        );
+        ));
+        continue;
+      }
+      final to = LatLng(car.lat, car.lng);
+      if (drawn.position == to || _carTargets[car.markerId] == to) continue;
+      final moved = calculateDistance(drawn.position.latitude, drawn.position.longitude, to.latitude, to.longitude);
+      if (moved is num && moved > 100) {
+        _slideCar(car.markerId, car.driverId, drawn.position, to, icon);
+      }
+    }
+    if (read.hide.isNotEmpty) {
+      myMarkers.removeWhere((m) => m is Marker && read.hide.contains(m.markerId.value));
+      read.hide.forEach(_stopCar);
+    }
+    HomeMapCars.settle(myMarkers, _carsCenter ?? _homePickupPoint, present: read.present);
+  }
 
-        myMarkers.add(carMarker);
-        mapMarkerSink.add(Set<Marker>.from(myMarkers).toList());
-      });
+  void _slideCar(String id, String driverId, LatLng from, LatLng to, BitmapDescriptor icon) {
+    _stopCar(id);
+    final bearing = getBearing(from, to);
+    myBearings[driverId] = bearing;
+    _carTargets[id] = to;
+    final slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+    _carSlides[id] = slide;
+    final curve = Tween<double>(begin: 0, end: 1).animate(slide);
+    curve.addListener(() {
+      final at = myMarkers.indexWhere((m) => m is Marker && m.markerId.value == id);
+      // the car left the map (off, busy, too far): its slide ends with it
+      if (at < 0) return _endSlide(id, slide);
+      final v = curve.value;
+      myMarkers[at] = Marker(
+        markerId: MarkerId(id),
+        position: LatLng(v * to.latitude + (1 - v) * from.latitude, v * to.longitude + (1 - v) * from.longitude),
+        icon: icon,
+        anchor: const Offset(0.5, 0.5),
+        flat: true,
+        rotation: bearing,
+        draggable: false,
+      );
+      _queueCarsFrame();
+    });
+    slide.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _endSlide(id, slide);
+    });
+    slide.forward();
+  }
 
-    animationController.forward();
+  void _stopCar(String id) {
+    _carTargets.remove(id);
+    _carSlides.remove(id)?.dispose();
+  }
+
+  /// Ends a slide from inside its own callbacks: stopped now, disposed once they have returned.
+  void _endSlide(String id, AnimationController slide) {
+    if (!identical(_carSlides[id], slide)) return;
+    _carSlides.remove(id);
+    _carTargets.remove(id);
+    slide.stop();
+    scheduleMicrotask(slide.dispose);
+  }
+
+  /// One marker update for the map per frame, however many cars moved in it.
+  void _queueCarsFrame() {
+    if (_carsFrameQueued) return;
+    _carsFrameQueued = true;
+    scheduleMicrotask(() {
+      _carsFrameQueued = false;
+      if (!_mapMarkerSC.isClosed) _mapMarkerSink.add(List<Marker>.of(myMarkers.whereType<Marker>()));
+    });
   }
 }

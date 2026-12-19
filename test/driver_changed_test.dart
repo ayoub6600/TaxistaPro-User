@@ -176,7 +176,7 @@ void main() {
       expect(sent, ['r1']);
       // waiting for the server: still there, its buttons resting
       expect(find.byKey(const ValueKey('driver-changed-card')), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('busy-line')), findsOneWidget, reason: 'the slim line under «تمام», no spinner');
       reply.complete(true);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('driver-changed-card')), findsNothing);

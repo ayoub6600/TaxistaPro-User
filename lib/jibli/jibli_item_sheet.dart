@@ -7,6 +7,7 @@ import 'jibli_api.dart';
 import 'jibli_cart.dart';
 import 'jibli_models.dart';
 import 'jibli_ui.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «حاجة مش في القائمة؟ اكتبها وصوّرها»: a name, how many, his own estimate (empty → the city's off-list price),
 /// a photo of the kind he wants, and (from a partner store) whether the store itself or any shop near brings it.
@@ -237,7 +238,7 @@ class _JibliItemSheetState extends State<JibliItemSheet> {
                 const Icon(Icons.add_photo_alternate_rounded, color: Jb.blue, size: 28),
                 Text(tr('صوّرها', 'Photo'), style: Jb.t(12, w: FontWeight.w900, c: Jb.blue)),
               ]),
-            if (_uploading) Container(color: Colors.white70, alignment: Alignment.center, child: const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4))),
+            if (_uploading) Container(color: Colors.white70, alignment: Alignment.center, child: const PulseDot(size: 22, color: LoadingLook.blue)),
           ]),
         ),
       );

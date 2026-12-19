@@ -50,3 +50,25 @@ class ErrandModeSwitch extends StatelessWidget {
     );
   }
 }
+
+/// «تبي الكابتن يوقف في أكثر من مكان؟ زيد وقفات»: «مشوار بوقفات», a small link instead of a second row
+class ErrandLink extends StatelessWidget {
+  const ErrandLink({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: TextButton(
+          key: const ValueKey('mode-errand'),
+          onPressed: onTap,
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: tr('تبي الكابتن يوقف في أكثر من مكان؟ ', 'Want the captain to stop at more places? '), style: IcStyle.t(13, w: FontWeight.w600, c: IcStyle.muted)),
+              TextSpan(text: tr('زيد وقفات', 'Add stops'), style: IcStyle.t(13, w: FontWeight.w900, c: IcStyle.blue)),
+            ]),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+}

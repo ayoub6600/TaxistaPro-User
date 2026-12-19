@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../pages/NavigatorPages/editprofile.dart';
-import '../pages/NavigatorPages/history.dart';
+import '../history/rides_log_page.dart';
 import '../pages/NavigatorPages/notification.dart';
 import '../pages/NavigatorPages/settings.dart';
 import '../pages/NavigatorPages/support.dart';
@@ -14,7 +14,7 @@ class VoiceApps {
 
   static Widget? pageOf(String app) => switch (app) {
         'wallet' => const WalletPage(),
-        'history' => const History(),
+        'history' => const RidesLogPage(),
         'support' => const SupportPage(),
         'settings' => const SettingsPage(),
         'profile' => const EditProfile(),

@@ -8,6 +8,7 @@ import '../../functions/calls/admin_call_controller.dart' show appNavigatorKey;
 import '../../functions/live_activity.dart';
 import '../../functions/recurring_api.dart';
 import 'recurring_rides_page.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Home: «مشوارك غدًا» while tomorrow's day of a recurring ride still waits for his answer. The same
 /// card as on the iPhone lock screen: near-black, the real Taxista Rider icon, «9:30 صباحًا · البيت ← العمل»
@@ -213,13 +214,11 @@ class _BtnState extends State<_Btn> {
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(13)),
-            child: widget.busy
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                : Row(mainAxisSize: MainAxisSize.min, children: [
+            child: BusyLine(busy: widget.busy, child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(widget.icon, color: Colors.white, size: 19),
                     const SizedBox(width: 6),
                     Text(widget.label, style: _t(15.5, w: FontWeight.w800)),
-                  ]),
+                  ])),
           ),
         ),
       );

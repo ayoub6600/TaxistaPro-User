@@ -43,12 +43,10 @@ extension _MapCollapsedSheet on _MapsState {
                 tow: tow,
                 onFreight: freight == null || !freight.enabled ? null : () => FreightPage.open(context, home: freight, pick: _servicePickup()),
                 onTow: tow == null || !tow.enabled ? null : () => TowPage.open(context, home: tow, pick: _servicePickup()),
-                onDelivery: parcels != null && parcels.enabled
-                    ? () => ParcelPage.open(context, home: parcels, pick: _servicePickup())
-                    : _jibliAlone(parcels, jibli, at) == null
-                        ? null
-                        : () => JibliHomeView.open(context, home: jibli!, here: _servicePickup()),
-                deliveryName: _jibliAlone(parcels, jibli, at)?.name,
+                onDelivery: (parcels != null && parcels.enabled) || _jibliHere(parcels, jibli, at) != null
+                    ? () => DeliveryChooser.open(context, parcels: parcels, jibli: _jibliHere(parcels, jibli, at), pick: _servicePickup())
+                    : null,
+                deliveryName: _jibliHere(parcels, jibli, at)?.tileName,
                 onTravel: intercity == null || !intercity.enabled ? null : () => IntercityFlow.start(context, home: intercity, pick: _servicePickup()),
                 onSoon: (what) => ScaffoldMessenger.maybeOf(context)
                     ?.showSnackBar(SnackBar(content: Text('$what قريبًا في تاكسيستا.', textDirection: TextDirection.rtl))),
@@ -66,9 +64,10 @@ extension _MapCollapsedSheet on _MapsState {
     );
   }
 
-  /// «جيب لي» on the «توصيل» button where parcels are closed in his city (asked only then)
-  JibliHome? _jibliAlone(ParcelHome? parcels, JibliHome? jibli, LatLng at) {
-    if (parcels == null || parcels.enabled) return null;
+  /// «جيب لي» where he stands (asked at most every 3 minutes): the «توصيل» button offers it next to parcels, or
+  /// alone where parcels are closed
+  JibliHome? _jibliHere(ParcelHome? parcels, JibliHome? jibli, LatLng at) {
+    if (parcels == null) return null;
     unawaited(JibliHomeCache.refresh(at.latitude, at.longitude));
     return jibli != null && jibli.enabled ? jibli : null;
   }
@@ -126,7 +125,7 @@ extension _MapCollapsedSheet on _MapsState {
         id: 'posts',
         label: rtl ? 'منشورات تاكسيستا' : 'Taxista posts',
         icon: Icons.campaign_rounded,
-        color: HomeServices.orange,
+        color: HomeServices.blue,
         onTap: () => open(const PostsFeedPage()),
       ),
       HomeService(

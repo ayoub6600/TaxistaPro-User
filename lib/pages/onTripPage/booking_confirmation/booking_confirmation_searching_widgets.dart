@@ -682,56 +682,56 @@ class _SearchRadarPulse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Only the rings move: they repaint through the painter's own listenable, while the blue dot
+    // and its soft shadow are drawn once in their own layer instead of on every frame.
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, child) {
-          return CustomPaint(
-            painter: _SearchRadarPainter(animation.value),
-            child: const SizedBox.square(
-              dimension: 190,
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _searchBlue,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x551677FF),
-                        blurRadius: 18,
-                        spreadRadius: 6,
+      child: CustomPaint(
+        painter: _SearchRadarPainter(animation),
+        child: const RepaintBoundary(
+          child: SizedBox.square(
+            dimension: 190,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _searchBlue,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x551677FF),
+                      blurRadius: 18,
+                      spreadRadius: 6,
+                    ),
+                  ],
+                ),
+                child: SizedBox.square(
+                  dimension: 25,
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
                       ),
-                    ],
-                  ),
-                  child: SizedBox.square(
-                    dimension: 25,
-                    child: Center(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: SizedBox.square(dimension: 9),
-                      ),
+                      child: SizedBox.square(dimension: 9),
                     ),
                   ),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
 class _SearchRadarPainter extends CustomPainter {
-  const _SearchRadarPainter(this.progress);
+  _SearchRadarPainter(this.animation) : super(repaint: animation);
 
-  final double progress;
+  final Animation<double> animation;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final progress = animation.value;
     final center = size.center(Offset.zero);
     for (var index = 0; index < 3; index++) {
       final phase = (progress + index / 3) % 1;
@@ -765,7 +765,7 @@ class _SearchRadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SearchRadarPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.animation != animation;
 }
 
 class _LoadingDots extends StatelessWidget {
@@ -775,26 +775,29 @@ class _LoadingDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(3, (index) {
-            final phase = (animation.value + index * 0.22) % 1;
-            final opacity = 0.28 + (sin(phase * pi) * 0.72);
-            return Container(
-              width: 5,
-              height: 5,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(
-                color: _searchBlue.withValues(alpha: opacity),
-                shape: BoxShape.circle,
-              ),
-            );
-          }),
-        );
-      },
+    return RepaintBoundary(
+      // its own layer: the dots blink every frame without repainting the whole sheet around them
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(3, (index) {
+              final phase = (animation.value + index * 0.22) % 1;
+              final opacity = 0.28 + (sin(phase * pi) * 0.72);
+              return Container(
+                width: 5,
+                height: 5,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  color: _searchBlue.withValues(alpha: opacity),
+                  shape: BoxShape.circle,
+                ),
+              );
+            }),
+          );
+        },
+      ),
     );
   }
 }
@@ -810,54 +813,24 @@ class _SearchTimer extends StatelessWidget {
   final int totalSeconds;
   final bool isRtl;
 
+  /// board G: a round countdown in place of the bar (the same one as «جيب لي» and the parcels)
   @override
   Widget build(BuildContext context) {
-    final safeTotal = max(totalSeconds, 1);
-    final progress = (remainingSeconds / safeTotal).clamp(0.0, 1.0);
-    final minutes = remainingSeconds ~/ 60;
-    final seconds = remainingSeconds % 60;
-    final time =
-        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      key: const ValueKey('ride-search-countdown'),
+      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
       decoration: BoxDecoration(
         color: _searchBlue.withValues(alpha: 0.065),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, color: _searchBlue, size: 19),
-          const SizedBox(width: 7),
-          Text(
-            time,
-            textDirection: ui.TextDirection.ltr,
-            style: GoogleFonts.nunitoSans(
-              color: _searchNavy,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(width: 11),
+          CountdownRing(left: remainingSeconds, total: max(totalSeconds, 1), size: 40, color: _searchBlue),
+          const SizedBox(width: 10),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                color: _searchBlue,
-                backgroundColor: _searchBlue.withValues(alpha: 0.13),
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Text(
-            isRtl ? 'وقت البحث' : 'Search time',
-            style: GoogleFonts.cairo(
-              color: _searchMuted,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+            child: Text(
+              isRtl ? 'وقت البحث' : 'Search time',
+              style: GoogleFonts.cairo(color: _searchMuted, fontSize: 12.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],

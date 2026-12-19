@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:taxista/functions/functions.dart';
 import 'package:taxista/pages/NavigatorPages/walletpage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taxista/transfers/transfer_api.dart';
+import 'package:taxista/transfers/transfer_book.dart';
 import 'package:taxista/transfers/transfer_confirm_gate.dart';
 import 'package:taxista/transfers/transfer_models.dart';
 import 'package:taxista/transfers/transfer_page.dart';
@@ -144,6 +146,51 @@ void main() {
     });
   });
 
+  group('the number and the book', () {
+    test('a Libyan mobile: complete at 10 digits, Arabic digits and +218 fine, what is left while typing', () {
+      expect(TransferPhone.complete('٠٩١٢٣٤٥٦٧٨'), '0912345678');
+      expect(TransferPhone.complete('091 234 5678'), '0912345678');
+      expect(TransferPhone.complete('+218912345678'), '0912345678');
+      expect(TransferPhone.complete('00218912345678'), '0912345678');
+      expect(TransferPhone.complete('091234567'), isNull);
+      expect(TransferPhone.complete('0812345678'), isNull);
+      expect(TransferPhone.left('0912345'), 3);
+      expect(TransferPhone.left('٠٩'), 8);
+      expect(TransferPhone.left('0912345678'), isNull);
+      expect(TransferPhone.left('01012345678'), isNull, reason: 'not a Libyan mobile: the «كمّل» button');
+      expect(TransferPhone.leftText(3), 'باقي 3 أرقام');
+      expect(TransferPhone.leftText(2), 'باقي رقمين');
+      expect(TransferPhone.leftText(1), 'باقي رقم واحد');
+    });
+
+    test('favourites: up to 8, kept per account on this phone; recents from here and the server\'s lines with a number', () async {
+      SharedPreferences.setMockInitialValues({});
+      final b = await TransferBook.load('7');
+      TransferContact c(int i) => TransferContact(phone: '09100000$i$i', name: 'كابتن $i');
+      for (var i = 0; i < 8; i++) {
+        expect(await b.toggle(c(i)), isTrue);
+      }
+      expect(await b.toggle(c(9)), isFalse, reason: 'full at 8');
+      expect(await b.toggle(c(0)), isTrue, reason: 'the star again takes it off');
+      expect(b.favourites.length, 7);
+      await b.remember(const TransferContact(phone: '0912345678', name: 'سالم علي', amount: 50, at: 2000));
+      expect((await TransferBook.load('7')).favourites.length, 7);
+      expect((await TransferBook.load('7')).recent.single.amount, 50);
+      expect((await TransferBook.load('8')).favourites, isEmpty, reason: 'another account on the same phone sees nothing');
+
+      final lines = [
+        TransferLine.fromJson({'id': 1, 'direction': 'out', 'name': 'علي', 'amount': 20, 'at': '2026-12-12 10:00', 'phone': '0923456789'}),
+        TransferLine.fromJson({'id': 2, 'direction': 'out', 'name': 'بلا رقم', 'amount': 5, 'at': '2026-12-13 10:00'}),
+        TransferLine.fromJson({'id': 3, 'direction': 'in', 'name': 'جاني', 'amount': 5, 'at': '2026-12-14 10:00', 'phone': '0931111111'}),
+        TransferLine.fromJson({'id': 4, 'direction': 'out', 'name': 'سالم', 'amount': 30, 'at': '2026-12-15 10:00', 'phone': '0912345678'}),
+      ];
+      final recents = b.recents(lines);
+      expect([for (final r in recents) r.phone], ['0923456789', '0912345678'], reason: 'newest first, one per person, only what has a number');
+      expect([for (final m in b.matching('09123', recents)) m.name], ['سالم علي']);
+      expect(b.matching('09', recents), isEmpty, reason: 'three digits before guessing');
+    });
+  });
+
   group('the page', () {
     late List<http.Request> calls;
 
@@ -152,7 +199,7 @@ void main() {
 
     void server({
       Map<String, dynamic>? state,
-      http.Response Function()? lookup,
+      http.Response Function(Map body)? lookup,
       List<http.Response Function()> sends = const [],
     }) {
       calls = [];
@@ -162,7 +209,7 @@ void main() {
         final path = request.url.path;
         expect(request.headers['Accept'], 'application/json');
         if (request.method == 'GET' && path.endsWith('/api/v1/user/transfers')) return okData(state ?? fakeState());
-        if (path.endsWith('/api/v1/user/transfers/lookup')) return (lookup ?? () => okData({'accounts': [fakeCaptain]}))();
+        if (path.endsWith('/api/v1/user/transfers/lookup')) return (lookup ?? (_) => okData({'accounts': [fakeCaptain]}))(jsonDecode(request.body) as Map);
         if (path.endsWith('/api/v1/user/transfers/send')) return sends[sent++]();
         return http.Response('not found', 404);
       });
@@ -194,13 +241,28 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    Future<void> fill(WidgetTester t, String phone, String amount) async {
+    /// the number, then the wait after the last digit
+    Future<void> phone(WidgetTester t, String phone) async {
       await t.enterText(find.byKey(const ValueKey('transfer-phone')), phone);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> amount(WidgetTester t, String amount) async {
       await t.enterText(find.byKey(const ValueKey('transfer-amount')), amount);
       await t.pump();
     }
 
-    testWidgets('phone + amount → captain to check → a retried send keeps its key and fee → receipt', (t) async {
+    Future<void> tap(WidgetTester t, Finder f) async {
+      await t.ensureVisible(f);
+      await t.pump();
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets('the name shows by itself once the number is complete; a retried send keeps its key and fee; the receipt', (t) async {
       server(sends: [
         () => http.Response('<html>Bad gateway</html>', 502),
         () => okData(fakeReceipt()),
@@ -210,34 +272,32 @@ void main() {
       expect(find.text('رقم الكابتن'), findsOneWidget);
       expect(find.text('تقدر تحوّل لين 99.50 د.ل اليوم · باقي 10 تحويلات'), findsOneWidget);
       expect(find.text('فلوس الهدايا والعروض (20 د.ل) ما تتحولش'), findsOneWidget);
+      expect(find.text('آخر من حوّلتلهم'), findsNothing);
 
-      await fill(t, '٠٩١٢٣٤٥٦٧٨', '٥٠');
-      expect(find.text('50 د.ل'), findsOneWidget);
-      expect(find.text('رسوم التحويل ${ltr('1%')}'), findsOneWidget);
-      expect(find.text('0.50 د.ل'), findsOneWidget);
-      expect(find.text('50.50 د.ل'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('transfer-phone')), '٠٩١٢٣٤٥');
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text('باقي 3 أرقام'), findsOneWidget);
+      expect(bodies('/lookup'), isEmpty, reason: 'nothing is asked before the number is complete');
 
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
-      expect(bodies('/lookup').single, {'phone': '0912345678'});
-
-      // the confirm card: full name, role, phone, car, and the amount with its fee
+      await phone(t, '٠٩١٢٣٤٥٦٧٨');
+      expect(bodies('/lookup').single, {'phone': '0912345678', 'auto': true});
       expect(find.text('سالم علي الفيتوري'), findsOneWidget);
       expect(find.text('كابتن'), findsOneWidget);
       expect(find.text('0912345678'), findsOneWidget);
       expect(find.text(TransferAccount.fromJson(fakeCaptain).car!.display!), findsOneWidget);
       expect(withoutMarks(TransferAccount.fromJson(fakeCaptain).car!.display!), 'السيارة: Hyundai Elantra · أبيض · لوحة 5-123456');
+      expect(find.text('حطه في المفضلين بالنجمة'), findsOneWidget);
+      expect(find.text('حوّل لسالم'), findsOneWidget, reason: 'the amount is still missing');
+
+      await amount(t, '٥٠');
+      expect(find.text('رسوم التحويل ${ltr('1%')}'), findsOneWidget);
+      expect(find.text('0.50 د.ل'), findsOneWidget);
       expect(find.text('50.50 د.ل'), findsOneWidget);
-      expect(find.text('مش هو؟ رجوع'), findsOneWidget);
-      expect(bodies('/send'), isEmpty, reason: 'no money moves before the confirm tap');
+      expect(bodies('/send'), isEmpty, reason: 'no money moves before the tap');
 
-      await t.tap(find.text('حوّل 50 د.ل لـسالم'));
-      await t.pumpAndSettle();
+      await tap(t, find.text('حوّل 50 د.ل لسالم'));
       expect(find.text('صار خلل. جرّب مرة ثانية.'), findsOneWidget);
-      expect(find.text('حوّل 50 د.ل لـسالم'), findsOneWidget, reason: 'he stays on the confirm card to retry');
-
-      await t.tap(find.text('حوّل 50 د.ل لـسالم'));
-      await t.pumpAndSettle();
+      await tap(t, find.text('حوّل 50 د.ل لسالم'));
       final sends = bodies('/send');
       expect(sends.length, 2);
       expect(sends[0]['client_key'], isNotEmpty);
@@ -252,93 +312,129 @@ void main() {
       expect(find.text('وصلت 50 د.ل لـسالم'), findsOneWidget);
       expect(find.text('رقم العملية TR-000012'), findsOneWidget);
       expect(find.text('70 د.ل'), findsOneWidget);
-      expect(find.text('2026-12-17 14:05'), findsOneWidget);
-      await t.tap(find.text('تمام'));
-      await t.pumpAndSettle();
+      await tap(t, find.text('تمام'));
       expect(popped, isTrue);
+
+      // «آخر من حوّلتلهم» next time: «حوّل تاني» fills the number and the amount
+      await t.pumpWidget(const SizedBox());
+      await open(t);
+      expect(find.text('آخر من حوّلتلهم'), findsOneWidget);
+      await tap(t, find.byKey(const ValueKey('transfer-again-0912345678')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('حوّل 50 د.ل لسالم'), findsOneWidget);
     });
 
-    testWidgets('changing the amount after going back makes a new key', (t) async {
-      server(sends: [() => http.Response('', 500), () => http.Response('', 500)]);
+    testWidgets('typing on cancels the wait: only the last complete number is asked', (t) async {
+      server();
       await open(t);
-      await fill(t, '0912345678', '50');
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('حوّل 50 د.ل لـسالم'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('مش هو؟ رجوع'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byKey(const ValueKey('transfer-amount')), '40');
-      await t.pump();
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('حوّل 40 د.ل لـسالم'));
-      await t.pumpAndSettle();
-      final sends = bodies('/send');
-      expect(sends.length, 2);
-      expect(sends[1]['client_key'], isNot(sends[0]['client_key']));
-      expect(sends[1]['fee'], 0.4);
+      await t.enterText(find.byKey(const ValueKey('transfer-phone')), '0912345679');
+      await t.pump(const Duration(milliseconds: 200));
+      await phone(t, '0912345678');
+      expect(bodies('/lookup'), [{'phone': '0912345678', 'auto': true}]);
     });
 
-    testWidgets('the gate can stop the send', (t) async {
-      server(sends: [() => okData(fakeReceipt())]);
-      TransferConfirmGate.instance = _NoGate();
+    testWidgets('the day\'s 20 numbers: the server\'s words, then «كمّل» as before', (t) async {
+      server(lookup: (b) => b['auto'] == true
+          ? jsonResponse(429, {'success': false, 'message': 'شفت 20 رقم اليوم. كمّل بالزر: اكتب الرقم واضغط «كمّل».', 'data': {'code': 'lookup_limit', 'per_day': 20}})
+          : okData({'accounts': [fakeCaptain]}));
       await open(t);
-      await fill(t, '0912345678', '50');
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('حوّل 50 د.ل لـسالم'));
-      await t.pumpAndSettle();
-      expect(bodies('/send'), isEmpty);
-      expect(find.text('حوّل 50 د.ل لـسالم'), findsOneWidget);
+      await phone(t, '0912345678');
+      expect(find.byKey(const ValueKey('transfer-limit')), findsOneWidget);
+      expect(find.textContaining('شفت 20 رقم اليوم'), findsOneWidget);
+      expect(find.byKey(const ValueKey('transfer-error')), findsNothing, reason: 'a note, not an error');
+      await tap(t, find.text('كمّل'));
+      expect(bodies('/lookup').last, {'phone': '0912345678'});
+      expect(find.text('سالم علي الفيتوري'), findsOneWidget);
     });
 
     testWidgets('a number with two accounts: he picks one', (t) async {
       server(
         state: fakeState(toRoles: ['driver', 'rider']),
-        lookup: () => okData({'accounts': [fakeCaptain, fakeRiderAccount]}),
+        lookup: (_) => okData({'accounts': [fakeCaptain, fakeRiderAccount]}),
         sends: [() => okData(fakeReceipt(role: 'rider'))],
       );
       await open(t);
       expect(find.text('رقم الكابتن أو الزبون'), findsOneWidget);
-      await fill(t, '0912345678', '50');
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
+      await phone(t, '0912345678');
+      await amount(t, '50');
       expect(find.text('الرقم هذا عليه حسابين. اختار منو تبي تحوّله:'), findsOneWidget);
-      expect(find.text('حوّل لحساب الكابتن'), findsOneWidget);
-      await t.tap(find.text('حوّل لحساب الزبون'));
-      await t.pumpAndSettle();
+      expect(find.text('حساب الكابتن'), findsOneWidget);
+      await tap(t, find.text('حساب الزبون'));
       expect(find.text('زبون'), findsOneWidget);
       expect(find.textContaining('السيارة'), findsNothing);
-      await t.tap(find.text('حوّل 50 د.ل لـسالم'));
-      await t.pumpAndSettle();
+      await tap(t, find.text('حوّل 50 د.ل لسالم'));
       expect(bodies('/send').single['role'], 'rider');
       expect(find.text('رقم العملية TR-000012'), findsOneWidget);
     });
 
-    testWidgets('the server\'s refusal is shown as it wrote it', (t) async {
-      server(lookup: () => refused(404, 'الرقم هذا مش رقم كابتن في تاكسيستا.'));
+    testWidgets('not a captain: the server\'s sentence', (t) async {
+      server(lookup: (_) => refused(404, 'الرقم هذا مش رقم كابتن في تاكسيستا.'));
       await open(t);
-      await fill(t, '0921111111', '50');
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
+      await phone(t, '0921111111');
       expect(find.text('الرقم هذا مش رقم كابتن في تاكسيستا.'), findsOneWidget);
-      expect(find.text('كمّل'), findsOneWidget);
+      expect(find.text('حوّل'), findsOneWidget);
     });
 
-    testWidgets('a local refusal is shown without asking the server', (t) async {
+    testWidgets('a local refusal shows as he types and nothing is sent', (t) async {
       server(state: fakeState(dailyLeft: 30));
       await open(t);
-      await fill(t, '0912345678', '50');
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
+      await phone(t, '0912345678');
+      await amount(t, '50');
       expect(find.text('وصلت حد اليوم: تقدر تحوّل 30 د.ل بس لين بكرة.'), findsOneWidget);
-      expect(bodies('/lookup'), isEmpty);
+      await t.tap(find.text('حوّل لسالم'));
+      await t.pumpAndSettle();
+      expect(bodies('/send'), isEmpty);
+    });
+
+    testWidgets('the quick amounts, the star, and the favourite on top next time', (t) async {
+      server();
+      await open(t);
+      await phone(t, '0912345678');
+      await tap(t, find.byKey(const ValueKey('transfer-quick-20')));
+      expect(find.text('حوّل 20 د.ل لسالم'), findsOneWidget);
+      await tap(t, find.byKey(const ValueKey('transfer-star')));
+      expect(find.text('سالم في المفضلين · يبان فوق في المرة الجاية'), findsOneWidget);
+
+      await t.pumpWidget(const SizedBox());
+      await open(t);
+      expect(find.text('المفضلين'), findsOneWidget);
+      await tap(t, find.byKey(const ValueKey('transfer-fav-0912345678')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('سالم علي الفيتوري'), findsOneWidget);
+
+      // typing a known number's start shows it
+      await t.enterText(find.byKey(const ValueKey('transfer-phone')), '09123');
+      await t.pump();
+      expect(find.text('يطابق اللي حوّلتلهم'), findsOneWidget);
+      await tap(t, find.byKey(const ValueKey('transfer-pick-0912345678')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('transfer-receiver')), findsOneWidget);
+    });
+
+    testWidgets('changing the amount makes a new key; the gate can stop the send', (t) async {
+      server(sends: [() => http.Response('', 500), () => http.Response('', 500)]);
+      await open(t);
+      await phone(t, '0912345678');
+      await amount(t, '50');
+      await tap(t, find.text('حوّل 50 د.ل لسالم'));
+      await amount(t, '40');
+      await tap(t, find.text('حوّل 40 د.ل لسالم'));
+      final sends = bodies('/send');
+      expect(sends.length, 2);
+      expect(sends[1]['client_key'], isNot(sends[0]['client_key']));
+      expect(sends[1]['fee'], 0.4);
+
+      TransferConfirmGate.instance = _NoGate();
+      await tap(t, find.text('حوّل 40 د.ل لسالم'));
+      expect(bodies('/send').length, 2);
     });
 
     testWidgets('360 px wide, text ×1.3, a long name: nothing overflows', (t) async {
       server(
-          lookup: () => okData({
+          lookup: (_) => okData({
                 'accounts': [
                   {...fakeCaptain, 'name': 'عبد الرحمن محمد سالم علي الفيتوري المصراتي الطرابلسي'}
                 ]
@@ -347,14 +443,11 @@ void main() {
             () => okData({...fakeReceipt(amount: 99.5, fee: 1, balance: 20), 'first_name': 'عبدالرحمنالمصراتيالطرابلسي'})
           ]);
       await open(t, size: const Size(360, 740), textScale: 1.3);
-      await fill(t, '0912345678', '99.5');
+      await phone(t, '0912345678');
+      await amount(t, '99.5');
       expect(t.takeException(), isNull);
-      await t.tap(find.text('كمّل'));
-      await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('transfer-receiver-name')), findsOneWidget);
-      expect(t.takeException(), isNull);
-      await t.tap(find.text('حوّل 99.50 د.ل لـعبد'));
-      await t.pumpAndSettle();
+      await tap(t, find.text('حوّل 99.50 د.ل لعبد'));
       expect(find.text('رقم العملية TR-000012'), findsOneWidget);
       expect(t.takeException(), isNull);
     });

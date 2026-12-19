@@ -71,7 +71,7 @@ extension _MapSearchResults on _MapsState {
                         ]),
                       ),
                       if (_openingPlace == suggestions[index].id)
-                        const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF0873FF)))
+                        const PulseDot(size: 18, color: Color(0xFF0873FF))
                       else
                         const Icon(
                         Icons.north_west_rounded,

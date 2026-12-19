@@ -465,9 +465,9 @@ void main() {
       expect(find.byType(_BoardView), findsNothing);
       expect(find.text('اللعبة واقفة لحظة'), findsOneWidget);
       // the confirm's two buttons are on top and take the taps
-      expect(t.getRect(find.text(languages['ar']['tex_dontcancel'])).isEmpty, isFalse);
-      await t.tap(find.text(languages['ar']['tex_dontcancel']));
-      await t.tap(find.text(languages['ar']['text_cancel']));
+      expect(t.getRect(find.byKey(const ValueKey('ride-cancel-keep'))).isEmpty, isFalse);
+      await t.tap(find.byKey(const ValueKey('ride-cancel-keep')));
+      await t.tap(find.byKey(const ValueKey('ride-cancel-confirm')));
 
       await t.pumpWidget(scene(cancelling: false, controller: controller));
       expect(find.byType(_BoardView), findsOneWidget);

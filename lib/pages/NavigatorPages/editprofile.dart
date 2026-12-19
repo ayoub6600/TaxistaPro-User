@@ -9,6 +9,7 @@ import '../../functions/functions.dart';
 import '../../styles/styles.dart';
 import '../../widgets/v2_sheet.dart';
 import '../login/login.dart';
+import 'package:taxista/widgets/loading.dart';
 
 class EditProfile extends StatefulWidget {
   const EditProfile({super.key});
@@ -450,10 +451,8 @@ class _EditProfileState extends State<EditProfile> {
                               backgroundColor: const Color(0xff0873FF),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                             ),
-                            child: _saving
-                                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                                : Text(_rtl ? 'حفظ التغييرات' : 'Save changes',
-                                    style: GoogleFonts.cairo(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                            child: BusyLine(busy: _saving, child: Text(_rtl ? 'حفظ التغييرات' : 'Save changes',
+                                    style: GoogleFonts.cairo(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
                           ),
                         ),
                       )

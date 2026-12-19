@@ -37,7 +37,6 @@ import 'live_activity.dart';
 import '../utils/scheduled_offers.dart';
 
 import '../pages/NavigatorPages/editprofile.dart';
-import '../pages/NavigatorPages/history.dart';
 import '../pages/NavigatorPages/historydetails.dart';
 import '../pages/loadingPage/loadingpage.dart';
 import '../pages/login/login.dart';

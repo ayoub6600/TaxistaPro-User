@@ -4,6 +4,7 @@ import '../../../functions/errand_api.dart';
 import '../../../functions/tr.dart';
 import '../../intercity/intercity_style.dart';
 import '../../../functions/money_label.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// The errand's price as the server quoted it: the road, «3 وقفات × 2», the total, and the free wait
 /// at each stop.
@@ -62,9 +63,7 @@ class ErrandPrice extends StatelessWidget {
               if (q == null) Text(tr('السعر يبان لما تختار الوقفات', 'The price shows once the stops are chosen'), style: IcStyle.t(13, w: FontWeight.w700, c: IcStyle.muted)),
             ]),
           ),
-          quoting
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(price == null ? '—' : moneyText(price, cur, arabic: appRtl), key: const ValueKey('errand-price'), style: IcStyle.t(22, w: FontWeight.w900)),
+          BusyLine(busy: quoting, color: LoadingLook.blue, child: Text(price == null ? '—' : moneyText(price, cur, arabic: appRtl), key: const ValueKey('errand-price'), style: IcStyle.t(22, w: FontWeight.w900))),
         ]),
         const SizedBox(height: 4),
         Text('⏱️ ${waitLine(config)}', key: const ValueKey('errand-wait-line'), style: IcStyle.t(12, w: FontWeight.w700, c: IcStyle.navy)),

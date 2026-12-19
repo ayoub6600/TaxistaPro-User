@@ -33,7 +33,7 @@ import 'invoice.dart';
 import '../../supply/home_captains.dart';
 import '../../favorites/favorites_first.dart' show FavCaptain;
 import '../../favorites/favorite_map_pins.dart';
-import '../../supply/map_privacy.dart';
+import '../../supply/home_car_sync.dart';
 import '../../functions/api_guard.dart';
 import '../../functions/live_queries.dart';
 import '../../functions/geohash.dart';
@@ -42,9 +42,8 @@ import '../../functions/support_chat_link.dart';
 import '../../functions/intercity_api.dart';
 import '../intercity/intercity_flow.dart';
 import '../../functions/parcel_api.dart';
-import '../parcels/parcel_page.dart';
+import '../parcels/delivery_chooser.dart';
 import '../../jibli/jibli_api.dart' show JibliHomeCache;
-import '../../jibli/jibli_home_view.dart' show JibliHomeView;
 import '../../jibli/jibli_models.dart' show JibliHome;
 import '../../functions/tow_api.dart';
 import '../tow/tow_page.dart';
@@ -108,6 +107,7 @@ import '../../contests/contests_pages.dart';
 import '../../chatflex/chatflex_link.dart';
 import '../../voice_assistant/voice_booking.dart';
 import '../../voice_assistant/voice_home_entry.dart';
+import 'package:taxista/widgets/loading.dart';
 // ignore: depend_on_referenced_packages
 
 part 'map_page/map_animation.dart';
@@ -179,7 +179,10 @@ class _MapsState extends State<Maps>
 
   bool ischanged = false;
 
-  dynamic animationController;
+  // the home map's sliding cars (map_animation.dart): one slide and one target per marker id
+  final Map<String, AnimationController> _carSlides = {};
+  final Map<String, LatLng> _carTargets = {};
+  bool _carsFrameQueued = false;
   String? _sessionToken;
 
   /// the search's answer under «وين ماشي؟», the row being opened, and the last place he chose there (the map opens on it)
@@ -214,7 +217,6 @@ class _MapsState extends State<Maps>
   BitmapDescriptor? _mascotIcon;
   String? _mascotIconName;
   int gettingPerm = 0;
-  Animation<double>? _animation;
 
   late geolocs.LocationPermission permission;
   Location location = Location();
@@ -563,7 +565,11 @@ class _MapsState extends State<Maps>
     _homeSheetExpanded.dispose();
     _controller?.dispose();
     _controller = null;
-    animationController?.dispose();
+    for (final slide in _carSlides.values) {
+      slide.dispose();
+    }
+    _carSlides.clear();
+    unawaited(_mapMarkerSC.close());
     _recoveryOfferTicker?.cancel();
     super.dispose();
   }

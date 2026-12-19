@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../functions/money_label.dart';
 import '../functions/tr.dart';
 import '../pages/intercity/intercity_style.dart';
+import '../widgets/loading.dart';
 
 /// The look of «جيب لي» (the approved simulator, design/jibli/simulator.html): light page, white cards, Taxista
 /// blue; small widgets shared by its pages.
@@ -411,13 +412,16 @@ class JbButton extends StatelessWidget {
             height: height,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: border, width: 1.5)),
-            child: busy
-                ? Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.6, color: fg)))
-                : Row(mainAxisAlignment: trailing == null ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
-                    if (icon != null) ...[Icon(icon, color: fg, size: 21), const SizedBox(width: 8)],
-                    Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(height < 46 ? 14 : 16, w: FontWeight.w900, c: fg))),
-                    if (trailing != null) ...[const Spacer(), Text(trailing!, style: Jb.t(15, w: FontWeight.w900, c: fg))],
-                  ]),
+            child: BusyLine(
+              busy: busy,
+              color: fg,
+              reach: 0,
+              child: Row(mainAxisAlignment: trailing == null ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
+                if (icon != null) ...[Icon(icon, color: fg, size: 21), const SizedBox(width: 8)],
+                Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(height < 46 ? 14 : 16, w: FontWeight.w900, c: fg))),
+                if (trailing != null) ...[const Spacer(), Text(trailing!, style: Jb.t(15, w: FontWeight.w900, c: fg))],
+              ]),
+            ),
           ),
         ),
       ),

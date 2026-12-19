@@ -426,10 +426,10 @@ void main() {
         );
     await t.pumpWidget(bar(() => opened++));
     await t.pumpAndSettle();
-    await t.tap(find.text('طرود'));
+    await t.tap(find.text('توصيل'));
     expect(opened, 1);
-    // the admin's own name wins over the default
-    ParcelApi.notifier.value = ParcelHome({'enabled': true, 'home_name': 'مشاوير طرود'});
+    // the owner's button name from the server (v1.2 `tile_name`) wins over «توصيل»; the old `home_name` does not
+    ParcelApi.notifier.value = ParcelHome({'enabled': true, 'home_name': 'طرود', 'tile_name': 'مشاوير طرود'});
     await t.pumpWidget(bar(() => opened++));
     await t.pumpAndSettle();
     await t.tap(find.text('مشاوير طرود'));

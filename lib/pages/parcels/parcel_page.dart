@@ -13,6 +13,7 @@ import '../common/price_mode_box.dart';
 import '../intercity/intercity_style.dart';
 import '../onTripPage/open_booked_ride.dart';
 import '../onTripPage/trip_place.dart' show TripPointRole;
+import '../../widgets/loading.dart';
 import 'errand/errand_draft.dart';
 import 'errand/errand_mode_switch.dart';
 import 'errand/errand_view.dart';
@@ -56,6 +57,7 @@ class ParcelPage extends StatefulWidget {
     this.errandSend,
     this.jibli,
     this.startJibli = false,
+    this.startErrand = false,
   });
 
   final ParcelHome home;
@@ -91,6 +93,10 @@ class ParcelPage extends StatefulWidget {
   /// open on the «جيب لي» tab
   final bool startJibli;
 
+  /// open in «مشوار بوقفات» (the chooser's «زيد وقفات»)
+  final bool startErrand;
+
+  /// [errand]: straight into «مشوار بوقفات»; [jibli]: «جيب لي» is open here, its tab first
   static Future<void> open(BuildContext context,
       {required ParcelHome home,
       required IcPlace pick,
@@ -100,7 +106,9 @@ class ParcelPage extends StatefulWidget {
       String? receiverPhone,
       String? size,
       bool? needsCode,
-      bool autoSend = false}) {
+      bool autoSend = false,
+      bool errand = false,
+      JibliHome? jibli}) {
     if (!home.enabled) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
           content: Text(tr('التوصيل مش متاح في مدينتك حاليًا.', 'Delivery is not available in your city yet.'), textDirection: (appRtl ? TextDirection.rtl : TextDirection.ltr))));
@@ -116,7 +124,10 @@ class ParcelPage extends StatefulWidget {
             receiverPhone: receiverPhone,
             size: size,
             needsCode: needsCode,
-            autoSend: autoSend)));
+            autoSend: autoSend,
+            startErrand: errand,
+            jibli: jibli,
+            startJibli: jibli != null && jibli.enabled)));
   }
 
   static const sizes = ['small', 'medium', 'large'];
@@ -154,7 +165,7 @@ class _ParcelPageState extends State<ParcelPage> {
   List<SavedReceiver> _receivers = [];
   List<SavedPickPlace> _places = [];
   // «مشوار بوقفات»: the second way the page works; its stops stay when he switches back and forth
-  bool _errand = false;
+  late bool _errand = widget.startErrand;
   final _errandDraft = ErrandDraft();
   // «وصّل / جيب لي»: the tabs show only when the server says «جيب لي» is open here
   late JibliHome _jibli = widget.jibli ?? JibliHome.off;
@@ -164,6 +175,7 @@ class _ParcelPageState extends State<ParcelPage> {
   void initState() {
     super.initState();
     _loadSaved();
+    if (_errand && _errandDraft.stops.isEmpty) _errandDraft.add();
     if (widget.jibli == null && bearerToken.isNotEmpty) _loadJibli();
     // the wallet decides how «أنا» pays: read it once when the app has not yet
     if (widget.balance == null && walletBalance.isEmpty && bearerToken.isNotEmpty) {
@@ -426,10 +438,6 @@ class _ParcelPageState extends State<ParcelPage> {
       ]),
       children: [
         if (_jibli.enabled) ...[_jibliTabs(false), const SizedBox(height: 10)],
-        if (errandOn) ...[
-          ErrandModeSwitch(errand: false, name: errand.name, onChanged: _setMode),
-          const SizedBox(height: 10),
-        ],
         ParcelTitle(words: widget.home.words(appRtl)),
         const SizedBox(height: 10),
         ParcelPlaces(pick: _pick, drop: _drop, pickIsHere: _pickIsHere, onTap: _choose),
@@ -489,7 +497,7 @@ class _ParcelPageState extends State<ParcelPage> {
                   child: Text('${ParcelSizeCard.labels[_size]}${_km != null ? tr(' · السعر حسب المسافة (${IcStyle.money(_km!)} كم)', ' · priced by distance (${IcStyle.money(_km!)} km)') : ''}',
                       style: IcStyle.t(13.5, w: FontWeight.w700, c: IcStyle.muted))),
               _quoting
-                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const PulseDot(size: 18)
                   : Text(_price == null ? '—' : moneyText(_price!, cur, arabic: appRtl), key: const ValueKey('parcel-price'), style: IcStyle.t(22, w: FontWeight.w900)),
             ]),
           ),
@@ -521,6 +529,7 @@ class _ParcelPageState extends State<ParcelPage> {
             ]),
           ),
         ),
+        if (errandOn) ...[const SizedBox(height: 6), ErrandLink(onTap: () => _setMode(true))],
       ],
     );
   }
