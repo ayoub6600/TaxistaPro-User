@@ -8,9 +8,12 @@ import 'package:taxista/pages/login/login.dart';
 import '../../functions/functions.dart';
 import '../../styles/styles.dart';
 import '../../translations/translation.dart';
+import 'notice_open.dart';
+import 'notice_target.dart';
 
 /// «الإشعارات» (design v2): filter chips, the list grouped by day, an icon per kind, a dot on the
-/// unread ones, a swipe (or the bin) to delete after a confirmation, the full text in a sheet.
+/// unread ones, a swipe (or the bin) to delete after a confirmation. A tap opens the place the push opens
+/// (notice_target.dart); a line with no place shows its full text in a sheet.
 /// Same server calls as before: getnotificationHistory, getNotificationPages, deleteNotification.
 class NotificationPage extends StatefulWidget {
   const NotificationPage({super.key});
@@ -63,6 +66,9 @@ class _NotificationPageState extends State<NotificationPage> {
   bool _loading = true;
   bool _more = false;
   NoticeKind? _filter;
+
+  /// the line being opened (a ride is looked up first)
+  Object? _opening;
 
   bool get _rtl => languageDirection == 'rtl';
 
@@ -130,7 +136,23 @@ class _NotificationPageState extends State<NotificationPage> {
     return true;
   }
 
-  void _open(Map n) {
+  Future<void> _open(Map n) async {
+    if (_opening != null) return;
+    final target = noticeTarget(n);
+    if (target.dest != NoticeDest.none) {
+      setState(() => _opening = n['id'] ?? n);
+      var opened = false;
+      try {
+        opened = await openNotice(context, target);
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _opening = null);
+      if (opened) return;
+    }
+    _sheet(n);
+  }
+
+  void _sheet(Map n) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -193,7 +215,7 @@ class _NotificationPageState extends State<NotificationPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   children: [
                     _chip(null, _rtl ? 'الكل' : 'All'),
-                    _chip(NoticeKind.rides, _rtl ? 'الرحلات' : 'Rides'),
+                    _chip(NoticeKind.rides, _rtl ? 'المشاوير' : 'Rides'),
                     _chip(NoticeKind.money, _rtl ? 'المحفظة والمال' : 'Wallet'),
                     _chip(NoticeKind.support, _rtl ? 'الدعم' : 'Support'),
                     _chip(NoticeKind.offers, _rtl ? 'العروض' : 'Offers'),
@@ -339,7 +361,9 @@ class _NotificationPageState extends State<NotificationPage> {
                   ]),
                 ),
                 const SizedBox(width: 6),
-                if (unread)
+                if (_opening != null && _opening == (n['id'] ?? n))
+                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                else if (unread)
                   Container(
                     margin: const EdgeInsets.only(top: 6),
                     width: 9,
