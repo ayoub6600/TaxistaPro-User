@@ -504,14 +504,6 @@ mixin _BookingConfirmationView
                                                         e['l'][1] &&
                                                     _controller != null ||
                                                 mapType != 'google') {
-                                              animationController =
-                                                  AnimationController(
-                                                duration: const Duration(
-                                                    milliseconds:
-                                                        1500), //Animation duration of marker
-
-                                                vsync: this, //From the widget
-                                              );
                                               animateCar(
                                                   myMarker
                                                       .lastWhere((element) =>
@@ -623,14 +615,6 @@ mixin _BookingConfirmationView
                                                         e['l'][1] &&
                                                     _controller != null ||
                                                 mapType != 'google') {
-                                              animationController =
-                                                  AnimationController(
-                                                duration: const Duration(
-                                                    milliseconds:
-                                                        1500), //Animation duration of marker
-
-                                                vsync: this, //From the widget
-                                              );
                                               animateCar(
                                                   myMarker
                                                       .lastWhere((element) =>
@@ -872,14 +856,6 @@ mixin _BookingConfirmationView
                                                         driverData['l'][1] &&
                                                     _controller != null ||
                                                 mapType != 'google') {
-                                              animationController =
-                                                  AnimationController(
-                                                duration: const Duration(
-                                                    milliseconds:
-                                                        1500), //Animation duration of marker
-
-                                                vsync: this, //From the widget
-                                              );
 
                                               animateCar(
                                                   myMarker

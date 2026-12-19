@@ -233,7 +233,10 @@ mixin _BookingConfirmationController
   LatLng _center = const LatLng(41.4219057, -102.0840772);
   dynamic pinLocationIcon;
   dynamic pinLocationIcon2;
-  dynamic animationController;
+  // sliding car markers (animateCar): one slide and one target per marker id
+  final Map<String, AnimationController> _carSlides = {};
+  final Map<String, LatLng> _carTargets = {};
+  bool _markerFrameQueued = false;
   bool _ontripBottom = false;
   bool _cancelling = false;
   bool _choosePayment = false;
@@ -694,7 +697,10 @@ mixin _BookingConfirmationController
 
     _controller?.dispose();
     _controller = null;
-    animationController?.dispose();
+    for (final slide in _carSlides.values) {
+      slide.dispose();
+    }
+    _carSlides.clear();
     _searchTick.dispose();
 
     super.dispose();
@@ -1540,80 +1546,61 @@ mixin _BookingConfirmationController
     return -1;
   }
 
-  animateCar(
-      double fromLat, //Starting latitude
-
-      double fromLong, //Starting longitude
-
-      double toLat, //Ending latitude
-
-      double toLong, //Ending longitude
-
-      StreamSink<List<Marker>>
-          mapMarkerSink, //Stream build of map to update the UI
-
-      TickerProvider
-          provider, //Ticker provider of the widget. This is used for animation
-
-      // GoogleMapController controller, //Google map controller of our widget
-
+  /// Slides a car marker to its new spot in 1.5 s. One slide per marker: the same spot asked
+  /// again while sliding (every rebuild asks) changes nothing, a new spot restarts from where the
+  /// car is, each slide has its own controller (disposed at the end), and the map gets one marker
+  /// update per frame however many cars move.
+  Future<void> animateCar(
+      double fromLat,
+      double fromLong,
+      double toLat,
+      double toLong,
+      StreamSink<List<Marker>> mapMarkerSink,
+      TickerProvider provider,
       markerid,
       markerBearing,
       icon) async {
-    final double bearing =
-        getBearing(LatLng(fromLat, fromLong), LatLng(toLat, toLong));
+    final String id = markerid.toString();
+    final to = LatLng(toLat, toLong);
+    if (_carTargets[id] == to) return;
+    _stopCarSlide(id);
+    final from = LatLng(fromLat, fromLong);
+    final double bearing = getBearing(from, to);
 
     myBearings[markerBearing.toString()] = bearing;
 
-    var carMarker = Marker(
-        markerId: MarkerId(markerid),
-        position: LatLng(fromLat, fromLong),
+    Marker carAt(LatLng spot, {double rotation = 0}) => Marker(
+        markerId: MarkerId(id),
+        position: spot,
         icon: icon,
         anchor: const Offset(0.5, 0.5),
         flat: true,
+        rotation: rotation,
         draggable: false);
 
-    myMarker.add(carMarker);
+    myMarker.removeWhere((m) => m is Marker && m.markerId.value == id);
+    myMarker.add(carAt(from));
+    _queueMarkerFrame(mapMarkerSink);
 
-    mapMarkerSink.add(Set<Marker>.from(myMarker).toList());
-
-    Tween<double> tween = Tween(begin: 0, end: 1);
-
-    _animation = tween.animate(animationController)
-      ..addListener(() async {
-        myMarker
-            .removeWhere((element) => element.markerId == MarkerId(markerid));
-
-        final v = _animation!.value;
-
-        double lng = v * toLong + (1 - v) * fromLong;
-
-        double lat = v * toLat + (1 - v) * fromLat;
-
-        LatLng newPos = LatLng(lat, lng);
-
-        //New marker location
-
-        carMarker = Marker(
-            markerId: MarkerId(markerid),
-            position: newPos,
-            icon: icon,
-            anchor: const Offset(0.5, 0.5),
-            flat: true,
-            rotation: bearing,
-            draggable: false);
-
-        //Adding new marker to our list and updating the google map UI.
-
-        myMarker.add(carMarker);
-
-        mapMarkerSink.add(Set<Marker>.from(myMarker).toList());
-
-        mapMarkerSink.add(Set<Marker>.from(myMarker).toList());
-      });
-    //Starting the animation
-
-    animationController.forward();
+    final slide = AnimationController(vsync: provider, duration: const Duration(milliseconds: 1500));
+    _carSlides[id] = slide;
+    _carTargets[id] = to;
+    final curve = Tween<double>(begin: 0, end: 1).animate(slide);
+    curve.addListener(() {
+      final at = myMarker.indexWhere((m) => m is Marker && m.markerId.value == id);
+      // the car was taken off the map: its slide ends with it
+      if (at < 0) return _endCarSlide(id, slide);
+      final v = curve.value;
+      myMarker[at] = carAt(
+        LatLng(v * toLat + (1 - v) * fromLat, v * toLong + (1 - v) * fromLong),
+        rotation: bearing,
+      );
+      _queueMarkerFrame(mapMarkerSink);
+    });
+    slide.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _endCarSlide(id, slide);
+    });
+    slide.forward();
     if (userRequestData.isNotEmpty && userRequestData['accepted_at'] != null) {
       if (mapType == 'google') {
         LatLngBounds l2 = await _controller.getVisibleRegion();
@@ -1630,5 +1617,28 @@ mixin _BookingConfirmationController
         }
       }
     }
+  }
+
+  void _stopCarSlide(String id) {
+    _carTargets.remove(id);
+    _carSlides.remove(id)?.dispose();
+  }
+
+  /// Ends a slide from inside its own callbacks: stopped now, disposed once they have returned.
+  void _endCarSlide(String id, AnimationController slide) {
+    if (!identical(_carSlides[id], slide)) return;
+    _carSlides.remove(id);
+    _carTargets.remove(id);
+    slide.stop();
+    scheduleMicrotask(slide.dispose);
+  }
+
+  void _queueMarkerFrame(StreamSink<List<Marker>> sink) {
+    if (_markerFrameQueued) return;
+    _markerFrameQueued = true;
+    scheduleMicrotask(() {
+      _markerFrameQueued = false;
+      if (!_mapMarkerSC.isClosed) sink.add(List<Marker>.of(myMarker.whereType<Marker>()));
+    });
   }
 }

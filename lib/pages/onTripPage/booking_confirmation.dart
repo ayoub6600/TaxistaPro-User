@@ -219,7 +219,6 @@ bool lowWalletBalance = false;
 bool tripReqError = false;
 List rentalOption = [];
 int rentalChoosenOption = 0;
-Animation<double>? _animation;
 bool addCoupon = false;
 bool isLoading = false;
 
