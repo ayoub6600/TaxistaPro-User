@@ -2,12 +2,36 @@
 /// forgiving: a missing field is empty, never a crash.
 library;
 
+import '../functions/tr.dart';
+
 num? jbNum(Object? v) => v is num ? v : num.tryParse('${v ?? ''}');
 num jbNum0(Object? v) => jbNum(v) ?? 0;
 int? jbInt(Object? v) => jbNum(v)?.toInt();
 String jbStr(Object? v) => v == null ? '' : '$v'.trim();
 List<Map> jbMaps(Object? v) => [for (final e in (v is List ? v : const [])) if (e is Map) e];
 Map jbMap(Object? v) => v is Map ? v : const {};
+
+/// a place of the order on the map (the store, the point he set, his door)
+class JbPoint {
+  const JbPoint(this.lat, this.lng);
+
+  final double lat;
+  final double lng;
+
+  /// null when the server sent no place (or 0,0)
+  static JbPoint? of(Object? v) {
+    final m = jbMap(v);
+    final lat = jbNum(m['lat'])?.toDouble(), lng = jbNum(m['lng'])?.toDouble();
+    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
+    return JbPoint(lat, lng);
+  }
+
+  @override
+  bool operator ==(Object other) => other is JbPoint && other.lat == lat && other.lng == lng;
+
+  @override
+  int get hashCode => Object.hash(lat, lng);
+}
 
 class JibliRules {
   const JibliRules({
@@ -169,6 +193,7 @@ class JibliHome {
     this.openOrderId,
     this.openOrderLabel = '',
     this.cash,
+    this.tileName = '',
   });
 
   factory JibliHome.of(Map d) {
@@ -186,6 +211,7 @@ class JibliHome {
       openOrderId: jbInt(open['id']),
       openOrderLabel: jbStr(open['status_label']),
       cash: JibliCash.of(d['cash']),
+      tileName: tr(jbStr(d['tile_name']), jbStr(d['tile_name_en']).isEmpty ? jbStr(d['tile_name']) : jbStr(d['tile_name_en'])),
     );
   }
 
@@ -203,6 +229,9 @@ class JibliHome {
   final int? openOrderId;
   final String openOrderLabel;
   final JibliCash? cash;
+
+  /// v1.2: the name of the home's «توصيل» button, the owner's from the admin (empty on an older server)
+  final String tileName;
 }
 
 /// one product of a store's list (Taxista price, the crossed normal price)
@@ -325,6 +354,9 @@ class JibliItem {
     this.addedBy = 'rider',
     this.replacesItemId,
     this.replacedByItemId,
+    this.itemId,
+    this.additionId,
+    this.check = false,
   });
 
   factory JibliItem.of(Map i) => JibliItem(
@@ -340,6 +372,9 @@ class JibliItem {
         addedBy: jbStr(i['added_by']).isEmpty ? 'rider' : jbStr(i['added_by']),
         replacesItemId: jbInt(i['replaces_item_id']),
         replacedByItemId: jbInt(i['replaced_by_item_id']),
+        itemId: jbInt(i['item_id']),
+        additionId: jbInt(i['addition_id']),
+        check: i['check'] == true,
       );
 
   final int id;
@@ -354,6 +389,15 @@ class JibliItem {
   final String addedBy;
   final int? replacesItemId;
   final int? replacedByItemId;
+
+  /// the store's catalog item, when the server sends it
+  final int? itemId;
+
+  /// «زيد حاجة»: the addition this line came with (null = the first basket or the captain's own)
+  final int? additionId;
+
+  /// from an addition the store did not answer: the captain looks for it in the store
+  final bool check;
 }
 
 /// a one-tap question from the captain: an item over the hold, or more money for the goods
@@ -517,6 +561,12 @@ class JibliOrder {
     this.droppedItems = const [],
     this.pay = 'wallet',
     this.toCollect,
+    this.storeId,
+    this.store,
+    this.point,
+    this.drop,
+    this.searchRings = const [],
+    this.searchRing,
   });
 
   factory JibliOrder.of(Map o) {
@@ -558,6 +608,12 @@ class JibliOrder {
       droppedItems: [for (final d in (o['dropped_items'] is List ? o['dropped_items'] as List : const [])) if (jbStr(d).isNotEmpty) jbStr(d)],
       pay: jbStr(o['pay']) == 'cash' ? 'cash' : 'wallet',
       toCollect: JibliToCollect.of(o['to_collect']),
+      storeId: jbInt(store['id']),
+      store: JbPoint.of(store),
+      point: JbPoint.of(o['point']),
+      drop: JbPoint.of(o['drop']),
+      searchRings: [for (final r in (search['rings'] is List ? search['rings'] as List : const [])) if (jbNum(r) != null) jbNum(r)!],
+      searchRing: jbInt(search['ring']),
     );
   }
 
@@ -599,6 +655,21 @@ class JibliOrder {
 
   /// cash: what he hands the captain at the door (null on a wallet order)
   final JibliToCollect? toCollect;
+
+  /// the partner store (mode store)
+  final int? storeId;
+
+  /// the store's door, the point he set («أي محل قريب»), and his door
+  final JbPoint? store;
+  final JbPoint? point;
+  final JbPoint? drop;
+
+  /// the search rings in km when the server tells them (else 3 / 4 / 5), and the ring now
+  final List<num> searchRings;
+  final int? searchRing;
+
+  /// «من»: where the captain buys
+  JbPoint? get from => mode == 'near' ? (point ?? store) : (store ?? point);
 
   bool get isCash => pay == 'cash';
 

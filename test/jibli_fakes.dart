@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:taxista/jibli/jibli_actions.dart';
+import 'package:taxista/jibli/jibli_again.dart';
 import 'package:taxista/jibli/jibli_api.dart';
 import 'package:taxista/jibli/jibli_cart.dart';
 import 'package:taxista/jibli/jibli_item_sheet.dart';
@@ -11,6 +12,7 @@ import 'package:taxista/jibli/jibli_order_page.dart';
 import 'package:taxista/jibli/jibli_places.dart';
 import 'package:taxista/jibli/jibli_ui.dart';
 import 'package:taxista/functions/intercity_api.dart' show IcPlace;
+import 'package:taxista/widgets/cancel_sheet.dart';
 
 /// «جيب لي» answers as docs/jibli_api.md gives them (the simulator's story: hold 93, +3 → 96, store 62, receipt
 /// 23.50, fare 9 → paid 94.50, 1.50 back)
@@ -176,7 +178,12 @@ class FakeJibli implements JibliBackend {
   @override
   Future<JibliAnswer> show(int id) async => _say('show $id', showA);
   @override
-  Future<JibliAnswer> cancel(int id, String reason) async => _say('cancel $id', cancelA);
+  Future<JibliAnswer> cancel(int id, String reason) async {
+    lastCancelReason = reason;
+    return _say('cancel $id', cancelA);
+  }
+
+  String? lastCancelReason;
   @override
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve) async => _say('${approve ? 'approve' : 'decline'} $orderId/$askId', askA);
   @override
@@ -212,6 +219,11 @@ class JibliRig {
       opened.add('call $id');
       return null;
     };
+    JibliOrderPage.captainNode = (id) => car.stream;
+    JibliOrderPage.mapView = (m) => ColoredBox(key: const ValueKey('jb-map'), color: const Color(0xffE8EEF5), child: Text('map ${m.phase.name}${m.car == null ? '' : ' car'}'));
+    JibliActions.sendWords = (chat, text) async => opened.add('words $chat $text');
+    CancelVoice.upload = (chat, rec) async => opened.add('voice $chat');
+    JibliAgain.checkout = (c, home, cart, here, point) async => opened.add('checkout ${cart.lines.map((l) => '${l.name}×${l.qty}').join(', ')}');
     JibliOrderPage.goHome = (c) => Navigator.of(c).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Scaffold(body: Text('HOME'))), (_) => false);
     JibliOrderPage.syncRide = () async => opened.add('sync');
     JibliOrderPage.afterRated = (id) async => opened.add('rated $id');
@@ -222,11 +234,15 @@ class JibliRig {
 
   final api = FakeJibli();
   final live = StreamController<Object?>.broadcast();
+
+  /// the captain's Firebase node
+  final car = StreamController<Object?>.broadcast();
   final opened = <String>[];
   final chose = <String>[];
 
   void dispose() {
     live.close();
+    car.close();
     JibliCart.forgetAll();
   }
 }

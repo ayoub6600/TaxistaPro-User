@@ -1,24 +1,34 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
 import '../functions/calls/admin_call_controller.dart';
 import '../functions/functions.dart' show getUserDetails;
 import '../functions/live_activity.dart';
+import '../functions/live_queries.dart';
 import '../functions/tr.dart';
 import '../pages/chatPage/trip_chat_page.dart';
 import '../pages/intercity/intercity_style.dart';
 import '../pages/onTripPage/map_page.dart' show Maps;
+import '../widgets/cancel_sheet.dart';
+import '../widgets/loading.dart';
 import 'jibli_actions.dart';
+import 'jibli_again.dart';
 import 'jibli_api.dart';
+import 'jibli_cancel.dart';
 import 'jibli_live.dart';
 import 'jibli_models.dart';
+import 'jibli_track.dart';
+import 'jibli_track_frame.dart';
+import 'jibli_track_map.dart';
 import 'jibli_ui.dart';
 
-/// One «جيب لي» order, from «ندوّروا على كابتن…» to the receipt: the live steps (Firebase `jibli-orders/{id}`, a
+/// One «جيب لي» order, from «ندوّروا على كابتن…» to the receipt (design board A): the real map with «من» (the store)
+/// and «إلى» (his door) and the captain's car, a glass sheet with the live state (Firebase `jibli-orders/{id}`, a
 /// push, or a slow poll re-read it), the captain's asks answered with one tap, the chat and the free call, the
-/// delivery code, and the bill. Once a captain accepts there is NO cancel button: «تواصل مع الدعم» only.
+/// delivery code, and the bill. Once a captain accepts there is NO cancel: «تواصل مع الدعم» only.
 class JibliOrderPage extends StatefulWidget {
   const JibliOrderPage({super.key, required this.orderId, this.first});
 
@@ -44,6 +54,18 @@ class JibliOrderPage extends StatefulWidget {
           driverPhoto: (o.captain?.photo ?? '').isEmpty ? null : o.captain!.photo,
           details: [o.captain?.car ?? '', o.captain?.plate ?? ''].where((e) => e.isNotEmpty).join(' · '))));
   static Future<String?> Function(String requestId) callCaptain = (id) => AdminCallController.instance.callDriver(requestId: id);
+
+  /// «اطلبه مرة ثانية» on the bill
+  static Future<void> Function(BuildContext context, JibliOrder o) again = JibliAgain.open;
+
+  /// the captain's Firebase node (`l`, `bearing`, his navigation's minutes): shared with the ride screen's listener
+  static Stream<Object?> Function(int driverId) captainNode = (id) => LiveQueries.watchQuery(
+        'driver-node:$id',
+        () => FirebaseDatabase.instance.ref('drivers/driver_$id'),
+      ).map((e) => e.snapshot.value);
+
+  /// the map itself (tests draw a plain box: no platform view)
+  static Widget Function(JibliTrackMap map) mapView = (m) => m;
 
   /// the app's own ride read again (the home and the ride screen follow it): when the order ends and after the stars
   static Future<void> Function() syncRide = () async {
@@ -76,14 +98,21 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   Timer? _poll;
   DateTime? _deadline;
   int? _askBusy;
-  bool _cancelling = false;
   bool _retrying = false;
   bool _supporting = false;
   bool _calling = false;
+  bool _reordering = false;
   int _stars = 0;
   bool _rated = false;
   bool _synced = false;
   bool _leaving = false;
+
+  // the captain on the map
+  StreamSubscription<Object?>? _carSub;
+  int? _carFor;
+  JbPoint? _car;
+  double? _bearing;
+  Map? _carNode;
 
   @override
   void initState() {
@@ -100,6 +129,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
     JibliLive.pokes.removeListener(_poked);
     _live?.cancel();
+    _carSub?.cancel();
     _tick?.cancel();
     _poll?.cancel();
     super.dispose();
@@ -173,6 +203,37 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     } else {
       _poll ??= Timer.periodic(JibliOrderPage.poll, (_) => _load());
     }
+    _watchCar(o);
+  }
+
+  /// the captain's car while he works on the order; one shared listener, and the screen redraws only when he
+  /// really moved or turned
+  void _watchCar(JibliOrder o) {
+    final id = const {'to_store', 'shopping', 'to_rider'}.contains(o.status) ? o.captain?.driverId : null;
+    if (id == _carFor) return;
+    _carSub?.cancel();
+    _carSub = null;
+    _carFor = id;
+    if (id == null) {
+      _car = null;
+      _carNode = null;
+      return;
+    }
+    try {
+      _carSub = JibliOrderPage.captainNode(id).listen((v) {
+        final p = JibliTrack.carOf(v);
+        if (p == null || !mounted) return;
+        final b = JibliTrack.bearingOf(v);
+        _carNode = v is Map ? v : null;
+        final moved = _car == null || JibliTrack.meters(_car!, p) > 6 || ((b ?? 0) - (_bearing ?? 0)).abs() > 12;
+        if (moved) {
+          setState(() {
+            _car = p;
+            _bearing = b;
+          });
+        }
+      }, onError: (_) {});
+    } catch (_) {}
   }
 
   void _back() {
@@ -195,65 +256,58 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
 
   // ---------------------------------------------------------------- actions
 
+  void _show(JibliAnswer r) {
+    setState(() => _o = JibliOrder.of(r.data));
+    _took(_o!);
+  }
+
   Future<void> _answer(JibliAsk a, bool yes) async {
     if (_askBusy != null) return;
     setState(() => _askBusy = a.id);
     final r = await JibliApi.instance.answerAsk(_id, a.id, yes);
     if (!mounted) return;
     setState(() => _askBusy = null);
-    if (r.ok) {
-      setState(() => _o = JibliOrder.of(r.data));
-      _took(_o!);
-      return;
-    }
+    if (r.ok) return _show(r);
     if (r.code == 'low_balance') {
       await JibliShortSheet.show(context, answer: r, currency: _o?.money.currency ?? 'LYD', reduce: false);
-    } else {
+    } else if (mounted) {
       JibliActions.say(context, r.message);
     }
     unawaited(_load());
   }
 
+  /// the free cancel (before a captain accepts): the glass sheet with the reasons
   Future<void> _cancel() async {
     final o = _o;
-    if (o == null || _cancelling) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => Directionality(
-        textDirection: appRtl ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          title: Text(tr('نلغوا الطلب؟', 'Cancel the order?'), style: Jb.t(17, w: FontWeight.w900)),
-          content: Text(
-              o.isCash
-                  ? tr('ما قبلهش حتى كابتن توّا، فالإلغاء مجاني.', 'No captain took it yet: it is free.')
-                  : tr('ما قبلهش حتى كابتن توّا، فالإلغاء مجاني وترجعلك ${Jb.money(o.money.held, o.money.currency)} كاملة.', 'No captain took it yet: it is free and ${Jb.money(o.money.held, o.money.currency)} comes back in full.'),
-              style: Jb.t(14, c: Jb.sub)),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا، خليه', 'No, keep it'), style: Jb.t(14, w: FontWeight.w900, c: Jb.blue))),
-            TextButton(key: const ValueKey('jb-cancel-yes'), onPressed: () => Navigator.pop(c, true), child: Text(tr('ألغيه', 'Cancel it'), style: Jb.t(14, w: FontWeight.w900, c: Jb.red))),
-          ],
-        ),
-      ),
-    );
-    if (yes != true || !mounted) return;
-    setState(() => _cancelling = true);
-    final r = await JibliApi.instance.cancel(_id, tr('الزبون لغى قبل ما يقبل كابتن', 'Rider cancelled before acceptance'));
-    if (!mounted) return;
-    setState(() => _cancelling = false);
-    if (r.ok) {
-      setState(() => _o = JibliOrder.of(r.data));
-      _took(_o!);
-    } else {
+    if (o == null) return;
+    await JibliCancel.ask(context, o, onCancel: (c) async {
+      final r = await JibliApi.instance.cancel(_id, JibliCancel.reasonFor(c));
+      if (!mounted) return false;
+      if (r.ok) {
+        _show(r);
+        if (c.voice != null) unawaited(CancelVoice.send('jibli', '$_id', c.voice!));
+        return true;
+      }
       JibliActions.say(context, r.message);
       unawaited(_load());
-    }
+      return true;
+    });
   }
 
+  /// after a captain accepted: what the problem is, then support with the order
   Future<void> _support() async {
-    if (_supporting) return;
-    setState(() => _supporting = true);
-    await JibliActions.support(context, _id);
-    if (mounted) setState(() => _supporting = false);
+    final o = _o;
+    if (o == null || _supporting) return;
+    if (o.isFinal) {
+      setState(() => _supporting = true);
+      await JibliActions.support(context, _id);
+      if (mounted) setState(() => _supporting = false);
+      return;
+    }
+    await JibliCancel.support(context, o, onCall: _call, onSupport: (text, c) async {
+      final nav = Navigator.of(context);
+      await JibliActions.support(context, _id, text: text, voice: c.voice, before: () => nav.pop());
+    });
   }
 
   Future<void> _retry() async {
@@ -276,6 +330,14 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       JibliActions.say(context, tr('شلنا من السلة: ${n.droppedItems.join('، ')} (ما عادوش في المحل).', 'Removed from the basket: ${n.droppedItems.join(', ')} (no longer in the store).'));
     }
     setState(() => _follow(n));
+  }
+
+  Future<void> _reorder() async {
+    final o = _o;
+    if (o == null || _reordering) return;
+    setState(() => _reordering = true);
+    await JibliOrderPage.again(context, o);
+    if (mounted) setState(() => _reordering = false);
   }
 
   Future<void> _call() async {
@@ -312,10 +374,10 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       return JbPage(
         title: tr('طلب جيب لي', 'Bring-me order'),
         onBack: _back,
-        body: Center(
-          child: _error == null
-              ? const CircularProgressIndicator()
-              : Padding(
+        body: _error == null
+            ? const SkeletonPage()
+            : Center(
+                child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(_error!, textAlign: TextAlign.center, style: Jb.t(14, c: Jb.sub)),
@@ -323,21 +385,72 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
                     JbButton(text: tr('عاود', 'Retry'), icon: Icons.refresh_rounded, style: JbButtonStyle.outline, height: 44, onTap: _load),
                   ]),
                 ),
-        ),
+              ),
       );
     }
-    return switch (o.status) {
-      'searching' => _searching(o),
-      'to_store' => _toStore(o),
-      'shopping' => _shopping(o),
-      'to_rider' => _toRider(o),
-      'delivered' => _delivered(o),
-      'expired' => _expired(o),
-      _ => _cancelled(o),
+    final phase = JibliTrack.phase(o, car: _car);
+    final (header, children, bottom, fraction) = switch (phase) {
+      JibliPhase.searching => _searching(o),
+      JibliPhase.toStore => _toStore(o),
+      JibliPhase.shopping => _shopping(o),
+      JibliPhase.toRider || JibliPhase.atDoor => _toRider(o, phase == JibliPhase.atDoor),
+      JibliPhase.delivered => _delivered(o),
+      JibliPhase.expired => _expired(o),
+      JibliPhase.ended => _cancelled(o),
     };
+    return JibliTrackFrame(
+      title: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
+      onBack: phase == JibliPhase.delivered ? _home : _back,
+      maxFraction: fraction,
+      onRefresh: o.isFinal ? null : _load,
+      map: (bottomInset, topInset) => JibliOrderPage.mapView(JibliTrackMap(
+        from: o.from,
+        to: o.drop,
+        phase: phase,
+        car: _car,
+        bearing: _bearing,
+        fromLabel: o.placeName.isEmpty ? tr('من', 'From') : o.placeName,
+        toLabel: tr('إلى', 'To'),
+        topInset: topInset,
+        bottomInset: bottomInset,
+      )),
+      header: header,
+      bottom: bottom,
+      children: children,
+    );
   }
 
   String get _cur => _o?.money.currency ?? 'LYD';
+
+  int? _eta(JibliOrder o) => JibliTrack.minutes(car: _car, to: JibliTrack.target(o), driverNode: _carNode, rideId: o.requestId);
+
+  /// the sheet's top line: the state, a short line, and something at the end (the countdown, the minutes)
+  Widget _head(String title, {String? line, Widget? end, Key? key = const ValueKey('jb-status')}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, key: key, style: Jb.t(19, w: FontWeight.w900, h: 1.3)),
+            if ((line ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(line!, style: Jb.t(13, c: Jb.sub))),
+          ]),
+        ),
+        if (end != null) ...[const SizedBox(width: 10), end],
+      ]);
+
+  /// «4 دقايق» in a round blue badge
+  Widget _minutes(int? m) => m == null
+      ? const SizedBox.shrink()
+      : Container(
+          key: const ValueKey('jb-eta'),
+          width: 58,
+          height: 58,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: Jb.blueBg, shape: BoxShape.circle),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('$m', style: Jb.t(20, w: FontWeight.w900, c: Jb.blue, h: 1.1)),
+            Text(tr('دقيقة', 'min'), style: Jb.t(10.5, w: FontWeight.w800, c: Jb.blue, h: 1.1)),
+          ]),
+        );
+
+  static String _inMinutes(int m) => m <= 1 ? tr('دقيقة', '1 minute') : (m == 2 ? tr('دقيقتين', '2 minutes') : (m <= 10 ? tr('$m دقايق', '$m minutes') : tr('$m دقيقة', '$m minutes')));
 
   /// «كاش · تقريبًا 79 د.ل» on a cash order: what he pays the captain at the door
   Widget _cashChip(JibliOrder o) => JbChip(
@@ -356,30 +469,27 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       valueColor: total ? Jb.green : null,
       valueKey: const ValueKey('jb-to-collect'));
 
-  Widget _searching(JibliOrder o) {
+  (Widget, List<Widget>, Widget?, double) _searching(JibliOrder o) {
     final left = _deadline == null ? null : math.max(0, _deadline!.difference(DateTime.now()).inSeconds);
     final total = o.searchUntil != null && o.createdAt != null ? math.max(60, o.searchUntil!.difference(o.createdAt!).inSeconds) : 300;
     final minutes = (total / 60).round();
-    final mm = left == null ? '' : '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}';
-    return _MapFrame(
-      title: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
-      onBack: _back,
-      searching: true,
-      bottom: o.canCancel ? JbButton(key: const ValueKey('jb-cancel'), text: tr('ألغي الطلب (مجاني)', 'Cancel the order (free)'), style: JbButtonStyle.plain, busy: _cancelling, onTap: _cancel) : null,
-      children: [
-        Text(o.statusLabel.isNotEmpty ? o.statusLabel : tr('ندوّروا على كابتن قريب من ${o.placeName}…', 'Looking for a captain near ${o.placeName}…'),
-            key: const ValueKey('jb-status'), style: Jb.t(18, w: FontWeight.w900)),
-        Text(tr('الطلب يمشي للكباتن أول. المحل ما يشوفه إلا لما الكابتن يجيه.', 'The order goes to captains first. The store sees it only when the captain arrives.'),
-            style: Jb.t(13, c: Jb.sub)),
-        const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(minHeight: 5, value: left == null ? null : (1 - left / total).clamp(0.02, 1.0), backgroundColor: const Color(0xffE6ECF5), color: Jb.blue),
-        ),
+    final rings = JibliTrack.rings(o);
+    final ring = JibliTrack.ring(o, DateTime.now());
+    return (
+      _head(
+        o.statusLabel.isNotEmpty ? o.statusLabel : tr('ندوّروا على كابتن قريب من ${o.placeName}…', 'Looking for a captain near ${o.placeName}…'),
+        line: tr('الطلب يمشي للكباتن أول. المحل ما يشوف شي لين يجيه الكابتن.', 'The order goes to captains first. The store sees nothing until the captain arrives.'),
+        end: left == null ? null : CountdownRing(key: const ValueKey('jb-countdown'), left: left, total: total, size: 62),
+      ),
+      [
+        Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(tr('نوسّعوا البحث:', 'Widening the search:'), style: Jb.t(12.5, w: FontWeight.w800, c: Jb.sub)),
+          for (var i = 0; i < rings.length; i++)
+            JbChip(key: ValueKey('jb-ring-$i'), tr('${IcStyle.money(rings[i])} كم', '${IcStyle.money(rings[i])} km'), tone: i == ring ? JbTone.blue : (i < ring ? JbTone.green : JbTone.grey)),
+        ]),
         const SizedBox(height: 10),
         Wrap(spacing: 6, runSpacing: 6, children: [
           if (o.isCash) _cashChip(o) else JbChip(tr('حجزنا ${Jb.money(o.money.held, _cur)}', 'Held ${Jb.money(o.money.held, _cur)}'), icon: Icons.lock_rounded),
-          if (mm.isNotEmpty) JbChip(left == 0 ? tr('لحظة…', 'A moment…') : mm, tone: JbTone.grey, icon: Icons.timer_outlined),
         ]),
         const SizedBox(height: 10),
         JbNote(o.isCash
@@ -389,105 +499,93 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         const SizedBox(height: 12),
         _basketSummary(o),
       ],
+      o.canCancel ? JbButton(key: const ValueKey('jb-cancel'), text: tr('ألغي الطلب · مجاني', 'Cancel the order · free'), style: JbButtonStyle.plain, onTap: _cancel) : null,
+      .5,
     );
   }
 
-  Widget _toStore(JibliOrder o) {
+  (Widget, List<Widget>, Widget?, double) _toStore(JibliOrder o) {
     final name = o.captain?.name ?? '';
-    return _MapFrame(
-      title: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
-      onBack: _back,
-      bottom: _supportButton(o),
-      children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('الكابتن $name قبل طلبك ✓', 'Captain $name accepted your order ✓'), key: const ValueKey('jb-status'), style: Jb.t(18, w: FontWeight.w900)),
-              Text(tr('في الطريق لـ${o.placeName}', 'On the way to ${o.placeName}'), style: Jb.t(13, c: Jb.sub)),
-            ]),
-          ),
-          JbChip(tr('جيب لي', 'Bring me')),
-        ]),
-        const SizedBox(height: 8),
+    final eta = _eta(o);
+    return (
+      _head(tr('الكابتن $name قبل طلبك', 'Captain $name accepted your order'),
+          line: eta == null ? tr('في الطريق لـ${o.placeName}', 'On the way to ${o.placeName}') : tr('في الطريق لـ${o.placeName} · يوصلها في ${_inMinutes(eta)}', 'On the way to ${o.placeName} · there in ${_inMinutes(eta)}'),
+          end: _minutes(eta)),
+      [
         _steps(o),
         const SizedBox(height: 10),
         _captainCard(o),
         const SizedBox(height: 8),
         if (o.isCash) _cashLine(o) else JbKv(tr('محجوز من محفظتك', 'Held from your wallet'), Jb.money(o.money.held, _cur), size: 13),
-        Row(children: [
-          Expanded(child: Text(tr('تقدر تكلمه وتبعتله صور من المحادثة', 'You can talk to him and send photos in the chat'), style: Jb.t(13, c: Jb.sub))),
-          const Icon(Icons.chat_bubble_rounded, size: 18, color: Jb.blue),
-        ]),
+        Text(tr('تقدر تكلمه وتبعتله صور من المحادثة', 'You can talk to him and send photos in the chat'), style: Jb.t(12.5, c: Jb.sub)),
         const SizedBox(height: 12),
         _basketSummary(o),
       ],
+      _supportButton(o),
+      .5,
     );
   }
 
-  Widget _shopping(JibliOrder o) {
+  (Widget, List<Widget>, Widget?, double) _shopping(JibliOrder o) {
     final asks = o.openAsks;
     final counted = o.counted;
     // the server's count when it gives one
     final of = o.foundOf > 0 ? o.foundOf : counted.length;
     final done = o.foundOf > 0 ? o.foundDone : counted.where((i) => i.state == 'found' || i.state == 'missing').length;
-    return JbPage(
-      title: tr('طلبك من ${o.placeName}', 'Your order from ${o.placeName}'),
-      subtitle: o.statusLabel.isNotEmpty ? o.statusLabel : tr('الكابتن في المحل يجمع القائمة', 'The captain is collecting the list'),
-      onBack: _back,
-      bottom: _supportButton(o),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 16), children: [
-          _steps(o),
+    return (
+      _head(tr('الكابتن في المحل يجمع القائمة', 'The captain is collecting the list'), line: o.statusLabel.isNotEmpty ? o.statusLabel : tr('في ${o.placeName}', 'At ${o.placeName}'), end: _round2(done, of)),
+      [
+        _steps(o),
+        const SizedBox(height: 10),
+        for (final a in asks) ...[_askCard(o, a), const SizedBox(height: 10)],
+        if (o.storeConfirmed != null) ...[
+          JbNote(tr('${o.placeName} أكّد: ${Jb.money(o.storeConfirmed!, _cur)} بسعر تاكسيستا', '${o.placeName} confirmed ${Jb.money(o.storeConfirmed!, _cur)} at Taxista prices'),
+              kind: JbNoteKind.ok, icon: Icons.check_circle_rounded),
           const SizedBox(height: 10),
-          for (final a in asks) ...[_askCard(o, a), const SizedBox(height: 10)],
-          if (o.storeConfirmed != null) ...[
-            JbNote(tr('${o.placeName} أكّد: ${Jb.money(o.storeConfirmed!, _cur)} بسعر تاكسيستا', '${o.placeName} confirmed ${Jb.money(o.storeConfirmed!, _cur)} at Taxista prices'),
-                kind: JbNoteKind.ok, icon: Icons.check_circle_rounded),
-            const SizedBox(height: 10),
-          ],
-          JbCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(tr('لقى $done من $of', 'Found $done of $of'), key: const ValueKey('jb-found'), style: Jb.t(15, w: FontWeight.w900))),
-                JbChip(tr('مباشر', 'Live')),
-              ]),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(minHeight: 5, value: of == 0 ? 0 : (done / of).clamp(0.0, 1.0), backgroundColor: const Color(0xffE6ECF5), color: Jb.blue),
-              ),
-              const SizedBox(height: 4),
-              for (final i in o.items) _itemRow(o, i),
+        ],
+        JbCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text(tr('لقى $done من $of', 'Found $done of $of'), key: const ValueKey('jb-found'), style: Jb.t(15, w: FontWeight.w900))),
+              JbChip(tr('مباشر', 'Live')),
             ]),
-          ),
-          for (final r in o.receipts) ...[const SizedBox(height: 10), _receiptCard(r)],
-          const SizedBox(height: 10),
-          _talkRow(o),
-          const SizedBox(height: 10),
-          _spentBox(o),
-        ]),
-      ),
+            const SizedBox(height: 8),
+            SlimProgress(value: of == 0 ? 0 : (done / of).clamp(0.0, 1.0), height: 5),
+            const SizedBox(height: 4),
+            for (final i in o.items) _itemRow(o, i),
+          ]),
+        ),
+        for (final r in o.receipts) ...[const SizedBox(height: 10), _receiptCard(r)],
+        const SizedBox(height: 10),
+        _captainCard(o),
+        const SizedBox(height: 10),
+        _spentBox(o),
+      ],
+      _supportButton(o),
+      .62,
     );
   }
 
-  Widget _toRider(JibliOrder o) {
+  /// «2/4» while he shops
+  Widget _round2(int done, int of) => of == 0 ? const SizedBox.shrink() : CountdownRing(left: of - done, total: of, size: 58, label: '$done/$of');
+
+  (Widget, List<Widget>, Widget?, double) _toRider(JibliOrder o, bool door) {
     final name = o.captain?.name ?? '';
     final pay = o.money.spentTotal + o.money.fare;
     final back = math.max(0, o.money.held - pay);
-    return _MapFrame(
-      title: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
-      onBack: _back,
-      bottom: _supportButton(o),
-      children: [
-        Text(tr('الكابتن $name جاي لعندك بأغراضك 🛍', 'Captain $name is bringing your things 🛍'), key: const ValueKey('jb-status'), style: Jb.t(18, w: FontWeight.w900)),
-        const SizedBox(height: 8),
+    final eta = door ? null : _eta(o);
+    return (
+      door
+          ? _head(tr('الكابتن عند الباب', 'The captain is at your door'), line: tr('اطلع استلم أغراضك', 'Go out and get your things'), key: const ValueKey('jb-status'), end: const Icon(Icons.waving_hand_rounded, color: Jb.blue, size: 34))
+          : _head(tr('الكابتن $name جاي لعندك بأغراضك', 'Captain $name is bringing your things'),
+              line: eta == null ? null : tr('يوصل في ${_inMinutes(eta)}', 'Arrives in ${_inMinutes(eta)}'), end: _minutes(eta)),
+      [
         _steps(o),
         const SizedBox(height: 10),
         if (o.deliveryCode.isNotEmpty) ...[
           JbHero(
             child: Column(children: [
-              Text(tr('كود التسليم', 'Delivery code'), style: Jb.t(13, c: Colors.white.withValues(alpha: .85))),
+              Text(door ? tr('عطيه الكود', 'Give him the code') : tr('كود التسليم', 'Delivery code'), style: Jb.t(13, c: Colors.white.withValues(alpha: .85))),
               const SizedBox(height: 8),
               JbCode(o.deliveryCode, key: const ValueKey('jb-delivery-code'), dark: true),
               const SizedBox(height: 8),
@@ -499,7 +597,8 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         ],
         if (o.isCash) ...[
           _cashLine(o, total: true),
-          Text(tr('جهّز المبلغ كاش للكابتن. ما يتخصمش شي من محفظتك.', 'Have it ready in cash for the captain. Nothing comes off your wallet.'), style: Jb.t(12, c: Jb.sub)),
+          Text(door ? tr('جهّز كاش للكابتن. ما يتخصمش شي من محفظتك.', 'Have cash ready for the captain. Nothing comes off your wallet.') : tr('جهّز المبلغ كاش للكابتن. ما يتخصمش شي من محفظتك.', 'Have it ready in cash for the captain. Nothing comes off your wallet.'),
+              style: Jb.t(12, c: Jb.sub)),
         ] else ...[
           JbKv(tr('تدفع تقريبًا', 'You pay, about'), Jb.money(pay, _cur), size: 13.5),
           JbKv(tr('يرجعلك من الحجز', 'Back from the hold'), Jb.money(back, _cur), valueColor: Jb.green, size: 13.5),
@@ -508,20 +607,19 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         _captainCard(o),
         for (final a in o.openAsks) ...[const SizedBox(height: 10), _askCard(o, a)],
       ],
+      _supportButton(o),
+      .55,
     );
   }
 
-  Widget _delivered(JibliOrder o) {
+  (Widget, List<Widget>, Widget?, double) _delivered(JibliOrder o) {
     final m = o.money;
     final paid = m.paid ?? (m.spentTotal + m.fare);
     final back = m.returned ?? math.max(0, m.held - paid);
     final photos = [for (final r in o.receipts) if (r.photo.isNotEmpty) r];
-    return JbPage(
-      title: tr('وصلت أغراضك ✓', 'Your things arrived ✓'),
-      subtitle: tr('جيب لي · الكابتن ${o.captain?.name ?? ''}', 'Bring me · captain ${o.captain?.name ?? ''}'),
-      onBack: _home,
-      bottom: JbButton(key: const ValueKey('jb-home'), text: tr('رجوع للرئيسية', 'Back to home'), style: _rated ? JbButtonStyle.filled : JbButtonStyle.plain, onTap: _home),
-      body: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 16), children: [
+    return (
+      _head(tr('وصلت أغراضك ✓', 'Your things arrived ✓'), line: tr('جيب لي · الكابتن ${o.captain?.name ?? ''}', 'Bring me · captain ${o.captain?.name ?? ''}'), key: null),
+      [
         JbCard(
           child: Column(children: [
             if (m.spentStore > 0) JbKv(tr('${o.placeName} (سعر تاكسيستا)', '${o.placeName} (Taxista price)'), Jb.two(m.spentStore)),
@@ -574,57 +672,43 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           ]),
         ),
         const SizedBox(height: 10),
+        JbButton(key: const ValueKey('jb-again'), text: tr('اطلبه مرة ثانية', 'Order it again'), icon: Icons.repeat_rounded, style: JbButtonStyle.outline, busy: _reordering, onTap: _reorder),
+        const SizedBox(height: 4),
         _supportLink(o),
-      ]),
+      ],
+      JbButton(key: const ValueKey('jb-home'), text: tr('رجوع للرئيسية', 'Back to home'), style: _rated ? JbButtonStyle.filled : JbButtonStyle.plain, onTap: _home),
+      .62,
     );
   }
 
-  Widget _expired(JibliOrder o) => _MapFrame(
-        title: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
-        onBack: _back,
-        grey: true,
-        bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-          JbButton(key: const ValueKey('jb-retry'), text: tr('جرّب تاني', 'Try again'), icon: Icons.refresh_rounded, busy: _retrying, onTap: _retry),
-          const SizedBox(height: 8),
-          JbButton(key: const ValueKey('jb-keep'), text: tr('خلّي السلة محفوظة', 'Keep the basket saved'), style: JbButtonStyle.plain, onTap: _back),
-        ]),
-        children: [
-          Center(
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: const BoxDecoration(color: Color(0xffEEF1F6), shape: BoxShape.circle),
-              child: const Icon(Icons.directions_car_rounded, color: Jb.sub, size: 30),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(tr('ما لقيناش كابتن متاح توّا', 'No captain is free right now'), key: const ValueKey('jb-status'), textAlign: TextAlign.center, style: Jb.t(18, w: FontWeight.w900)),
-          Text(
-              o.isCash
-                  ? tr('الطلب تلغى بروحه. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself. Your basket is saved: try again with one tap.')
-                  : tr('الطلب تلغى بروحه، ورجعنالك ${Jb.money(o.money.held, _cur)} كاملة. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself and ${Jb.money(o.money.held, _cur)} came back in full. Your basket is saved: try again with one tap.'),
-              textAlign: TextAlign.center, style: Jb.t(13, c: Jb.sub)),
-          const SizedBox(height: 10),
+  (Widget, List<Widget>, Widget?, double) _expired(JibliOrder o) => (
+        _head(tr('ما لقيناش كابتن متاح توّا', 'No captain is free right now'),
+            line: o.isCash
+                ? tr('الطلب تلغى بروحه. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself. Your basket is saved: try again with one tap.')
+                : tr('الطلب تلغى بروحه، ورجعنالك ${Jb.money(o.money.held, _cur)} كاملة. سلتك محفوظة: جرّب تاني بلمسة.', 'The order ended by itself and ${Jb.money(o.money.held, _cur)} came back in full. Your basket is saved: try again with one tap.')),
+        [
           JbNote(tr('ما عليك حتى رسوم. نفس السلة ونفس المكان، وما نحجزوا من جديد إلا لما تضغط «جرّب تاني».', 'No fee at all. Same basket, same place; nothing is held again until you tap «Try again».'),
               kind: JbNoteKind.ok, icon: Icons.account_balance_wallet_rounded),
           const SizedBox(height: 12),
           _basketSummary(o),
         ],
+        Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          JbButton(key: const ValueKey('jb-retry'), text: tr('جرّب تاني', 'Try again'), icon: Icons.refresh_rounded, busy: _retrying, onTap: _retry),
+          const SizedBox(height: 8),
+          JbButton(key: const ValueKey('jb-keep'), text: tr('خلّي السلة محفوظة', 'Keep the basket saved'), style: JbButtonStyle.plain, onTap: _back),
+        ]),
+        .45,
       );
 
-  Widget _cancelled(JibliOrder o) {
+  (Widget, List<Widget>, Widget?, double) _cancelled(JibliOrder o) {
     final before = !o.accepted;
-    return JbPage(
-      title: o.status == 'refused' ? tr('رفضت استلام الطلب', 'You refused the order') : tr('الطلب تلغى', 'The order was cancelled'),
-      subtitle: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
-      onBack: _back,
-      bottom: o.canRetry
-          ? JbButton(key: const ValueKey('jb-retry'), text: tr('جرّب تاني', 'Try again'), icon: Icons.refresh_rounded, busy: _retrying, onTap: _retry)
-          : JbButton(key: const ValueKey('jb-home'), text: tr('رجوع للرئيسية', 'Back to home'), style: JbButtonStyle.plain, onTap: _home),
-      body: ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 16), children: [
+    final title = o.status == 'refused' ? tr('رفضت استلام الطلب', 'You refused the order') : tr('الطلب تلغى', 'The order was cancelled');
+    return (
+      _head(title, key: null),
+      [
         JbCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(o.statusLabel.isEmpty ? tr('الطلب تلغى', 'The order was cancelled') : o.statusLabel, key: const ValueKey('jb-status'), style: Jb.t(17, w: FontWeight.w900)),
+            Text(o.statusLabel.isEmpty ? tr('الطلب تلغى', 'The order was cancelled') : o.statusLabel, key: const ValueKey('jb-status'), style: Jb.t(16, w: FontWeight.w900)),
             if (o.cancelReason.isNotEmpty) Text(o.cancelReason, style: Jb.t(13, c: Jb.sub)),
           ]),
         ),
@@ -644,7 +728,11 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         const SizedBox(height: 10),
         if (!before) _supportLink(o),
         if (before) _basketSummary(o),
-      ]),
+      ],
+      o.canRetry
+          ? JbButton(key: const ValueKey('jb-retry'), text: tr('جرّب تاني', 'Try again'), icon: Icons.refresh_rounded, busy: _retrying, onTap: _retry)
+          : JbButton(key: const ValueKey('jb-home'), text: tr('رجوع للرئيسية', 'Back to home'), style: JbButtonStyle.plain, onTap: _home),
+      .5,
     );
   }
 
@@ -703,18 +791,12 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         ),
       );
 
-  Widget _talkRow(JibliOrder o) => Row(children: [
-        Expanded(child: JbButton(key: const ValueKey('jb-chat-wide'), text: tr('محادثة', 'Chat'), icon: Icons.chat_bubble_rounded, style: JbButtonStyle.outline, height: 48, onTap: () => JibliOrderPage.openChat(context, o))),
-        const SizedBox(width: 10),
-        Expanded(child: JbButton(key: const ValueKey('jb-call-wide'), text: tr('اتصل', 'Call'), icon: Icons.call_rounded, style: JbButtonStyle.call, height: 48, busy: _calling, onTap: _call)),
-      ]);
-
   /// the bottom of every screen after a captain accepted: why there is no cancel, and support
   Widget _supportButton(JibliOrder o) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(o.cancelHint.isNotEmpty ? o.cancelHint : tr('الكابتن قبل طلبك. لو فيه مشكلة كلّم الدعم.', 'The captain accepted. If there is a problem, talk to support.'),
             textAlign: TextAlign.center, style: Jb.t(11.5, c: Jb.sub)),
         const SizedBox(height: 6),
-        JbButton(key: const ValueKey('jb-support'), text: tr('تواصل مع الدعم', 'Contact support'), icon: Icons.support_agent_rounded, style: JbButtonStyle.plain, height: 46, busy: _supporting, onTap: _support),
+        JbButton(key: const ValueKey('jb-support'), text: tr('تواصل مع الدعم', 'Contact support'), icon: Icons.support_agent_rounded, style: JbButtonStyle.plain, height: 48, busy: _supporting, onTap: _support),
       ]);
 
   Widget _supportLink(JibliOrder o) => Center(
@@ -797,7 +879,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
             height: 44,
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               if (onTap == null)
-                SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: main ? Jb.navy2 : Colors.white))
+                PulseDot(size: 16, color: main ? Jb.navy2 : Colors.white)
               else
                 Icon(icon, size: 18, color: main ? Jb.navy2 : Colors.white),
               const SizedBox(width: 6),
@@ -949,139 +1031,3 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
 }
 
 enum _Box { ok, wait, no, none }
-
-/// the drawn map on top and the white sheet (searching, on the way, no captain): light, no live map
-class _MapFrame extends StatelessWidget {
-  const _MapFrame({required this.title, required this.children, required this.onBack, this.bottom, this.searching = false, this.grey = false});
-
-  final String title;
-  final List<Widget> children;
-  final VoidCallback onBack;
-  final Widget? bottom;
-  final bool searching;
-  final bool grey;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top;
-    final mapH = 200.0 + top * .5;
-    return Directionality(
-      textDirection: appRtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: const Color(0xffEDEAE3),
-        body: Stack(children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: mapH + 40,
-            child: ColorFiltered(
-              colorFilter: grey ? const ColorFilter.matrix([.6, .3, .1, 0, 20, .3, .6, .1, 0, 20, .3, .3, .4, 0, 20, 0, 0, 0, 1, 0]) : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-              child: Stack(fit: StackFit.expand, children: [
-                CustomPaint(painter: IcRoutePainter()),
-                if (searching) const _Rings(),
-              ]),
-            ),
-          ),
-          Positioned(
-            top: top + 8,
-            left: 14,
-            right: 14,
-            child: Row(children: [
-              Material(
-                color: Colors.white,
-                shape: const CircleBorder(),
-                elevation: 3,
-                child: IconButton(key: const ValueKey('jb-back'), tooltip: tr('رجوع', 'Back'), onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, color: Jb.ink)),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x1F102A56), blurRadius: 12)]),
-                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(14, w: FontWeight.w800)),
-                ),
-              ),
-            ]),
-          ),
-          Positioned.fill(
-            top: mapH,
-            child: Container(
-              decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26)), boxShadow: [BoxShadow(color: Color(0x240D1A3D), blurRadius: 24, offset: Offset(0, -6))]),
-              child: Column(children: [
-                const SizedBox(height: 10),
-                Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xffD8DEE8), borderRadius: BorderRadius.circular(3))),
-                Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: children)),
-                if (bottom != null) SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(16, 4, 16, 12), child: bottom!),
-              ]),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// the search rings around the store (the green point of the drawing)
-class _Rings extends StatefulWidget {
-  const _Rings();
-
-  @override
-  State<_Rings> createState() => _RingsState();
-}
-
-class _RingsState extends State<_Rings> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        // IcRoutePainter puts the start (green) at 18% / 78% of its box
-        final at = Offset(box.maxWidth * .18, box.maxHeight * .78);
-        return AnimatedBuilder(
-          animation: _c,
-          builder: (_, __) => Stack(clipBehavior: Clip.none, children: [
-            for (final phase in [0.0, .5])
-              Builder(builder: (_) {
-                final t = (_c.value + phase) % 1.0;
-                final d = 20 + 220 * t;
-                return Positioned(
-                  left: at.dx - d / 2,
-                  top: at.dy - d / 2,
-                  width: d,
-                  height: d,
-                  child: IgnorePointer(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Jb.blue.withValues(alpha: .08 * (1 - t)),
-                        border: Border.all(color: Jb.blue.withValues(alpha: .55 * (1 - t)), width: 2),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            Positioned(
-              left: at.dx - 20,
-              top: at.dy - 44,
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: Jb.blue,
-                  borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12), bottomRight: Radius.circular(12), bottomLeft: Radius.circular(3)),
-                  boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 4))],
-                ),
-                child: const Text('🛍', style: TextStyle(fontSize: 20)),
-              ),
-            ),
-          ]),
-        );
-      });
-}

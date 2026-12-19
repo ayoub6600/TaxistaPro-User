@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../functions/functions.dart' show chatid, isnewchat, sendadminMessage;
 import '../functions/tr.dart';
 import '../pages/NavigatorPages/adminchatpage.dart';
 import '../pages/NavigatorPages/walletpage.dart';
@@ -10,6 +11,8 @@ import 'jibli_api.dart';
 import 'jibli_models.dart';
 import 'jibli_order_page.dart';
 import 'jibli_ui.dart';
+import '../widgets/cancel_sheet.dart';
+import '../widgets/voice/voice_recorder_sheet.dart';
 
 /// What several «جيب لي» screens do the same way: the wallet, support, the one-tap retry, a short line.
 class JibliActions {
@@ -27,13 +30,32 @@ class JibliActions {
       ));
 
   /// «تواصل مع الدعم»: the order goes with him (admins alerted, the order shown over the chat), then the chat opens.
-  /// The chat opens even when the server is slow or refuses: he is never left without help.
-  static Future<void> support(BuildContext context, int orderId) async {
+  /// The chat opens even when the server is slow or refuses: he is never left without help. [text] (the problem he
+  /// picked and his words) and [voice] go into the chat first; [before] runs just before the chat opens.
+  static Future<void> support(BuildContext context, int orderId, {String text = '', VoiceRecording? voice, VoidCallback? before}) async {
+    var chat = '';
     try {
-      await JibliApi.instance.support('jibli', '$orderId').timeout(const Duration(seconds: 5));
+      final a = await JibliApi.instance.support('jibli', '$orderId').timeout(const Duration(seconds: 5));
+      if (a.ok) chat = '${a.data['chat_id'] ?? ''}';
     } catch (_) {}
+    if (text.trim().isNotEmpty) {
+      try {
+        await sendWords(chat, text.trim()).timeout(const Duration(seconds: 6));
+      } catch (_) {}
+    }
+    if (voice != null) unawaited(CancelVoice.upload(chat, voice));
+    before?.call();
     if (context.mounted) openSupportChat(context);
   }
+
+  /// his words into the support chat (the chat the order was attached to)
+  static Future<void> Function(String chatId, String text) sendWords = (chat, text) async {
+    if (chat.isNotEmpty) {
+      chatid = chat;
+      isnewchat = 0;
+    }
+    await sendadminMessage(text);
+  };
 
   /// «جرّب تاني»: the saved basket of an order that found no captain, booked again (a new order)
   static Future<bool> retry(BuildContext context, int orderId, {String currency = 'LYD', String? key}) async {
