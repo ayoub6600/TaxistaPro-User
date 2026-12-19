@@ -6,11 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taxista/functions/functions.dart' as app;
 import 'package:taxista/pages/onTripPage/booking_confirmation.dart';
 import 'package:taxista/pages/onTripPage/invoice_receipt.dart';
 import 'package:taxista/pages/onTripPage/map_page.dart' show addressList, choosenTransportType;
 import 'package:taxista/passengers/passenger_count.dart';
+import 'package:taxista/passengers/passengers_ask_card.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status,
     headers: {'content-type': 'application/json; charset=utf-8'});
@@ -39,6 +41,9 @@ void main() {
   setUp(() {
     PassengerCount.reset();
     PassengerCount.reprice = () async {};
+    // this phone already read the one-time note (its own test below starts from a new phone)
+    SharedPreferences.setMockInitialValues({PassengerNote.key: true});
+    PassengerNote.resetForTest();
   });
 
   test('a service without «عدد الركاب»: an old server, junk, a city where it is off', () {
@@ -53,12 +58,12 @@ void main() {
   });
 
   test('the words come from the server numbers', () {
-    expect(PassengerOffer.of(quote())!.note('LYD'), 'حتى 3 ركاب بنفس السعر · الراكب الرابع \u2066+2\u2069 د.ل');
-    expect(PassengerOffer.of(quote(max: 6, included: 2, fee: 1.5))!.note('EGP'), 'حتى راكبين بنفس السعر · كل راكب زيادة \u2066+1.50\u2069 ج.م');
-    expect(PassengerOffer.of(quote(max: 4, included: 4))!.note('LYD'), 'حتى 4 ركاب بنفس السعر');
-    expect(PassengerOffer.of(quote(fee: 0))!.note('LYD'), 'حتى 4 ركاب بنفس السعر');
-    expect(PassengerOffer.of(quote(chosen: 4))!.paidNote(4, 'LYD'), 'الراكب الرابع \u2066+2\u2069 د.ل، محسوبة في السعر');
-    expect([for (final n in [1, 2, 3, 4, 11]) PassengerWords.count(n)], ['راكب واحد', 'راكبين', '3 ركاب', '4 ركاب', '11 راكب']);
+    expect(PassengerOffer.of(quote())!.note('LYD'), 'حتى 3 أنفار بنفس السعر · النفر الرابع \u2066+2\u2069 د.ل');
+    expect(PassengerOffer.of(quote(max: 6, included: 2, fee: 1.5))!.note('EGP'), 'حتى نفرين بنفس السعر · كل نفر زيادة \u2066+1.50\u2069 ج.م');
+    expect(PassengerOffer.of(quote(max: 4, included: 4))!.note('LYD'), 'حتى 4 أنفار بنفس السعر');
+    expect(PassengerOffer.of(quote(fee: 0))!.note('LYD'), 'حتى 4 أنفار بنفس السعر');
+    expect(PassengerOffer.of(quote(chosen: 4))!.paidNote(4, 'LYD'), 'النفر الرابع \u2066+2\u2069 د.ل، محسوبة في السعر');
+    expect([for (final n in [1, 2, 3, 4, 11]) PassengerWords.count(n)], ['نفر واحد', 'نفرين', '3 أنفار', '4 أنفار', '11 نفر']);
   });
 
   testWidgets('the row: 1 by default, + up to the max, the price asked again only when it changes', (tester) async {
@@ -69,9 +74,9 @@ void main() {
       service = quote(chosen: PassengerCount.chosen.value);
     };
     await tester.pumpWidget(host(PassengerCountRow(service: () => service)));
-    expect(find.text('عدد الركاب'), findsOneWidget);
+    expect(find.text('عدد الأنفار'), findsOneWidget);
     expect(countOn(tester), '1');
-    expect(noteOn(tester), 'حتى 3 ركاب بنفس السعر · الراكب الرابع \u2066+2\u2069 د.ل');
+    expect(noteOn(tester), 'حتى 3 أنفار بنفس السعر · النفر الرابع \u2066+2\u2069 د.ل');
 
     // − does nothing at one
     await tester.tap(find.byKey(const ValueKey('passengers-minus')));
@@ -90,7 +95,7 @@ void main() {
     expect(countOn(tester), '4');
     expect(asked, [4], reason: 'the 4th pays: the server prices it');
     expect(service['total'], 13);
-    expect(noteOn(tester), 'الراكب الرابع \u2066+2\u2069 د.ل، محسوبة في السعر');
+    expect(noteOn(tester), 'النفر الرابع \u2066+2\u2069 د.ل، محسوبة في السعر');
 
     // + does nothing at the max
     await tester.tap(find.byKey(const ValueKey('passengers-plus')));
@@ -276,23 +281,23 @@ void main() {
     });
   });
 
-  test('on the ride: «👥 4 ركاب · +2 د.ل», nothing under two', () {
+  test('on the ride: «👥 4 أنفار · +2 د.ل», nothing under two', () {
     expect(PassengerChip.words({'passengers': null, 'passengers_fee': 0}), isNull);
     expect(PassengerChip.words({'passengers': 1, 'passengers_fee': 0}), isNull);
     expect(PassengerChip.words({}), isNull, reason: 'an old server');
-    expect(PassengerChip.words({'passengers': 3, 'passengers_fee': 0}), '👥 3 ركاب');
-    expect(PassengerChip.words({'passengers': 2, 'passengers_fee': '0.00'}), '👥 راكبين');
-    expect(PassengerChip.words({'passengers': 4, 'passengers_fee': 2, 'requested_currency_symbol': 'LYD'}), '👥 4 ركاب · \u2066+2\u2069 د.ل');
+    expect(PassengerChip.words({'passengers': 3, 'passengers_fee': 0}), '👥 3 أنفار');
+    expect(PassengerChip.words({'passengers': 2, 'passengers_fee': '0.00'}), '👥 نفرين');
+    expect(PassengerChip.words({'passengers': 4, 'passengers_fee': 2, 'requested_currency_symbol': 'LYD'}), '👥 4 أنفار · \u2066+2\u2069 د.ل');
   });
 
   testWidgets('the chip shows on a ride of four and hides on a ride of one', (tester) async {
     await tester.pumpWidget(host(const PassengerChip(ride: {'passengers': 4, 'passengers_fee': 2, 'requested_currency_symbol': 'LYD'})));
-    expect(find.text('👥 4 ركاب · \u2066+2\u2069 د.ل'), findsOneWidget);
+    expect(find.text('👥 4 أنفار · \u2066+2\u2069 د.ل'), findsOneWidget);
     await tester.pumpWidget(host(const PassengerChip(ride: {'passengers': 1, 'passengers_fee': 0})));
     expect(find.byKey(const ValueKey('passengers-chip')), findsNothing);
   });
 
-  test('the invoice: «· 4 ركاب» after the service and the fee on its own line', () {
+  test('the invoice: «· 4 أنفار» after the service and the fee on its own line', () {
     Map<String, dynamic> ride([Map<String, dynamic> extra = const {}]) => {
           'vehicle_type_name': 'تاكسيستا اقتصادي',
           'requested_currency_symbol': 'LYD',
@@ -304,16 +309,103 @@ void main() {
           ...extra,
         };
     final four = RideReceiptModel.fromRide(ride({'passengers': 4, 'passengers_fee': 2}), arabic: true);
-    expect(four.service, 'تاكسيستا اقتصادي · 4 ركاب');
-    final fee = four.lines.singleWhere((l) => l.label == 'الراكب الرابع');
+    expect(four.service, 'تاكسيستا اقتصادي · 4 أنفار');
+    final fee = four.lines.singleWhere((l) => l.label == 'زيادة الأنفار (4 أنفار)');
     expect(fee.value, '\u2066+2\u2069 د.ل');
 
     final three = RideReceiptModel.fromRide(ride({'passengers': 3, 'passengers_fee': 0}), arabic: true);
-    expect(three.service, 'تاكسيستا اقتصادي · 3 ركاب');
-    expect(three.lines.where((l) => l.label.contains('راكب')), isEmpty);
+    expect(three.service, 'تاكسيستا اقتصادي · 3 أنفار');
+    expect(three.lines.where((l) => l.label.contains('زيادة')), isEmpty);
 
     final old = RideReceiptModel.fromRide(ride(), arabic: true);
     expect(old.service, 'تاكسيستا اقتصادي');
-    expect(old.lines.where((l) => l.label.contains('راكب')), isEmpty);
+    expect(old.lines.where((l) => l.label.contains('زيادة')), isEmpty);
+  });
+
+  // ---------------------------------------------------------------- the one-time note
+
+  testWidgets('the note shows ONE time only, with the city\'s numbers, then never again', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    PassengerNote.resetForTest();
+    await tester.pumpWidget(host(PassengerCountRow(service: () => quote(max: 6))));
+    await tester.pumpAndSettle();
+    expect(find.text('المشوار يشيل لعند 3 أنفار. لو أكثر، زيد العدد قبل ما تطلب، وكل نفر زيادة بـ2 دينار، والكابتن يعرف من الأول.'), findsOneWidget);
+    expect((await SharedPreferences.getInstance()).getBool(PassengerNote.key), isTrue, reason: 'kept as seen at once');
+    await tester.tap(find.byKey(const ValueKey('passengers-first-note-ok')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('passengers-first-note')), findsNothing);
+    expect(find.byKey(const ValueKey('passengers-row')), findsOneWidget, reason: 'the row stays');
+
+    // the next booking, or the next launch of the app: never again
+    PassengerNote.resetForTest();
+    await tester.pumpWidget(host(PassengerCountRow(service: () => quote(max: 6))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('passengers-first-note')), findsNothing);
+  });
+
+  test('the note follows the city\'s numbers', () {
+    expect(PassengerOffer.of(quote(max: 6, included: 2, fee: 1.5))!.firstNote('EGP'),
+        'المشوار يشيل لعند نفرين. لو أكثر، زيد العدد قبل ما تطلب، وكل نفر زيادة بـ1.50 جنيه، والكابتن يعرف من الأول.');
+    expect(PassengerOffer.of(quote(fee: 0))!.firstNote('LYD'), 'لو أكثر من نفر، زيد العدد قبل ما تطلب، والكابتن يعرف من الأول.');
+  });
+
+  testWidgets('no note on a service without «عدد الركاب»', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    PassengerNote.resetForTest();
+    await tester.pumpWidget(host(PassengerCountRow(service: () => {'zone_type_id': 'moto', 'total': 7})));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('passengers-first-note')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getBool(PassengerNote.key), isNull, reason: 'still to be seen where it applies');
+  });
+
+  // ---------------------------------------------------------------- the captain's count on the live ride
+
+  Map<String, dynamic> live(Map<String, dynamic> change) => {
+        'id': 'r9',
+        'requested_currency_code': 'LYD',
+        'passengers': 3,
+        'passengers_fee': 0,
+        'passengers_change': {'id': 51, 'status': 'pending', 'passengers': 5, 'extra': 4, 'seconds_left': 300, ...change},
+      };
+
+  test('the card only for a count waiting for him', () {
+    expect(PassengersAskCard.shows(live({})), isTrue);
+    expect(PassengersAskCard.question(live({})), 'الكابتن يقول إنكم 5 أنفار · يزيد 4 دينار · موافق؟');
+    expect(PassengersAskCard.question(live({'extra': 0})), 'الكابتن يقول إنكم 5 أنفار · بدون زيادة في السعر · موافق؟');
+    for (final c in [{'status': 'applied'}, {'status': 'refused'}, {'status': 'expired'}, {'seconds_left': 0}]) {
+      expect(PassengersAskCard.shows(live(c)), isFalse, reason: '$c');
+    }
+    expect(PassengersAskCard.shows({...live({}), 'is_completed': 1}), isFalse);
+    expect(PassengersAskCard.shows({'id': 'r9'}), isFalse, reason: 'an old server');
+  });
+
+  testWidgets('«موافق» answers the server and reads the ride again; an error is said on the card', (tester) async {
+    final said = <String>[];
+    var reads = 0;
+    PassengersAskApi.answer = (id, accept) async {
+      said.add('$id:$accept');
+      return said.length == 1 ? 'فات الوقت على الطلب هذا.' : null;
+    };
+    addTearDown(() => PassengersAskApi.answer = (id, accept) async => null);
+    await tester.pumpWidget(host(PassengersAskCard(ride: live({}), onAnswered: () async => reads++)));
+    expect(find.text('الكابتن يقول إنكم 5 أنفار · يزيد 4 دينار · موافق؟'), findsOneWidget);
+    expect(find.text('5:00'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('passengers-ask-yes')));
+    await tester.pump();
+    expect(find.text('فات الوقت على الطلب هذا.'), findsOneWidget);
+    expect(reads, 0);
+    await tester.tap(find.byKey(const ValueKey('passengers-ask-no')));
+    await tester.pump();
+    expect(said, ['51:true', '51:false']);
+    expect(reads, 1);
+    expect(find.byKey(const ValueKey('passengers-ask-card')), findsNothing);
+  });
+
+  testWidgets('five minutes without an answer: the card goes and the ride is read again', (tester) async {
+    var reads = 0;
+    await tester.pumpWidget(host(PassengersAskCard(ride: live({'seconds_left': 2}), onAnswered: () async => reads++)));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byKey(const ValueKey('passengers-ask-card')), findsNothing);
+    expect(reads, 1);
   });
 }

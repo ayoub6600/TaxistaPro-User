@@ -598,6 +598,8 @@ streamRide() {
       'open_end_ask',
       // «🚕 عداد تاكسيستا»: the captain asked for the meter, or the rider's answer took (owner 2026-12-11)
       'meter_state',
+      // «عدد الركاب»: the captain's count waiting for the rider, or its answer (owner 2026-12-19)
+      'passengers_change',
     ],
   ).handleError((onError) {
     rideStreamStart?.cancel();
@@ -631,6 +633,7 @@ Future<void> _onRideLeaf(RideLeaf leaf) async {
     case 'open_leg':
     case 'open_end_ask':
     case 'meter_state':
+    case 'passengers_change':
       await _refreshRequestFromApi(rideId);
       break;
     case 'cancelled_by_driver':

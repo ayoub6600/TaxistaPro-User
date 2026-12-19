@@ -80,6 +80,7 @@ const _rideTypes = {
   'pickup-change',
   'destination_change',
   'ride_meter',
+  'passengers_change',
   'recovery_driver_ready',
   'chat_reaction',
   'instant_ride_on_account',

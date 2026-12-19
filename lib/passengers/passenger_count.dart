@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../functions/money_label.dart';
 
@@ -58,7 +59,7 @@ class PassengerOffer {
   /// the price on the screen is the one for [n]
   bool pricedFor(int n) => (feeFor(n) - feeNow).abs() < 0.005;
 
-  /// «حتى 3 ركاب بنفس السعر · الراكب الرابع +2 د.ل»
+  /// «حتى 3 أنفار بنفس السعر · النفر الرابع +2 د.ل»
   String note(dynamic currency, {bool arabic = true}) {
     if (included >= max || fee <= 0) {
       return arabic ? 'حتى ${PassengerWords.count(max)} بنفس السعر' : 'Up to $max passengers, same price';
@@ -69,16 +70,65 @@ class PassengerOffer {
           ? 'Up to $included at the same price · passenger $max $money'
           : 'Up to $included at the same price · each extra passenger $money';
     }
-    final who = max == included + 1 ? 'الراكب ${PassengerWords.nth(max)}' : 'كل راكب زيادة';
+    final who = max == included + 1 ? 'النفر ${PassengerWords.nth(max)}' : 'كل نفر زيادة';
     return 'حتى ${PassengerWords.count(included)} بنفس السعر · $who $money';
   }
 
-  /// said once the count pays: «الراكب الرابع +2 د.ل، محسوبة في السعر»
+  /// said once the count pays: «النفر الرابع +2 د.ل، محسوبة في السعر»
   String paidNote(int n, dynamic currency, {bool arabic = true}) {
     final money = PassengerWords.plus(feeFor(n), currency, arabic: arabic);
     if (!arabic) return 'Extra passenger $money, already in the price';
-    final who = n == included + 1 ? 'الراكب ${PassengerWords.nth(n)}' : 'الركاب الزيادة';
+    final who = n == included + 1 ? 'النفر ${PassengerWords.nth(n)}' : 'الأنفار الزيادة';
     return '$who $money، محسوبة في السعر';
+  }
+
+  /// The one-time note (PassengerNote), with the city's own numbers: «المشوار يشيل لعند 3 أنفار. لو أكثر، زيد
+  /// العدد قبل ما تطلب، وكل نفر زيادة بـ2 دينار، والكابتن يعرف من الأول.»
+  String firstNote(dynamic currency, {bool arabic = true}) {
+    final pays = included < max && fee > 0;
+    if (!arabic) {
+      return pays
+          ? 'A ride takes up to $included passengers. If you are more, raise the count before you book: each extra passenger '
+              'is ${moneyAmount(fee)} ${moneyShort(currency, arabic: false)}, and the captain knows from the start.'
+          : 'If you are more than one, set the count before you book, and the captain knows from the start.';
+    }
+    return pays
+        ? 'المشوار يشيل لعند ${PassengerWords.count(included)}. لو أكثر، زيد العدد قبل ما تطلب، وكل نفر زيادة '
+            'بـ${moneyAmount(fee)} ${moneyLabel(currency, arabic: true)}، والكابتن يعرف من الأول.'
+        : 'لو أكثر من نفر، زيد العدد قبل ما تطلب، والكابتن يعرف من الأول.';
+  }
+}
+
+/// «عدد الأنفار» explained ONE time only (owner 2026-12-19): the first time the row shows on this phone, the note
+/// sits under it until «تمام» or the sheet closes, and it is never shown again (kept on the phone at once).
+class PassengerNote {
+  PassengerNote._();
+
+  static const key = 'passengers_note_seen_v1';
+
+  /// the note is on the screen now
+  static final ValueNotifier<bool> showing = ValueNotifier<bool>(false);
+  static bool _asked = false;
+
+  /// the row is on the screen: the first time ever on this phone, the note shows
+  static Future<void> rowShown() async {
+    if (_asked) return;
+    _asked = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(key) == true) return;
+      showing.value = true;
+      await prefs.setBool(key, true);
+    } catch (_) {}
+  }
+
+  static void dismiss() => showing.value = false;
+
+  /// tests start from a phone that never saw it
+  @visibleForTesting
+  static void resetForTest() {
+    _asked = false;
+    showing.value = false;
   }
 }
 
@@ -91,12 +141,12 @@ class PassengerWords {
   /// «الرابع»
   static String nth(int n) => _nth[n] ?? 'رقم $n';
 
-  /// «راكب واحد», «راكبين», «4 ركاب», «11 راكب»
+  /// «نفر واحد», «نفرين», «4 أنفار», «11 نفر»
   static String count(int n, {bool arabic = true}) {
     if (!arabic) return n == 1 ? '1 passenger' : '$n passengers';
-    if (n <= 1) return 'راكب واحد';
-    if (n == 2) return 'راكبين';
-    return n <= 10 ? '$n ركاب' : '$n راكب';
+    if (n <= 1) return 'نفر واحد';
+    if (n == 2) return 'نفرين';
+    return n <= 10 ? '$n أنفار' : '$n نفر';
   }
 
   /// «+2 د.ل»: the sign and the number kept together inside Arabic
@@ -115,14 +165,15 @@ class PassengerWords {
     return fee > 0 ? fee : 0;
   }
 
-  /// «الراكب الرابع» for the invoice line of a ride that paid the fee
+  /// «زيادة الأنفار (5 أنفار)» for the invoice line of a ride that paid the fee (the captain may have raised the
+  /// count on the ride, so the fee may be for more than one)
   static String feeLabel(dynamic ride, {bool arabic = true}) {
     final n = rideCount(ride);
-    if (!arabic) return n == null ? 'Extra passenger' : 'Passenger $n';
-    return n == null || !_nth.containsKey(n) ? 'راكب زيادة' : 'الراكب ${nth(n)}';
+    if (!arabic) return n == null || n < 2 ? 'Extra passengers' : 'Extra passengers ($n)';
+    return n == null || n < 2 ? 'زيادة الأنفار' : 'زيادة الأنفار (${count(n)})';
   }
 
-  /// « · 4 ركاب» after the service's name; empty under two
+  /// « · 4 أنفار» after the service's name; empty under two
   static String afterService(dynamic ride, {bool arabic = true}) {
     final n = rideCount(ride);
     return n == null || n < 2 ? '' : ' · ${count(n, arabic: arabic)}';
@@ -222,7 +273,8 @@ class PassengerCount {
   }
 }
 
-/// The row on the booking sheet: «عدد الركاب» with − N + and the server's rule under it. [service] returns the
+/// The row on the booking sheet: «عدد الأنفار» with − N + and the server's rule under it; the first time ever, the
+/// one-time note under it (PassengerNote). [service] returns the
 /// chosen service as it is now (its quote changes in place when the price is asked again).
 class PassengerCountRow extends StatelessWidget {
   const PassengerCountRow({super.key, required this.service, this.arabic = true});
@@ -236,11 +288,12 @@ class PassengerCountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: Listenable.merge([PassengerCount.chosen, PassengerCount.busy, PassengerCount.failed]),
+        animation: Listenable.merge([PassengerCount.chosen, PassengerCount.busy, PassengerCount.failed, PassengerNote.showing]),
         builder: (context, _) {
           final current = service();
           final offer = PassengerOffer.of(current);
           if (offer == null) return const SizedBox.shrink();
+          PassengerNote.rowShown();
           final n = PassengerCount.shownFor(offer);
           final busy = PassengerCount.busy.value;
           final currency = current is Map ? current['currency'] : null;
@@ -257,7 +310,7 @@ class PassengerCountRow extends StatelessWidget {
             note = offer.note(currency, arabic: arabic);
             noteColor = _muted;
           }
-          return Directionality(
+          final row = Directionality(
             textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
             child: Container(
               key: const ValueKey('passengers-row'),
@@ -273,7 +326,7 @@ class PassengerCountRow extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(arabic ? 'عدد الركاب' : 'Passengers',
+                    Text(arabic ? 'عدد الأنفار' : 'Passengers',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.cairo(fontSize: 13.5, height: 1.3, fontWeight: FontWeight.w800, color: _ink)),
@@ -299,7 +352,32 @@ class PassengerCountRow extends StatelessWidget {
               ]),
             ),
           );
+          if (!PassengerNote.showing.value) return row;
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [row, _firstNote(offer, currency)]);
         },
+      );
+
+  /// «المشوار يشيل لعند 3 أنفار…» once ever, under the row, with «تمام»
+  Widget _firstNote(PassengerOffer offer, dynamic currency) => Directionality(
+        textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
+        child: Container(
+          key: const ValueKey('passengers-first-note'),
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(12, 8, 6, 2),
+          decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text(offer.firstNote(currency, arabic: arabic), style: GoogleFonts.cairo(fontSize: 12, height: 1.6, fontWeight: FontWeight.w700, color: _ink)),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                key: const ValueKey('passengers-first-note-ok'),
+                onPressed: PassengerNote.dismiss,
+                style: TextButton.styleFrom(foregroundColor: _blue, minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                child: Text(arabic ? 'تمام' : 'Got it', style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
       );
 
   Widget _step(Key key, IconData icon, bool enabled, VoidCallback onTap) => Material(
@@ -314,7 +392,7 @@ class PassengerCountRow extends StatelessWidget {
       );
 }
 
-/// On a booked ride (searching, on the way, in the trip): «👥 4 ركاب · +2 د.ل». Nothing under two passengers.
+/// On a booked ride (searching, on the way, in the trip): «👥 4 أنفار · +2 د.ل». Nothing under two passengers.
 class PassengerChip extends StatelessWidget {
   const PassengerChip({super.key, required this.ride, this.arabic = true});
 
