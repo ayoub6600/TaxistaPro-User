@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'transfer_api.dart';
 import 'transfer_models.dart';
 
 /// A Libyan mobile number as he types it (board E): «09» and 8 more digits. Arabic digits, spaces and the
@@ -98,16 +99,34 @@ class TransferContact {
   bool same(String p, String r) => phone == p && role == r;
 }
 
-/// «المفضلين» (up to 8, owner's answer 18) and «آخر من حوّلتلهم», kept on this phone for this account only.
+/// «المفضلين» and «آخر من حوّلتلهم» for this account. The favourites live on the account (owner 2026-12-19: they follow
+/// him to a new phone, up to 12): [sync] sends this phone's own favourites up once, then the server's list is the one
+/// shown, kept here too so the page shows it at once and offline. With an older server (404) they stay on this phone
+/// as before (up to 8). «آخر من حوّلتلهم» stays on this phone.
 class TransferBook {
-  TransferBook._(this._key, this.favourites, this.recent);
+  TransferBook._(this._key, this.favourites, this.recent, {bool uploaded = false}) : _uploaded = uploaded;
 
+  /// on this phone only (an older server; owner's answer 18)
   static const maxFavourites = 8;
+
+  /// on the account, until the server says otherwise
+  static const maxOnAccount = 12;
   static const maxRecent = 12;
 
   final String _key;
   final List<TransferContact> favourites;
   final List<TransferContact> recent;
+
+  /// this phone's favourites went up to the account once
+  bool _uploaded;
+
+  /// the account's list is the one shown (the server has favourites)
+  bool onAccount = false;
+  int _serverMax = maxOnAccount;
+
+  int get max => onAccount ? _serverMax : maxFavourites;
+
+  String get fullText => 'المفضلين كملوا ($max). شيل واحد الأول.';
 
   static Future<TransferBook> load(String account) async {
     final key = 'transfer_book_v1:$account';
@@ -116,7 +135,8 @@ class TransferBook {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(key);
       final j = raw == null ? const {} : jsonDecode(raw);
-      return TransferBook._(key, read(j is Map ? j['favourites'] : null), read(j is Map ? j['recent'] : null));
+      return TransferBook._(key, read(j is Map ? j['favourites'] : null), read(j is Map ? j['recent'] : null),
+          uploaded: j is Map && j['uploaded'] == true);
     } catch (_) {
       return TransferBook._(key, [], []);
     }
@@ -125,23 +145,109 @@ class TransferBook {
   Future<void> _save() async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_key, jsonEncode({'favourites': [for (final c in favourites) c.toJson()], 'recent': [for (final c in recent) c.toJson()]}));
+      await p.setString(
+          _key,
+          jsonEncode({
+            'favourites': [for (final c in favourites) c.toJson()],
+            'recent': [for (final c in recent) c.toJson()],
+            if (_uploaded) 'uploaded': true,
+          }));
     } catch (_) {}
   }
 
-  bool isFavourite(String phone, String role) => favourites.any((c) => c.same(phone, role));
+  /// The account's favourites become the ones shown; the first time, this phone's own go up first (each once).
+  /// False when the server has none (an older one: 404) or can't be reached: what this phone keeps stays.
+  Future<bool> sync() async {
+    var r = await TransferApi.favourites();
+    if (!r.ok) {
+      if (r.status == 404) onAccount = false;
+      return false;
+    }
+    if (!_uploaded) {
+      for (final c in [...favourites]) {
+        if (_phones(r.data!).contains(c.phone)) continue;
+        final added = await TransferApi.addFavourite(c.phone, role: c.role);
+        if (added.ok) {
+          r = added;
+        } else if (added.status == 0 || added.status == 429 || added.status >= 500) {
+          return false; // offline, too many, a server error: the rest goes up next time
+        } else if (added.status == 404) {
+          onAccount = false;
+          return false;
+        }
+        // 422 (a number the server refuses, the list full): that one stays out
+      }
+      _uploaded = true;
+    }
+    _take(r.data!);
+    await _save();
+    return true;
+  }
 
-  /// the star: on or off; false when the list is full (8)
-  Future<bool> toggle(TransferContact c) async {
-    final i = favourites.indexWhere((f) => f.same(c.phone, c.role));
-    if (i >= 0) {
-      favourites.removeAt(i);
+  static List<Map<String, dynamic>> _rows(Map<String, dynamic> data) =>
+      [for (final f in (data['favourites'] is List ? data['favourites'] as List : const [])) if (f is Map) Map<String, dynamic>.from(f)];
+
+  static Set<String> _phones(Map<String, dynamic> data) => {for (final f in _rows(data)) TransferPhone.local('${f['phone'] ?? ''}')};
+
+  /// the server's list (in its order) with what this phone knows of each (photo, car, the last amount)
+  void _take(Map<String, dynamic> data) {
+    final known = [...favourites, ...recent];
+    final out = <TransferContact>[];
+    for (final f in _rows(data)) {
+      final phone = TransferPhone.local('${f['phone'] ?? ''}');
+      if (phone.isEmpty) continue;
+      final role = '${f['role'] ?? ''}'.isEmpty ? 'driver' : '${f['role']}';
+      final first = '${f['first_name'] ?? ''}'.trim();
+      final label = '${f['label'] ?? ''}'.trim();
+      final same = known.where((c) => c.phone == phone);
+      final k = same.where((c) => c.role == role).firstOrNull ?? same.firstOrNull;
+      final name = first.isNotEmpty ? first : (k != null && k.name.isNotEmpty ? k.name : (label.isNotEmpty ? label : phone));
+      out.add(TransferContact(
+        phone: phone,
+        // the name he knows (his whole name from the lookup) while it is still the same person
+        name: k != null && first.isNotEmpty && k.firstName == first ? k.name : name,
+        photo: k?.photo ?? '',
+        role: role,
+        roleLabel: k != null && k.role == role && k.roleLabel.isNotEmpty ? k.roleLabel : (role == 'rider' ? 'زبون' : 'كابتن'),
+        car: k != null && k.role == role ? k.car : '',
+        amount: k?.amount,
+        at: k?.at ?? 0,
+      ));
+    }
+    final m = data['max'];
+    _serverMax = m is num && m > 0 ? m.toInt() : maxOnAccount;
+    favourites
+      ..clear()
+      ..addAll(out);
+    onAccount = true;
+  }
+
+  /// on the account one number is one favourite (whichever of its accounts); on this phone, the account itself
+  bool isFavourite(String phone, String role) => favourites.any((c) => onAccount ? c.phone == phone : c.same(phone, role));
+
+  /// The star: on or off. Null when done; else the words to show (the list is full, the server said no).
+  Future<String?> toggle(TransferContact c) async {
+    final on = isFavourite(c.phone, c.role);
+    if (!on && favourites.length >= max) return fullText;
+    if (onAccount) {
+      final r = on ? await TransferApi.removeFavourite(c.phone) : await TransferApi.addFavourite(c.phone, role: c.role);
+      if (r.ok) {
+        if (!on) favourites.add(c); // its photo and car, for _take
+        _take(r.data!);
+        await _save();
+        return null;
+      }
+      if (r.status != 404) return r.error;
+      onAccount = false; // the server went back to an older one: this phone keeps them, as before
+      if (!on && favourites.length >= max) return fullText;
+    }
+    if (on) {
+      favourites.removeWhere((f) => f.same(c.phone, c.role));
     } else {
-      if (favourites.length >= maxFavourites) return false;
       favourites.add(c);
     }
     await _save();
-    return true;
+    return null;
   }
 
   /// after money went: first in «آخر من حوّلتلهم», and a starred one keeps its newest name and photo
