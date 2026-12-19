@@ -33,7 +33,7 @@ import 'invoice.dart';
 import '../../supply/home_captains.dart';
 import '../../favorites/favorites_first.dart' show FavCaptain;
 import '../../favorites/favorite_map_pins.dart';
-import '../../supply/map_privacy.dart';
+import '../../supply/home_car_sync.dart';
 import '../../functions/api_guard.dart';
 import '../../functions/live_queries.dart';
 import '../../functions/geohash.dart';
@@ -177,7 +177,10 @@ class _MapsState extends State<Maps>
 
   bool ischanged = false;
 
-  dynamic animationController;
+  // the home map's sliding cars (map_animation.dart): one slide and one target per marker id
+  final Map<String, AnimationController> _carSlides = {};
+  final Map<String, LatLng> _carTargets = {};
+  bool _carsFrameQueued = false;
   String? _sessionToken;
 
   /// the search's answer under «وين ماشي؟», the row being opened, and the last place he chose there (the map opens on it)
@@ -212,7 +215,6 @@ class _MapsState extends State<Maps>
   BitmapDescriptor? _mascotIcon;
   String? _mascotIconName;
   int gettingPerm = 0;
-  Animation<double>? _animation;
 
   late geolocs.LocationPermission permission;
   Location location = Location();
@@ -561,7 +563,11 @@ class _MapsState extends State<Maps>
     _homeSheetExpanded.dispose();
     _controller?.dispose();
     _controller = null;
-    animationController?.dispose();
+    for (final slide in _carSlides.values) {
+      slide.dispose();
+    }
+    _carSlides.clear();
+    unawaited(_mapMarkerSC.close());
     _recoveryOfferTicker?.cancel();
     super.dispose();
   }
