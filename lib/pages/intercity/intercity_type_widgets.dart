@@ -357,11 +357,11 @@ class IcNoTripNotice extends StatelessWidget {
           Row(children: [
             const Icon(Icons.info_outline_rounded, size: 18, color: _brown),
             const SizedBox(width: 8),
-            Expanded(child: Text(tr('ما فيش رحلة ${icToCity(city)} توّا', 'No trip to $city right now'), style: IcStyle.t(13.5, w: FontWeight.w800))),
+            Expanded(child: Text(tr('ما فيش سفرة ${icToCity(city)} توّا', 'No trip to $city right now'), style: IcStyle.t(13.5, w: FontWeight.w800))),
           ]),
           const SizedBox(height: 6),
           Text(
-            tr('الكباتن ينزّلوا رحلاتهم بمواعيدها، وأول ما تنزل رحلة تلقاها هنا.', 'Captains post their trips with set times. A new trip shows here as soon as it is posted.'),
+            tr('الكباتن ينزّلوا سفراتهم بمواعيدها، وأول ما تنزل سفرة تلقاها هنا.', 'Captains post their trips with set times. A new trip shows here as soon as it is posted.'),
             style: IcStyle.t(12.5, c: IcStyle.muted, h: 1.5),
           ),
         ]),

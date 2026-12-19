@@ -40,9 +40,9 @@ class NextDriver {
 
   /// «معاه رحلة وباقيله 5 دقايق، وبعدها يجيك طول»
   String get words => switch (tripMinutes) {
-        null => 'يكمّل رحلته وبعدها يجيك طول',
-        0 => 'كمّل رحلته وجاي لك توا',
-        final m => 'معاه رحلة وباقيله ${waitingMinutes(m)}، وبعدها يجيك طول',
+        null => 'يكمّل مشواره وبعدها يجيك طول',
+        0 => 'كمّل مشواره وجاي لك توا',
+        final m => 'معاه مشوار وباقيله ${waitingMinutes(m)}، وبعدها يجيك طول',
       };
 
   /// what the camera frames: the car, the end of his trip, the rider
@@ -113,7 +113,7 @@ class NextDriverSteps extends StatelessWidget {
         );
     final done = next.finished;
     return Row(key: const ValueKey('next-driver-steps'), children: [
-      step(done ? Icons.check_circle_rounded : Icons.flag_rounded, done ? 'كمّل رحلته' : 'يكمّل رحلته', next.tripMinutes == null || done ? null : waitingMinutes(next.tripMinutes!), !done),
+      step(done ? Icons.check_circle_rounded : Icons.flag_rounded, done ? 'كمّل مشواره' : 'يكمّل مشواره', next.tripMinutes == null || done ? null : waitingMinutes(next.tripMinutes!), !done),
       const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_forward_rounded, size: 18, color: _muted)),
       step(Icons.location_on_rounded, 'يوصلك', (next.eta ?? 0) > 0 ? 'حوالي ${waitingMinutes(next.eta!)}' : null, done),
     ]);

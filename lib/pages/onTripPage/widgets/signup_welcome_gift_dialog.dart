@@ -76,7 +76,7 @@ class _SignupWelcomeGiftDialogState extends State<SignupWelcomeGiftDialog>
                     const SizedBox(height: 5),
                     Text(
                       isArabic
-                          ? 'هذه هديتك الترحيبية، جاهزة لرحلتك الأولى.'
+                          ? 'هذه هديتك الترحيبية، جاهزة لمشوارك الأول.'
                           : 'Your welcome gift is ready for your first ride.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.cairo(
@@ -104,7 +104,7 @@ class _SignupWelcomeGiftDialogState extends State<SignupWelcomeGiftDialog>
                           const SizedBox(width: 8),
                           Text(
                             isArabic
-                                ? 'تُخصم تلقائيًا من أول رحلة'
+                                ? 'تُخصم تلقائيًا من أول مشوار'
                                 : 'Automatically applied to your first ride',
                             style: GoogleFonts.cairo(
                               color: _giftNavy,
@@ -142,7 +142,7 @@ class _SignupWelcomeGiftDialogState extends State<SignupWelcomeGiftDialog>
                             ),
                           ),
                           child: Text(
-                            isArabic ? 'ابدأ رحلتك' : 'Let’s ride',
+                            isArabic ? 'ابدأ مشوارك' : 'Let’s ride',
                             style: GoogleFonts.cairo(
                               color: Colors.white,
                               fontSize: 15,

@@ -126,7 +126,7 @@ class _NavDrawerState extends State<NavDrawer> {
                             Expanded(
                               child: _StatChip(
                                 icon: Icons.emoji_events_outlined,
-                                text: rtl ? '${rides.$1} / ${rides.$2} رحلة' : '${rides.$1} / ${rides.$2} rides',
+                                text: rtl ? '${rides.$1} / ${rides.$2} مشوار' : '${rides.$1} / ${rides.$2} rides',
                                 onTap: () => _open(MaterialPageRoute(builder: (context) => const RewardsPage())),
                               ),
                             ),
@@ -136,7 +136,7 @@ class _NavDrawerState extends State<NavDrawer> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(8, 6, 8, 24),
                         children: [
-                          _Section(rtl ? 'رحلاتي' : 'My rides'),
+                          _Section(rtl ? 'مشاويري' : 'My rides'),
                           _DrawerItem(
                             image: 'assets/images/bookmark.png',
                             text: t('text_fav_address', 'عناويني المفضلة', 'Saved places'),
@@ -149,13 +149,13 @@ class _NavDrawerState extends State<NavDrawer> {
                           ),
                           _DrawerItem(
                             image: 'assets/images/booking.png',
-                            text: t('text_upcoming_rides', 'الرحلات القادمة', 'Upcoming rides'),
+                            text: t('text_upcoming_rides', 'المشاوير القادمة', 'Upcoming rides'),
                             onTap: () => _open(MaterialPageRoute(builder: (context) => const UpcomingScheduledRidesPage())),
                           ),
                           if (userDetails['show_outstation_ride_feature'].toString() == '1')
                             _DrawerItem(
                               icon: Icons.luggage_outlined,
-                              text: t('text_outstation', 'رحلات بين المدن', 'Between cities'),
+                              text: t('text_outstation', 'سفرات بين المدن', 'Between cities'),
                               onTap: () => _open(MaterialPageRoute(builder: (context) => const OutStationRides())),
                             ),
                           _DrawerItem(
@@ -165,13 +165,13 @@ class _NavDrawerState extends State<NavDrawer> {
                           ),
                           _DrawerItem(
                             icon: Icons.event_repeat_rounded,
-                            text: rtl ? 'رحلاتي المتكررة' : 'Recurring rides',
+                            text: rtl ? 'مشاويري المتكررة' : 'Recurring rides',
                             tag: rtl ? 'جديد' : 'New',
                             onTap: () => _open(MaterialPageRoute(builder: (context) => const RecurringRidesPage())),
                           ),
                           _DrawerItem(
                             icon: Icons.repeat_rounded,
-                            text: rtl ? 'رحلاتي المعتادة' : 'Usual rides',
+                            text: rtl ? 'مشاويري المعتادة' : 'Usual rides',
                             onTap: () => _open(MaterialPageRoute(builder: (context) => const PulseRoutinesPage())),
                           ),
                           _Section(rtl ? 'فلوسي ومكافآتي' : 'Money & rewards'),

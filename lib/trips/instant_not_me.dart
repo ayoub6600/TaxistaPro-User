@@ -34,7 +34,7 @@ class InstantNotMeApi {
       ).timeout(const Duration(seconds: 12));
       final body = jsonDecode(r.body);
       final message = body is Map ? body['message']?.toString().trim() ?? '' : '';
-      if (r.statusCode == 200) return (true, message.isNotEmpty ? message : 'شكرًا. شلنا الرحلة من حسابك وفريق تاكسيستا يراجعها.');
+      if (r.statusCode == 200) return (true, message.isNotEmpty ? message : 'شكرًا. شلنا المشوار من حسابك وفريق تاكسيستا يراجعه.');
       return (false, message.isNotEmpty ? message : 'ما قدرناش نوصلوا ردك. جرّب مرة ثانية.');
     } catch (_) {
       return (false, 'ما قدرناش نوصلوا للسيرفر. جرّب مرة ثانية.');
@@ -91,7 +91,7 @@ class _InstantNotMeCardState extends State<InstantNotMeCard> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: Text('الرحلة هذي مش ليك؟', style: GoogleFonts.cairo(fontWeight: FontWeight.w900, color: _navy)),
+          title: Text('المشوار هذا مش ليك؟', style: GoogleFonts.cairo(fontWeight: FontWeight.w900, color: _navy)),
           content: Text('نشيلوها من حسابك وما يتخصم منك شي، وفريق تاكسيستا يراجعها.',
               style: GoogleFonts.cairo(fontWeight: FontWeight.w600, color: _muted, height: 1.5)),
           actions: [
@@ -140,9 +140,9 @@ class _InstantNotMeCardState extends State<InstantNotMeCard> {
           border: Border.all(color: const Color(0xffF6D9A8)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('🚕 $who بدأ هذي الرحلة برقمك',
+          Text('🚕 $who بدأ هذا المشوار برقمك',
               style: GoogleFonts.cairo(color: _navy, fontSize: 14, fontWeight: FontWeight.w900, height: 1.35)),
-          Text(_said ?? 'تتسجل في رحلاتك زي أي رحلة. لو مش أنت، قولنا.',
+          Text(_said ?? 'يتسجل في مشاويرك زي أي مشوار. لو مش أنت، قولنا.',
               style: GoogleFonts.cairo(color: _said != null ? _navy : _muted, fontSize: 12, fontWeight: FontWeight.w700, height: 1.4)),
           if (_said == null || !InstantNotMeCard.answered.contains(widget.requestId)) ...[
             const SizedBox(height: 8),

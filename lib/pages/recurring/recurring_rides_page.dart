@@ -109,7 +109,7 @@ class _RecurringRidesPageState extends State<RecurringRidesPage> {
               builder: (context, rides, _) => ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  const _Header(title: 'رحلاتي المتكررة', sub: 'مشاويرك اللي تتكرر كل أسبوع'),
+                  const _Header(title: 'مشاويري المتكررة', sub: 'مشاويرك اللي تتكرر كل أسبوع'),
                   const SizedBox(height: 14),
                   if (_loading && rides.isEmpty) ...[for (var i = 0; i < 2; i++) const _Skeleton(height: 120)],
                   if (_error != null) _Note(text: _error!, bad: true),
@@ -252,7 +252,7 @@ class _RecurringRidePageState extends State<RecurringRidePage> {
             const SizedBox(height: 14),
             Text('إلغاء «$label» بالكامل؟', style: _t(19, w: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('ما عاد يتحجز ليك أي مشوار من هذا الجدول، والتذكير يوقف. المشوار اللي اتحجز فعلًا تلقاه في «رحلاتي القادمة».', style: _t(13.5, c: _muted)),
+            Text('ما عاد يتحجز ليك أي مشوار من هذا الجدول، والتذكير يوقف. المشوار اللي اتحجز فعلًا تلقاه في «مشاويري القادمة».', style: _t(13.5, c: _muted)),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
@@ -337,7 +337,7 @@ class _RecurringRidePageState extends State<RecurringRidePage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                _Header(title: '${r?['label'] ?? 'رحلتي المتكررة'}', sub: r == null ? '' : '${r['status_label']} · ${r['pattern']}'),
+                _Header(title: '${r?['label'] ?? 'مشواري المتكرر'}', sub: r == null ? '' : '${r['status_label']} · ${r['pattern']}'),
                 const SizedBox(height: 14),
                 if (r == null && _error == null) const _Skeleton(height: 260),
                 if (_error != null) _Note(text: _error!, bad: true),
@@ -811,7 +811,7 @@ class _Empty extends StatelessWidget {
                 child: Column(children: [
                   const Icon(Icons.repeat_rounded, size: 40, color: _blue),
                   const SizedBox(height: 8),
-                  Text('ما عندكش رحلات متكررة', style: _t(16, w: FontWeight.w800)),
+                  Text('ما عندكش مشاوير متكررة', style: _t(16, w: FontWeight.w800)),
                   Text('مشوار تعمله كل يوم أو كل أسبوع؟ كلم دعم تاكسيستا ونجهزولك جدول، وكل يوم يجيك سائق متاح في موعدك.', textAlign: TextAlign.center, style: _t(13, c: _muted)),
                 ]),
               ),

@@ -177,7 +177,7 @@ class _DriverDetailsSheet extends StatelessWidget {
                   if (driver.completedTrips != null)
                     Text(
                       isRtl
-                          ? '${driver.completedTrips} رحلة مكتملة'
+                          ? '${driver.completedTrips} مشوار مكتمل'
                           : '${driver.completedTrips} completed trips',
                       style: GoogleFonts.cairo(
                         color: _searchMuted,

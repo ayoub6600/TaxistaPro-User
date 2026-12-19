@@ -82,7 +82,7 @@ class _OfferCardV2 extends StatelessWidget {
                       TextSpan(text: driver.rating!.toStringAsFixed(1)),
                     ],
                     if (driver.rating != null && driver.completedTrips != null) const TextSpan(text: ' · '),
-                    if (driver.completedTrips != null) TextSpan(text: '${driver.completedTrips} رحلة'),
+                    if (driver.completedTrips != null) TextSpan(text: '${driver.completedTrips} مشوار'),
                   ]),
                   style: GoogleFonts.cairo(color: _searchMuted, fontSize: 13, fontWeight: FontWeight.w700),
                 ),

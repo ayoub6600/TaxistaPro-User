@@ -212,7 +212,7 @@ class _RideLaterBottomSheetState extends State<RideLaterBottomSheet> {
       children: [
         MyText(
           text: languages[choosenLanguage]['text_when_for_ride'] ??
-              (isRtl ? 'متى تريد الرحلة؟' : 'When do you want to ride?'),
+              (isRtl ? 'متى تريد المشوار؟' : 'When do you want to ride?'),
           size: media.width * eighteen,
           fontweight: FontWeight.w700,
           textAlign: TextAlign.center,
@@ -288,7 +288,7 @@ class _RideLaterBottomSheetState extends State<RideLaterBottomSheet> {
             Expanded(
               child: MyText(
                 text: languages[choosenLanguage]['text_scheduled_ride'] ??
-                    (isRtl ? 'رحلة مجدولة' : 'Scheduled ride'),
+                    (isRtl ? 'مشوار مجدول' : 'Scheduled ride'),
                 size: media.width * eighteen,
                 fontweight: FontWeight.w700,
                 textAlign: TextAlign.center,
@@ -314,7 +314,7 @@ class _RideLaterBottomSheetState extends State<RideLaterBottomSheet> {
                   SizedBox(width: media.width * 0.02),
                   MyText(
                     text: languages[choosenLanguage]['text_scheduled_ride'] ??
-                        (isRtl ? 'رحلة مجدولة' : 'Scheduled ride'),
+                        (isRtl ? 'مشوار مجدول' : 'Scheduled ride'),
                     size: media.width * twelve,
                     fontweight: FontWeight.w700,
                     color: _scheduleAccent,
@@ -384,7 +384,7 @@ class _RideLaterBottomSheetState extends State<RideLaterBottomSheet> {
           onTap: _finalizeSchedule,
           text: RepeatChoice.preset != null
               ? 'جدول وكرر'
-              : languages[choosenLanguage]['text_schedule_ride'] ?? (isRtl ? 'جدولة الرحلة' : 'Schedule ride'),
+              : languages[choosenLanguage]['text_schedule_ride'] ?? (isRtl ? 'جدولة المشوار' : 'Schedule ride'),
         ),
       ],
     );

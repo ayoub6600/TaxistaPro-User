@@ -124,7 +124,7 @@ Widget _activeRide(Object surcharge) => ListView(padding: const EdgeInsets.fromL
             child: const Row(children: [
               Icon(Icons.payments_outlined, color: Color(0xff0873FF), size: 20),
               SizedBox(width: 8),
-              Expanded(child: Text('سعر الرحلة', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xff102A56)))),
+              Expanded(child: Text('سعر المشوار', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xff102A56)))),
               Text('25.2 د.ل', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xff102A56))),
             ]),
           ),

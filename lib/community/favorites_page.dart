@@ -58,7 +58,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
           child: _items == null
               ? (_failed ? _message(p, 'تعذر التحميل. اسحب للأسفل لإعادة المحاولة.') : const V2Skeleton())
               : _items!.isEmpty
-                  ? _message(p, 'لا يوجد سائقون في «سواقيني» بعد.\nبعد رحلة جميلة اضغط على القلب لتضيف سائقك.', icon: Icons.favorite_border_rounded)
+                  ? _message(p, 'لا يوجد سائقون في «سواقيني» بعد.\nبعد مشوار جميل اضغط على القلب لتضيف سائقك.', icon: Icons.favorite_border_rounded)
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),
                       itemCount: _items!.length,
@@ -101,7 +101,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 const SizedBox(height: 4),
                 Wrap(spacing: 10, children: [
                   if (rating != null) _fact(p, Icons.star_rounded, '$rating', const Color(0xFFF59E0B)),
-                  _fact(p, Icons.route_rounded, '${d['rides_together'] ?? 0} رحلة معًا', p.sub),
+                  _fact(p, Icons.route_rounded, '${d['rides_together'] ?? 0} مشوار معًا', p.sub),
                   if (d['mutual'] == true) _fact(p, Icons.favorite_rounded, 'يفضّلك أيضًا', CommunityLook.heart),
                 ]),
               ]),

@@ -87,7 +87,7 @@ class _AfterRidePageState extends State<AfterRidePage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: p.background,
-        appBar: communityAppBar(context, 'كيف كانت رحلتك؟', actions: [
+        appBar: communityAppBar(context, 'كيف كان مشوارك؟', actions: [
           if (_results == null)
             TextButton(onPressed: () => Navigator.of(context).pop(), child: Text('تخطي', style: p.text(14, color: p.sub))),
         ]),
@@ -224,7 +224,7 @@ class _AfterRidePageState extends State<AfterRidePage> {
       if (r['favorite'] == 'ok') _favorite ? 'أضفنا $_name إلى «سواقيني».' : 'أزلنا $_name من «سواقيني».',
       if (r['appreciation'] == 'ok') 'وصل تقديرك إلى $_name.',
       if (r['gift'] == 'ok') 'وصلت هديتك الذهبية إلى $_name، شكرًا لك.',
-      if (r['gift'] == 'unavailable') 'الهدية غير متاحة لهذه الرحلة الآن.',
+      if (r['gift'] == 'unavailable') 'الهدية غير متاحة لهذا المشوار الآن.',
       if (_state['mutual_appreciation'] == true) 'أنتما تقدّران بعضكما: $_name قدّرك أيضًا.',
     ];
     return Padding(

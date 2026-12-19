@@ -122,7 +122,7 @@ void main() {
     expect(find.text('كابتنك أحمد في الطريق ليك'), findsOneWidget);
     expect(find.text('إلى شارع طرابلس · \u20665-1234\u2069'), findsNWidgets(2));
     expect(find.text('ندوروا على كابتن قريب منك'), findsOneWidget);
-    expect(find.text('الرحلة ماشية مع سالم'), findsOneWidget);
+    expect(find.text('المشوار ماشي مع سالم'), findsOneWidget);
     expect(find.byKey(const ValueKey('live-ride-s')), findsNothing);
     await t.tap(find.byKey(const ValueKey('live-ride-b')));
     expect(opened, ['b']);

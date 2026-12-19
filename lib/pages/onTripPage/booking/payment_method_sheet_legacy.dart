@@ -89,10 +89,10 @@ class _ChoosePaymentMethodContainerState
         final due = double.tryParse('${etaDetails.isNotEmpty && choosenVehicle != null ? etaDetails[choosenVehicle]['prior_balance_due'] ?? 0 : 0}') ?? 0;
         if (due > 0) {
           return rtl
-              ? 'تدفع للكابتن آخر الرحلة، ومعاها ${moneyText(due, etaDetails[choosenVehicle]['currency'], arabic: true)} رصيد سابق عليك'
+              ? 'تدفع للكابتن آخر المشوار، ومعاها ${moneyText(due, etaDetails[choosenVehicle]['currency'], arabic: true)} رصيد سابق عليك'
               : 'Pay the captain at the end, plus ${moneyText(due, etaDetails[choosenVehicle]['currency'], arabic: false)} of your earlier balance';
         }
-        return rtl ? 'تدفع للسائق آخر الرحلة' : 'Pay the driver at the end';
+        return rtl ? 'تدفع للسائق آخر المشوار' : 'Pay the driver at the end';
       case 'wallet':
       case 'wallet_and_cash':
         final bal = _walletBalance;

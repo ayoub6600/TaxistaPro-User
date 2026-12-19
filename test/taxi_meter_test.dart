@@ -28,7 +28,7 @@ void main() {
     feed.add((km: 9.4, standSeconds: 60));
     await t.pump();
     expect(find.text('14.91'), findsOneWidget);
-    expect(find.text('رحلة بالعداد · نفس الرقم اللي عند الكابتن'), findsOneWidget);
+    expect(find.text('مشوار بالعداد · نفس الرقم اللي عند الكابتن'), findsOneWidget);
     await feed.close();
   });
 

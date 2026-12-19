@@ -441,7 +441,7 @@ class _OpenTripPanelState extends State<OpenTripPanel> {
     if (ok) widget.onEndAsked?.call();
     try {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-          content: Text(ok ? 'بعتنا للكابتن: يوقف في بلاصة مناسبة ويخلّص الرحلة.' : (msg.isEmpty ? 'ما وصلش. جرّب مرة ثانية.' : msg),
+          content: Text(ok ? 'بعتنا للكابتن: يوقف في بلاصة مناسبة ويخلّص المشوار.' : (msg.isEmpty ? 'ما وصلش. جرّب مرة ثانية.' : msg),
               textDirection: TextDirection.rtl)));
     } catch (_) {}
   }
@@ -464,7 +464,7 @@ class _OpenTripPanelState extends State<OpenTripPanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
               decoration: BoxDecoration(color: const Color(0xffE6F0FF), borderRadius: BorderRadius.circular(10)),
-              child: Text('رحلة مفتوحة', style: _t(12, w: FontWeight.w900, c: _blue)),
+              child: Text('مشوار مفتوح', style: _t(12, w: FontWeight.w900, c: _blue)),
             ),
           const Spacer(),
           if (eta != null) Text('توصل تقريبًا ${eta.hour}:${eta.minute.toString().padLeft(2, '0')}', style: _t(12.5, w: FontWeight.w800, c: _muted)),
@@ -509,7 +509,7 @@ class _OpenTripPanelState extends State<OpenTripPanel> {
             key: const ValueKey('open-end-asked'),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: const Color(0xffE7F8EE), borderRadius: BorderRadius.circular(14)),
-            child: Text('بعتنا للكابتن إنك تبي تخلّص هنا. يوقف في بلاصة مناسبة ويخلّص الرحلة.', style: _t(13, w: FontWeight.w700, c: const Color(0xff15803D))),
+            child: Text('بعتنا للكابتن إنك تبي تخلّص هنا. يوقف في بلاصة مناسبة ويخلّص المشوار.', style: _t(13, w: FontWeight.w700, c: const Color(0xff15803D))),
           )
         else
           OutlinedButton(
@@ -520,7 +520,7 @@ class _OpenTripPanelState extends State<OpenTripPanel> {
                 foregroundColor: const Color(0xffD92D20),
                 side: BorderSide(color: const Color(0xffD92D20).withValues(alpha: .35)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-            child: Text('خلّص الرحلة هنا', style: _t(14.5, w: FontWeight.w800, c: const Color(0xffD92D20))),
+            child: Text('خلّص المشوار هنا', style: _t(14.5, w: FontWeight.w800, c: const Color(0xffD92D20))),
           ),
       ]);
     }
@@ -586,8 +586,8 @@ class OpenRideInvoiceCard extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('الرحلة خلصت', style: _t(18, w: FontWeight.w900)),
-                Text(firstName.isEmpty ? 'رحلة مفتوحة' : 'رحلة مفتوحة مع الكابتن $firstName', style: _t(12.5, w: FontWeight.w600, c: _muted)),
+                Text('المشوار خلص', style: _t(18, w: FontWeight.w900)),
+                Text(firstName.isEmpty ? 'مشوار مفتوح' : 'مشوار مفتوح مع الكابتن $firstName', style: _t(12.5, w: FontWeight.w600, c: _muted)),
               ]),
             ),
           ]),

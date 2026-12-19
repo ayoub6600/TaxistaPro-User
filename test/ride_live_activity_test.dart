@@ -58,7 +58,7 @@ void main() {
     for (final s in ['"coming"', '"arrived"', '"on_trip"', '"rate"']) {
       expect(widget.contains('case $s'), isTrue, reason: s);
     }
-    for (final w in ['يوصلك خلال', 'ينتظر فيك', 'توصل ', 'تدفع للكابتن نقدًا', 'كيف كانت رحلتك مع', 'قيّم']) {
+    for (final w in ['يوصلك خلال', 'ينتظر فيك', 'توصل ', 'تدفع للكابتن نقدًا', 'كيف كان مشوارك مع', 'قيّم']) {
       expect(widget.contains(w), isTrue, reason: w);
     }
     expect(RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]', unicode: true).hasMatch(widget), isFalse);

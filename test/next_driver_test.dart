@@ -12,7 +12,7 @@ void main() {
 
   test('the words, the camera and the two lines', () {
     final n = NextDriver.from(next)!;
-    expect(n.words, 'معاه رحلة وباقيله 5 دقايق، وبعدها يجيك طول');
+    expect(n.words, 'معاه مشوار وباقيله 5 دقايق، وبعدها يجيك طول');
     expect(n.points(me), [const LatLng(32.37, 15.10), const LatLng(32.376, 15.094), me]);
     expect(n.lines(me).map((l) => l.polylineId.value), ['next-trip', 'next-to-me']);
     expect(n.markers(carIcon: BitmapDescriptor.defaultMarker, endIcon: BitmapDescriptor.defaultMarker), hasLength(2));
@@ -20,11 +20,11 @@ void main() {
 
   test('once he finished, straight to the rider; an older server or a silent phone draws nothing', () {
     final done = NextDriver.from({...next, 'trip_minutes': 0})!;
-    expect(done.words, 'كمّل رحلته وجاي لك توا');
+    expect(done.words, 'كمّل مشواره وجاي لك توا');
     expect(done.points(me), [const LatLng(32.37, 15.10), me]);
     expect(done.lines(me).single.points.last, me);
     final old = NextDriver.from({'name': 'علي', 'eta_minutes': 9})!;
-    expect(old.words, 'يكمّل رحلته وبعدها يجيك طول');
+    expect(old.words, 'يكمّل مشواره وبعدها يجيك طول');
     expect([old.points(me), old.lines(me), old.markers()], [null, isEmpty, isEmpty]);
     expect(NextDriver.from(null), isNull);
   });

@@ -125,7 +125,7 @@ void main() {
       await t.pump();
       expect(saved, [true]);
       expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
-      expect(find.text('أول كابتن يقبل سعرك ياخذ الرحلة على طول.'), findsOneWidget);
+      expect(find.text('أول كابتن يقبل سعرك ياخذ المشوار على طول.'), findsOneWidget);
     });
 
     testWidgets('a save that does not go through puts the switch back and says why', (t) async {
@@ -178,10 +178,10 @@ void main() {
             },
             onReported: () => reread++,
           ));
-      expect(find.text('🚕 الكابتن سالم بدأ هذي الرحلة برقمك'), findsOneWidget);
+      expect(find.text('🚕 الكابتن سالم بدأ هذا المشوار برقمك'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('instant_not_me')));
       await t.pumpAndSettle();
-      expect(find.text('الرحلة هذي مش ليك؟'), findsOneWidget);
+      expect(find.text('المشوار هذا مش ليك؟'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('instant_not_me_sure')));
       await t.pumpAndSettle();
       expect(told, ['r-1']);

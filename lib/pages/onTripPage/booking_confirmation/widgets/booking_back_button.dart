@@ -62,7 +62,7 @@ class AnotherRideButton extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.add_rounded, color: Color(0xFF1677FF), size: 22),
                 const SizedBox(width: 4),
-                Text(languageDirection == 'rtl' ? 'رحلة ثانية' : 'Another ride', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF162033))),
+                Text(languageDirection == 'rtl' ? 'مشوار ثاني' : 'Another ride', style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF162033))),
               ]),
             ),
           ),

@@ -349,7 +349,7 @@ class _ModernSignupState extends State<ModernSignup> {
             icon: Icons.waving_hand_rounded,
             title: _copy('أهلًا! ما اسمك؟', 'Nice to meet you'),
             subtitle: _copy(
-                'سنستخدمه داخل رحلاتك وحسابك.', 'What should we call you?'),
+                'سنستخدمه داخل مشاويرك وحسابك.', 'What should we call you?'),
             child: Column(children: [
               _Field(
                   controller: _name,

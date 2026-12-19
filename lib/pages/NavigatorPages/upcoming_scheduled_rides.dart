@@ -165,7 +165,7 @@ class _UpcomingScheduledRidesPageState
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
-              [if (offer.driverRating != null) '★ ${offer.driverRating}', if (offer.driverCompleted != null) '${offer.driverCompleted} ${isRtl ? 'رحلة' : 'rides'}'].join(' · '),
+              [if (offer.driverRating != null) '★ ${offer.driverRating}', if (offer.driverCompleted != null) '${offer.driverCompleted} ${isRtl ? 'مشوار' : 'rides'}'].join(' · '),
               style: TextStyle(color: Colors.grey[700]),
             ),
           ),
@@ -341,7 +341,7 @@ class _UpcomingScheduledRidesPageState
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(languages[choosenLanguage]['text_upcoming_rides'] ?? (isRtl ? 'الرحلات القادمة' : 'Upcoming rides'),
+                          Text(languages[choosenLanguage]['text_upcoming_rides'] ?? (isRtl ? 'المشاوير القادمة' : 'Upcoming rides'),
                               style: GoogleFonts.cairo(color: textColor, fontSize: 21, fontWeight: FontWeight.w800, height: 1.2)),
                           Text(isRtl ? 'كل مواعيدك في مكان واحد' : 'All your bookings in one place',
                               style: GoogleFonts.cairo(color: textColor.withValues(alpha: .55), fontSize: 12.5)),
@@ -603,7 +603,7 @@ class _UpcomingScheduledRidesPageState
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 isRtl
-                    ? 'رحلتك متاحة للسائقين الآن. إن لم يحجزها أحد، سنعيد عرضها بقوة قبل الموعد بـ${userDetails['scheduled_driver_search_window_minutes'] ?? 30} دقيقة.'
+                    ? 'مشوارك متاح للسائقين الآن. إن لم يحجزه أحد، سنعيد عرضه بقوة قبل الموعد بـ${userDetails['scheduled_driver_search_window_minutes'] ?? 30} دقيقة.'
                     : 'Your ride is available to drivers now. If none reserve it, we will offer it again ${userDetails['scheduled_driver_search_window_minutes'] ?? 30} minutes before pickup.',
                 style: TextStyle(color: Colors.grey[700]),
               ),
@@ -877,7 +877,7 @@ class _UpcomingScheduledRidesPageState
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
           content: Text(failed == 0
               ? (isRtl ? 'تم إلغاء التكرار كامل ✓' : 'The repeat has ended ✓')
-              : (isRtl ? 'تلغى التكرار، لكن $failed من الرحلات المحجوزة ما تلغتش. ألغيها من هنا.' : 'The repeat ended, but $failed booked rides were not cancelled.'))));
+              : (isRtl ? 'تلغى التكرار، لكن $failed من المشاوير المحجوزة ما تلغتش. ألغيها من هنا.' : 'The repeat ended, but $failed booked rides were not cancelled.'))));
     }
   }
 
@@ -927,7 +927,7 @@ class _UpcomingScheduledRidesPageState
                     SizedBox(height: media.width * 0.02),
                     MyText(
                       text: isRtl
-                          ? 'تتلغى كل الأيام الجاية${cancelRecurringLabel == null ? '' : ' من «$cancelRecurringLabel»'}، ومعاها الرحلات المحجوزة منه في هذه الصفحة.'
+                          ? 'تتلغى كل الأيام الجاية${cancelRecurringLabel == null ? '' : ' من «$cancelRecurringLabel»'}، ومعاها المشاوير المحجوزة منه في هذه الصفحة.'
                           : 'Every coming day of it ends, with its rides booked on this page.',
                       size: media.width * twelve,
                       color: hintColor,
@@ -948,7 +948,7 @@ class _UpcomingScheduledRidesPageState
                     onTap: () => cancelWhole ? _endWholeRepeat() : _cancelOne(),
                     text: cancelWhole
                         ? (isRtl ? 'نعم، ألغِ التكرار كامل' : 'Yes, end the repeat')
-                        : (isRtl ? (cancelRecurringId != null ? 'نعم، ألغِ هذا اليوم فقط' : 'نعم، ألغِ الرحلة') : 'Yes, cancel the ride'),
+                        : (isRtl ? (cancelRecurringId != null ? 'نعم، ألغِ هذا اليوم فقط' : 'نعم، ألغِ المشوار') : 'Yes, cancel the ride'),
                   ),
                   if (!cancelWhole && cancelRecurringId != null) ...[
                     SizedBox(height: media.width * 0.02),

@@ -116,7 +116,7 @@ class _ApplyCouponsContainerState extends State<ApplyCouponsContainer> {
                 final message = savings == null
                     ? languages[choosenLanguage]['text_promoaccepted']
                     : choosenLanguage == 'ar'
-                        ? 'تم الخصم، وفّرت $displaySavings ${moneyLabel(etaDetails[choosenVehicle]['currency'], arabic: true)} في هذه الرحلة'
+                        ? 'تم الخصم، وفّرت $displaySavings ${moneyLabel(etaDetails[choosenVehicle]['currency'], arabic: true)} في هذا المشوار'
                         : 'Coupon applied — you saved ${moneyLabel(etaDetails[choosenVehicle]['currency'], arabic: false)} $displaySavings on this ride';
                 return MyText(
                   text: message,

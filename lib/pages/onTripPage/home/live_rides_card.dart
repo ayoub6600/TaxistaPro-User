@@ -31,7 +31,7 @@ class LiveRidesCard extends StatelessWidget {
     if (ride['driver_id'] == null && ride['accepted_at'] == null) {
       return (rtl ? 'ندوروا على كابتن قريب منك' : 'Finding a captain near you', _blue, true);
     }
-    if (_yes(ride['is_trip_start'])) return (rtl ? 'الرحلة ماشية${name.isEmpty ? '' : ' مع $name'}' : 'On the way${name.isEmpty ? '' : ' with $name'}', const Color(0xFF168358), false);
+    if (_yes(ride['is_trip_start'])) return (rtl ? 'المشوار ماشي${name.isEmpty ? '' : ' مع $name'}' : 'On the way${name.isEmpty ? '' : ' with $name'}', const Color(0xFF168358), false);
     if (_yes(ride['is_driver_arrived'])) return (rtl ? 'كابتنك${name.isEmpty ? '' : ' $name'} وصل ويستنى' : '${name.isEmpty ? 'Your captain' : name} is waiting', const Color(0xFFB45309), false);
     return (rtl ? 'كابتنك${name.isEmpty ? '' : ' $name'} في الطريق ليك' : '${name.isEmpty ? 'Your captain' : name} is coming', const Color(0xFF168358), false);
   }
@@ -39,7 +39,7 @@ class LiveRidesCard extends StatelessWidget {
   /// where to: the first part of the address is enough on one line
   static String place(Map ride, {bool rtl = true}) {
     final drop = '${ride['drop_address'] ?? ''}'.trim();
-    if (drop.isEmpty) return rtl ? 'رحلة مفتوحة' : 'Open ride';
+    if (drop.isEmpty) return rtl ? 'مشوار مفتوح' : 'Open ride';
     return '${rtl ? 'إلى' : 'To'} ${drop.split(RegExp('[,،]')).first.trim()}';
   }
 

@@ -312,7 +312,7 @@ enum RecurringReminderButtons {
   private static func send(id: String, answer: String, token: String, seenAt: String, attempt: Int,
                            done: @escaping (_ ok: Bool, _ retry: Bool, _ title: String, _ message: String) -> Void) {
     guard let url = URL(string: apiBase + "api/v1/recurring-day/\(id)/\(answer)") else {
-      done(false, true, "ما تسجلش ردك", "صار خطأ في التطبيق. افتح «رحلاتي المتكررة» ورد من هناك.")
+      done(false, true, "ما تسجلش ردك", "صار خطأ في التطبيق. افتح «مشاويري المتكررة» ورد من هناك.")
       return
     }
     var req = URLRequest(url: url, timeoutInterval: 15)

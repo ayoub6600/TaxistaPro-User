@@ -80,7 +80,7 @@ class _HistoryDetailsState extends State<HistoryDetails> {
         MaterialPageRoute(
             builder: (context) => AdminChatPage(
                 draft: languageDirection == 'rtl'
-                    ? 'عندي شكوى على الرحلة $no${text.isEmpty ? ': ' : ':\n$text'}'
+                    ? 'عندي شكوى على المشوار $no${text.isEmpty ? ': ' : ':\n$text'}'
                     : 'I have a complaint about ride $no${text.isEmpty ? ': ' : ':\n$text'}')));
   }
 

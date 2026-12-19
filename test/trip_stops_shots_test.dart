@@ -210,7 +210,7 @@ Widget _routeCard(List<Map<String, dynamic>> stops, {bool add = true}) {
 Widget _fare(String amount, String sub) => _card(Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('سعر الرحلة', style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xff7B8BA8))),
+          Text('سعر المشوار', style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xff7B8BA8))),
           Text(sub, style: GoogleFonts.cairo(fontSize: 12, color: const Color(0xff7B8BA8))),
         ]),
       ),
@@ -410,7 +410,7 @@ void main() {
           (const Offset(.3, .7), _car),
           (const Offset(.7, .3), _dot(const Color(0xff1677FF), '🍽')),
         ]),
-        title: 'رحلة مفتوحة',
+        title: 'مشوار مفتوح',
         line: 'تختار المكان الجاي من التطبيق، والعداد يحسب بالكيلو والوقوف.',
         cards: [
           _card(OpenTripPanel(
@@ -456,7 +456,7 @@ void main() {
       Scaffold(
         backgroundColor: const Color(0xffF6F8FB),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 70, 16, 30), children: [
-          Center(child: Text('ملخص الرحلة', style: GoogleFonts.cairo(fontSize: 17, fontWeight: FontWeight.w900, color: const Color(0xff102A56)))),
+          Center(child: Text('ملخص المشوار', style: GoogleFonts.cairo(fontSize: 17, fontWeight: FontWeight.w900, color: const Color(0xff102A56)))),
           const SizedBox(height: 16),
           OpenRideInvoiceCard(ride: ride),
         ]),

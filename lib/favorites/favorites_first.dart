@@ -105,7 +105,7 @@ class FavCaptain {
       farText: _text(value['far_text']),
       busy: _bool(value['busy']),
       freeIn: _int(value['free_in_minutes']),
-      busyText: _text(value['busy_text']),
+      busyText: _text(value['busy_text'])?.replaceAll('في رحلة', 'في مشوار'), // the server still says «رحلة»
       lat: placed ? lat : null,
       lng: placed ? lng : null,
       picked: _bool(value['picked']),
@@ -121,7 +121,7 @@ class FavCaptain {
   /// The row's line: «3.2 كم · يوصلك في حوالي 6 دقايق», «محمد بعيد · 11 كم · حوالي 20 دقيقة» or
   /// «علي في رحلة · باقي له حوالي 6 دقائق» (the server's own words for far and busy).
   String get line {
-    if (busy) return '$name ${busyText ?? 'في رحلة'}';
+    if (busy) return '$name ${busyText ?? 'في مشوار'}';
     final distance = km == null ? null : '${waitingKm(km!)} كم';
     if (far) {
       final server = farText;
@@ -513,7 +513,7 @@ String favoritesChoiceSubtitle(List<FavCaptain> list) {
   String kind(FavCaptain f) => f.busy ? 'busy' : (f.far ? 'far' : 'near');
   if (list.length == 1) {
     final f = list.first;
-    if (f.busy) return '${f.name} في رحلة توا';
+    if (f.busy) return '${f.name} في مشوار توا';
     if (f.far) return '${f.name} بعيد عليك شوية';
     return f.nameHidden ? 'كابتنك المفضل متصل قريب منك' : 'عندك سائق مفضل متصل قريب منك';
   }
@@ -522,15 +522,15 @@ String favoritesChoiceSubtitle(List<FavCaptain> list) {
     if (by.length == 2) {
       final near = by['near'], far = by['far'], busy = by['busy'];
       if (far != null && near != null) return '${far.name} بعيد عليك، و${near.name} قريب';
-      if (near != null && busy != null) return '${near.name} فاضي، و${busy.name} في رحلة';
-      return '${far!.name} بعيد عليك، و${busy!.name} في رحلة';
+      if (near != null && busy != null) return '${near.name} فاضي، و${busy.name} في مشوار';
+      return '${far!.name} بعيد عليك، و${busy!.name} في مشوار';
     }
-    if (by.keys.single == 'busy') return 'الاثنين في رحلة توا';
+    if (by.keys.single == 'busy') return 'الاثنين في مشوار توا';
     if (by.keys.single == 'far') return 'الاثنين بعاد عليك شوية';
   }
   final free = list.where((f) => !f.busy).length;
   if (free == list.length) return list.length == 2 ? 'عندك زوز مفضلين متصلين قريب منك' : 'عندك ${list.length} مفضلين متصلين';
-  return 'عندك ${list.length} مفضلين، ${free == 0 ? 'كلهم في رحلة' : '$free منهم فاضيين'}';
+  return 'عندك ${list.length} مفضلين، ${free == 0 ? 'كلهم في مشوار' : '$free منهم فاضيين'}';
 }
 
 /// «اختار واحد أو الاثنين · تقدر تختار من الخريطة كمان» (the second part in blue).
@@ -543,7 +543,7 @@ String favoritesRingingTitle(List<FavPick> ringing) => 'يرن عند ${favorite
 
 String favoritesRingingSubtitle(List<FavPick> ringing) {
   if (ringing.length >= 2) return 'مع بعض · اللي يقبل الأول ياخذ الطلب';
-  if (ringing.isNotEmpty && ringing.first.busy) return 'في رحلة · لو قبل، يجيك بعد ما يكمّل رحلته';
+  if (ringing.isNotEmpty && ringing.first.busy) return 'في مشوار · لو قبل، يجيك بعد ما يكمّل مشواره';
   return 'لو ما قبلش، نبعتوه للأقرب على طول';
 }
 
@@ -555,7 +555,7 @@ String favoritesMissedSubtitle(double? km) =>
     km == null ? 'طلبك يرن عند أقرب كابتن' : 'طلبك يرن عند أقرب كابتن · على بعد ${waitingKm(km)} كم';
 
 /// A favourite on a trip took it as his next ride: «علي قبل، يجيك بعد رحلته».
-String favoritesAcceptedTitle(FavPick pick) => pick.busy ? '${pick.name} قبل، يجيك بعد رحلته' : '${pick.name} قبل طلبك';
+String favoritesAcceptedTitle(FavPick pick) => pick.busy ? '${pick.name} قبل، يجيك بعد مشواره' : '${pick.name} قبل طلبك';
 
 /// The bubble over the ringing car: «⭐ محمد · يرن عنده 14 ث», «⭐ يرن عند الاثنين · 14 ث».
 String favoritesBubble(List<FavPick> ringing, int secondsLeft) => ringing.length >= 2
@@ -566,7 +566,7 @@ String favoritesBubble(List<FavPick> ringing, int secondsLeft) => ringing.length
 /// captain hid his name from the map.
 String favoritesMapLabel(FavCaptain f) {
   final who = f.nameHidden || f.firstName == null ? '⭐' : '⭐ ${f.firstName}';
-  return f.busy ? '$who · في رحلة' : who;
+  return f.busy ? '$who · في مشوار' : who;
 }
 
 /// The rider's card once his favourite on a trip took the ride as his next one (the ride's
@@ -576,7 +576,7 @@ List<String>? favoriteNextDriverLines(Map? next) {
   final first = _text(next['name'])?.split(RegExp(r'\s+')).first;
   final eta = _int(next['eta_minutes']);
   return [
-    '⭐ ${first ?? FavoritesFirst.hiddenName} قبل، يجيك بعد رحلته',
-    eta != null && eta > 0 ? 'يكمّل رحلته ويوصلك في حوالي ${waitingMinutes(eta)}' : 'يكمّل رحلته وبعدها يجيك',
+    '⭐ ${first ?? FavoritesFirst.hiddenName} قبل، يجيك بعد مشواره',
+    eta != null && eta > 0 ? 'يكمّل مشواره ويوصلك في حوالي ${waitingMinutes(eta)}' : 'يكمّل مشواره وبعدها يجيك',
   ];
 }

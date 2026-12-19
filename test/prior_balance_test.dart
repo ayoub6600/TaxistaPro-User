@@ -59,10 +59,10 @@ void main() {
       expect(words.total, '15 د.ل');
       expect(words.payCaptainLabel, 'تدفع للكابتن');
       expect(words.dueBreakdown, '11 أجرة + 4 رصيد سابق عليك');
-      expect(words.fareLine, 'أجرة الرحلة 11 د.ل');
+      expect(words.fareLine, 'أجرة المشوار 11 د.ل');
       expect(words.priorLine, 'رصيد سابق عليك 4 د.ل');
       expect(words.priceAddOn, '+ 4 د.ل رصيد سابق عليك');
-      expect(words.bookingNote, 'عليك 4 د.ل من رحلة سابقة، تدفعها للكابتن مع هذي الرحلة.');
+      expect(words.bookingNote, 'عليك 4 د.ل من مشوار سابق، تدفعها للكابتن مع هذا المشوار.');
     });
 
     test('never «LYD» in Arabic; half dinars keep their cents', () {
@@ -88,10 +88,10 @@ void main() {
     testWidgets('invoice: the big number is the total, both parts under it', (tester) async {
       await tester.pumpWidget(host(const PriorBalancePaidSummary(title: 'تدفع للكابتن نقدًا', words: words)));
       expect(find.text('15 د.ل'), findsOneWidget);
-      expect(find.text('أجرة الرحلة 11 د.ل'), findsOneWidget);
+      expect(find.text('أجرة المشوار 11 د.ل'), findsOneWidget);
       expect(find.text('رصيد سابق عليك 4 د.ل'), findsOneWidget);
       final total = tester.widget<Text>(find.byKey(const ValueKey('prior-paid-total')));
-      final fare = tester.widget<Text>(find.text('أجرة الرحلة 11 د.ل'));
+      final fare = tester.widget<Text>(find.text('أجرة المشوار 11 د.ل'));
       expect(total.style!.fontSize! > fare.style!.fontSize!, isTrue, reason: 'the total is the big number');
     });
 
@@ -115,7 +115,7 @@ void main() {
       ])));
       expect(find.text('11 د.ل'), findsOneWidget, reason: 'the fare itself stays 11');
       expect(find.text('+ 4 د.ل رصيد سابق عليك'), findsOneWidget);
-      expect(find.text('عليك 4 د.ل من رحلة سابقة، تدفعها للكابتن مع هذي الرحلة.'), findsOneWidget);
+      expect(find.text('عليك 4 د.ل من مشوار سابق، تدفعها للكابتن مع هذا المشوار.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

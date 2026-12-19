@@ -176,14 +176,14 @@ void main() {
           _ride(bill: {'waiting_charge': 14.5, 'calculated_waiting_time': 29, 'wait_inside_minutes': 25, 'wait_inside_charge': 12.5}),
           arabic: true);
       final byLabel = {for (final l in m.lines) l.label: l};
-      expect(byLabel['الانتظار قبل الرحلة (4 د)']!.value, '2 د.ل');
-      expect(byLabel['انتظار داخل الرحلة (25 د)']!.value, '12.50 د.ل');
+      expect(byLabel['الانتظار قبل المشوار (4 د)']!.value, '2 د.ل');
+      expect(byLabel['انتظار داخل المشوار (25 د)']!.value, '12.50 د.ل');
       expect(byLabel.keys.where((k) => k.startsWith('الانتظار (')), isEmpty);
       // all of it inside: no «قبل الرحلة» line
       final inside = RideReceiptModel.fromRide(
           _ride(bill: {'waiting_charge': 5, 'calculated_waiting_time': 10, 'wait_inside_minutes': 10, 'wait_inside_charge': 5}),
           arabic: true);
-      expect(inside.lines.map((l) => l.label).where((l) => l.contains('انتظار')), ['انتظار داخل الرحلة (10 د)']);
+      expect(inside.lines.map((l) => l.label).where((l) => l.contains('انتظار')), ['انتظار داخل المشوار (10 د)']);
       // a bill from before 12-10 (no inside part): the one line as before
       final old = RideReceiptModel.fromRide(_ride(bill: {'waiting_charge': 3, 'calculated_waiting_time': 6}), arabic: true);
       expect(old.lines.map((l) => l.label).where((l) => l.contains('انتظار')), ['الانتظار (6 د)']);
@@ -200,7 +200,7 @@ void main() {
           arabic: true);
       expect(m.amountTitle, 'تدفع للكابتن نقدًا');
       expect(m.amount, '14 د.ل');
-      expect(m.notes, ['أجرة الرحلة 10 د.ل']);
+      expect(m.notes, ['أجرة المشوار 10 د.ل']);
       expect(m.priorNote, 'رصيد سابق عليك 4 د.ل');
       final byLabel = {for (final l in m.lines) l.label: l};
       expect(byLabel['الخصم']!.value, '\u2066-2\u2069 د.ل'); // «-2 د.ل», the sign kept with the number
@@ -328,7 +328,7 @@ void main() {
       userRequestData = {};
     });
 
-    testWidgets('an open ride («رحلة مفتوحة») keeps its own card in place of the route and the fare', (t) async {
+    testWidgets('an open ride («مشوار مفتوح») keeps its own card in place of the route and the fare', (t) async {
       await phone(t);
       userRequestData = _ride(extra: {
         'open_ride': {'opening': 5, 'included_km': 2, 'per_km': 1.5, 'wait_free_minutes': 2, 'wait_per_min': 0.5},
@@ -368,7 +368,7 @@ void main() {
         ),
       ));
       expect(find.text('إلغاء'), findsNothing);
-      final price = t.getRect(find.ancestor(of: find.text('سعر الرحلة'), matching: find.byType(Container)).first);
+      final price = t.getRect(find.ancestor(of: find.text('سعر المشوار'), matching: find.byType(Container)).first);
       expect(price.width, closeTo(390 - 40, 0.5)); // the sheet's width less its padding
       // «⋮» sits above the price, at the title's end
       final more = t.getRect(find.byIcon(Icons.more_vert_rounded));

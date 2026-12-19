@@ -108,7 +108,7 @@ void main() {
     testWidgets('says there is a new offer, with time and amount, and opens on tap', (tester) async {
       var taps = 0;
       await pump(tester, summarizeScheduledOffers([ride('r1', [offer(7, 16)])]), onTap: () => taps++);
-      expect(find.text('لديك عرض جديد لرحلتك المجدولة'), findsOneWidget);
+      expect(find.text('لديك عرض جديد لمشوارك المجدول'), findsOneWidget);
       expect(find.textContaining('2026-09-26  07:45'), findsOneWidget);
       expect(find.textContaining('16 LYD'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('scheduled-offer-banner')));
@@ -117,7 +117,7 @@ void main() {
 
     testWidgets('several offers show the count', (tester) async {
       await pump(tester, summarizeScheduledOffers([ride('r1', [offer(1, 16), offer(2, 17)])]));
-      expect(find.text('لديك 2 عروض جديدة لرحلاتك المجدولة'), findsOneWidget);
+      expect(find.text('لديك 2 عروض جديدة لمشاويرك المجدولة'), findsOneWidget);
     });
 
     testWidgets('english copy', (tester) async {
