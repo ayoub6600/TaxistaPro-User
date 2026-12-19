@@ -53,7 +53,7 @@ class NoticeTarget {
   /// the post, the «جيب لي» order… the line names
   final int? id;
 
-  /// everything the line carries (push_type, request_id, and the push's own keys when the server sends them)
+  /// everything the line carries (push_type, request_id, and the push's ids the server lists in its `data`)
   final Map<String, dynamic> data;
 
   static const nothing = NoticeTarget(NoticeDest.none);
@@ -93,10 +93,12 @@ const _scheduledTypes = {'scheduled-ride', 'scheduled-ride-offer', 'scheduled-op
 /// «ابحث مرة ثانية» kinds of nudges: the place to act on them is the home page
 const _homeTypes = {'retry_nudge', 'cancel_offer_nearest', 'cancel_reopen'};
 
-/// captain-app features (groups, «لايف الكباتن», partners): no page for them in the rider app
+/// captain-app features (groups, «لايف الكباتن», partners): no page for them in the rider app, even with their ids
 const _captainOnly = {'group_message', 'group_call_quiet', 'live', 'partners'};
 
-/// The line's own keys and, when the server sends them, the push's data (a map or its JSON text).
+/// The line's own keys and the push's ids the server lists with it (`data`: post_id, order_id, recurring_id, chat_id,
+/// message_id…; a map, its JSON text, or {} / [] for an older line). A schedule's id has one name for every page
+/// (recurring_uuid → recurring_id), a «جيب لي» order too (jibli_order_id → order_id).
 Map<String, dynamic> noticeData(Map n) {
   final out = <String, dynamic>{};
   final raw = n['data'];
@@ -109,11 +111,16 @@ Map<String, dynamic> noticeData(Map n) {
     }
   }
   if (decoded is Map) {
-    decoded.forEach((k, v) => out['$k'] = v);
+    decoded.forEach((k, v) {
+      if (v != null) out['$k'] = v;
+    });
   }
   n.forEach((k, v) {
     if (k != 'data' && v != null) out['$k'] = v;
   });
+  out['recurring_id'] ??= out['recurring_uuid'];
+  out['order_id'] ??= out['jibli_order_id'];
+  out.removeWhere((k, v) => v == null);
   return out;
 }
 

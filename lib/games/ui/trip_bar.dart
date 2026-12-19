@@ -78,7 +78,7 @@ class TripBar extends StatelessWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.place_rounded, size: 16, color: Colors.white),
                       const SizedBox(width: 2),
-                      Text(searching ? 'الطلب' : 'الرحلة', style: GamesTheme.text(12.5)),
+                      Text(searching ? 'الطلب' : 'المشوار', style: GamesTheme.text(12.5)),
                     ]),
                   ),
                 ),

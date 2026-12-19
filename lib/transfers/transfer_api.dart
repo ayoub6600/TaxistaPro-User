@@ -21,7 +21,7 @@ class TransferResult<T> {
   bool get ok => error == null;
 }
 
-/// api/v1/user/transfers: state, lookup, send. The phone only ever travels in POST bodies.
+/// api/v1/user/transfers: state, lookup, send, favourites. The phone only ever travels in POST bodies.
 class TransferApi {
   const TransferApi._();
 
@@ -73,6 +73,18 @@ class TransferApi {
               }),
           TransferReceipt.fromJson,
           timeout: const Duration(seconds: 25));
+
+  /// «المفضلين» on the account: {favourites: [{phone, role, label, first_name, found, added_at}], max}. An older
+  /// server answers 404 (the favourites then stay on this phone).
+  static Future<TransferResult<Map<String, dynamic>>> favourites() => _call(() => _get('transfers/favourites'), (d) => d);
+
+  /// a star on; the answer is the whole list again
+  static Future<TransferResult<Map<String, dynamic>>> addFavourite(String phone, {String? role, String? label}) =>
+      _call(() => _post('transfers/favourites', {'phone': phone, if (role != null) 'role': role, if (label != null) 'label': label}), (d) => d);
+
+  /// a star off; the answer is the whole list again
+  static Future<TransferResult<Map<String, dynamic>>> removeFavourite(String phone) =>
+      _call(() => _post('transfers/favourites/remove', {'phone': phone}), (d) => d);
 
   /// «rid-<ms>-<10 base36>»: one per transfer, made when the rider taps the final confirm.
   static String newClientKey([Random? random]) {

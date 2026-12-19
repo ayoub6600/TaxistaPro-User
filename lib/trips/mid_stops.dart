@@ -416,7 +416,7 @@ class MidStopConfirmSheet extends StatelessWidget {
               decoration: BoxDecoration(color: const Color(0xffEAF2FF), borderRadius: BorderRadius.circular(16)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (meter) ...[
-                  Text('الرحلة بالعداد', style: _t(16, w: FontWeight.w900, c: _blue)),
+                  Text('المشوار بالعداد', style: _t(16, w: FontWeight.w900, c: _blue)),
                   Text('ما فيش سعر جديد: العداد يكمّل بنفس الحساب.', style: _t(12.5, c: const Color(0xff40506D))),
                 ] else if (extra > 0) ...[
                   Text('السعر الجديد ${moneyText(after, cur, arabic: true)}', style: _t(17, w: FontWeight.w900, c: _blue)),
@@ -511,7 +511,7 @@ class _MidStopProposalCardState extends State<MidStopProposalCard> {
     }
     try {
       messenger?.showSnackBar(SnackBar(
-          content: Text(ok ? (accept ? 'تمام، زدنا الوقفة.' : 'تمام، الرحلة تكمل كيف ما هي.') : (keep ? 'ما وصلش ردّك. جرّب مرة ثانية.' : msg),
+          content: Text(ok ? (accept ? 'تمام، زدنا الوقفة.' : 'تمام، المشوار يكمل كيف ما هو.') : (keep ? 'ما وصلش ردّك. جرّب مرة ثانية.' : msg),
               textDirection: TextDirection.rtl)));
     } catch (_) {}
   }
@@ -584,7 +584,7 @@ class _MidStopProposalCardState extends State<MidStopProposalCard> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(color: const Color(0xffEAF2FF), borderRadius: BorderRadius.circular(14)),
               child: meter
-                  ? Text('الرحلة بالعداد: ما فيش سعر جديد', style: _t(14, w: FontWeight.w900, c: _blue))
+                  ? Text('المشوار بالعداد: ما فيش سعر جديد', style: _t(14, w: FontWeight.w900, c: _blue))
                   : Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       Text(
                           extra > 0
@@ -695,7 +695,7 @@ class _MidStopTimerCardState extends State<MidStopTimerCard> {
           const SizedBox(height: 8),
           Text(
             meter
-                ? 'الكابتن يستناك. الرحلة بالعداد: الوقوف ينحسب في العداد زي العادة.'
+                ? 'الكابتن يستناك. المشوار بالعداد: الوقوف ينحسب في العداد زي العادة.'
                 : 'الكابتن يستناك · أول ${MidStops.minutes(free)} ببلاش · بعدها $rate للدقيقة${max > 0 ? ' · لين ${MidStops.minutes(max)}' : ''}',
             style: _t(12.5, w: FontWeight.w600, c: _muted),
           ),

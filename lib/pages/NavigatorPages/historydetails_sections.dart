@@ -1170,7 +1170,7 @@ extension _HistoryDetailSections on _HistoryDetailsState {
                                                 MyText(
                                                   text: generalComplaintList.isEmpty
                                                       ? (languageDirection == 'rtl'
-                                                          ? 'شكوى على هذه الرحلة'
+                                                          ? 'شكوى على هذا المشوار'
                                                           : 'A complaint about this ride')
                                                       : generalComplaintList[complaintType]['title'],
                                                   size: media.width * fourteen,

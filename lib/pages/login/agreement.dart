@@ -102,7 +102,7 @@ class _AggreementPageState extends State<AggreementPage> {
                     const SizedBox(height: 10),
                     Text(
                       _copy(
-                          'نحافظ على بياناتك ونستخدمها فقط لتشغيل رحلاتك بأمان.',
+                          'نحافظ على بياناتك ونستخدمها فقط لتشغيل مشاويرك بأمان.',
                           'We protect your data and use it only to run your trips safely.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -125,7 +125,7 @@ class _AggreementPageState extends State<AggreementPage> {
                       icon: Icons.location_on_outlined,
                       titleAr: 'الموقع عند الحاجة فقط',
                       titleEn: 'Location only when needed',
-                      subtitleAr: 'نستخدم موقعك لخدمة الرحلة وتحديد التغطية.',
+                      subtitleAr: 'نستخدم موقعك لخدمة المشوار وتحديد التغطية.',
                       subtitleEn: 'Used for trips and service availability.',
                     ),
                     const SizedBox(height: 20),

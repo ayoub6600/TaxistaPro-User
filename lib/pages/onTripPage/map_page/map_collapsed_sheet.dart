@@ -80,7 +80,7 @@ extension _MapCollapsedSheet on _MapsState {
     return [
       HomeService(
         id: 'scheduled',
-        label: rtl ? 'رحلاتي المجدولة' : 'Scheduled rides',
+        label: rtl ? 'مشاويري المجدولة' : 'Scheduled rides',
         icon: Icons.event_available_rounded,
         color: HomeServices.indigo,
         onTap: () => open(const UpcomingScheduledRidesPage()),
@@ -150,7 +150,7 @@ extension _MapCollapsedSheet on _MapsState {
       MaterialPageRoute(
         builder: (_) => DropLocation(
           selectingPickup: true,
-          pickupNote: rtl ? 'الرحلة مفتوحة: الوجهة تقولها للكابتن لما يوصلك' : 'An open ride: you tell the captain where to go when he arrives',
+          pickupNote: rtl ? 'المشوار مفتوح: الوجهة تقولها للكابتن لما يوصلك' : 'An open ride: you tell the captain where to go when he arrives',
         ),
       ),
     );
@@ -256,7 +256,7 @@ extension _MapCollapsedSheet on _MapsState {
     if (!mounted) return;
     setState(() => _openingRide = null);
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(languageDirection == 'rtl' ? 'ما قدرناش نفتحوا الرحلة. عاود مرة ثانية.' : 'Could not open the ride. Try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(languageDirection == 'rtl' ? 'ما قدرناش نفتحوا المشوار. عاود مرة ثانية.' : 'Could not open the ride. Try again.')));
       return;
     }
     final Widget page;
@@ -328,7 +328,7 @@ extension _MapCollapsedSheet on _MapsState {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
-                  allLater ? (rtl ? 'رحلتك المجدولة' : 'Your scheduled ride') : (rtl ? 'حجوزاتك القائمة' : 'Your bookings'),
+                  allLater ? (rtl ? 'مشوارك المجدول' : 'Your scheduled ride') : (rtl ? 'حجوزاتك القائمة' : 'Your bookings'),
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),

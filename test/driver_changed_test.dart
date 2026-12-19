@@ -64,7 +64,7 @@ void main() {
       expect(c.car, 'كيا ريو فضي');
       expect(c.rating, 4.9);
       expect(c.ratingText, '4.9');
-      expect(c.title(now: _now), 'تبدّل كابتن رحلتك (بكرة 7:30)');
+      expect(c.title(now: _now), 'تبدّل كابتن مشوارك (بكرة 7:30)');
       expect(c.details, ['الكابتن علي', 'كيا ريو فضي']);
       expect(c.canCancel, isTrue);
     });
@@ -87,7 +87,7 @@ void main() {
       expect(c.ratingText, isNull);
       final bare = DriverChange.fromRide({'id': 9, 'driver_changed': {'at': 'x'}})!;
       expect(bare.details, isEmpty);
-      expect(bare.title(now: _now), 'تبدّل كابتن رحلتك', reason: 'no time on the ride: no «(…)»');
+      expect(bare.title(now: _now), 'تبدّل كابتن مشوارك', reason: 'no time on the ride: no «(…)»');
       expect(DriverChange.fromRide(_ride('r1', changed: {'name': 'علي', 'rating': 0}))!.ratingText, isNull);
       expect(DriverChange.fromRide(_ride('r1', changed: {'rating': '4.86'}))!.ratingText, '4.9');
     });
@@ -142,7 +142,7 @@ void main() {
     testWidgets('shown: title, captain · car · stars, «تمام» and «إلغاء ببلاش»', (tester) async {
       await tester.pumpWidget(_home([_ride('r1')]));
       expect(find.byKey(const ValueKey('driver-changed-card')), findsOneWidget);
-      expect(find.text('تبدّل كابتن رحلتك (بكرة 7:30)'), findsOneWidget);
+      expect(find.text('تبدّل كابتن مشوارك (بكرة 7:30)'), findsOneWidget);
       final line = tester.widget<RichText>(find.descendant(of: find.byKey(const ValueKey('driver-changed-line')), matching: find.byType(RichText)).first);
       expect(line.text.toPlainText(includePlaceholders: false), 'الكابتن علي · كيا ريو فضي ·  4.9');
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
@@ -197,10 +197,10 @@ void main() {
     testWidgets('«تمام» on the first ride shows the next one', (tester) async {
       final next = _ride('r2', start: DateTime(2026, 12, 7, 9, 0), changed: {'name': 'أحمد', 'at': 'a2'});
       await tester.pumpWidget(_home([_ride('r1'), next]));
-      expect(find.text('تبدّل كابتن رحلتك (بكرة 7:30)'), findsOneWidget);
+      expect(find.text('تبدّل كابتن مشوارك (بكرة 7:30)'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('driver-changed-ok')));
       await tester.pumpAndSettle();
-      expect(find.text('تبدّل كابتن رحلتك (الاثنين 9:00)'), findsOneWidget);
+      expect(find.text('تبدّل كابتن مشوارك (الاثنين 9:00)'), findsOneWidget);
       expect(sent, ['r1']);
     });
 
@@ -232,7 +232,7 @@ void main() {
     });
   });
 
-  group('«الرحلات القادمة»', () {
+  group('«المشاوير القادمة»', () {
     setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
     setUp(() {
       choosenLanguage = 'ar';
@@ -267,19 +267,19 @@ void main() {
     testWidgets('the ride shows the change; «إلغاء ببلاش» asks the list\'s own cancel question', (tester) async {
       upcomingScheduledRides = [listed()];
       await open(tester, const UpcomingScheduledRidesPage());
-      expect(find.textContaining('تبدّل كابتن رحلتك'), findsOneWidget);
-      expect(find.text('هل أنت متأكد من أنك تريد إلغاء الرحلة؟'), findsNothing);
+      expect(find.textContaining('تبدّل كابتن مشوارك'), findsOneWidget);
+      expect(find.text('هل أنت متأكد من أنك تريد إلغاء المشوار؟'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('driver-changed-cancel')));
       await tester.pump();
-      expect(find.text('هل أنت متأكد من أنك تريد إلغاء الرحلة؟'), findsOneWidget);
-      expect(find.text('نعم، ألغِ الرحلة'), findsOneWidget);
+      expect(find.text('هل أنت متأكد من أنك تريد إلغاء المشوار؟'), findsOneWidget);
+      expect(find.text('نعم، ألغِ المشوار'), findsOneWidget);
       await close(tester);
     });
 
     testWidgets('opened by the home card\'s «إلغاء ببلاش»: the cancel question at once', (tester) async {
       upcomingScheduledRides = [listed()];
       await open(tester, const UpcomingScheduledRidesPage(cancelRideId: 'r1'));
-      expect(find.text('هل أنت متأكد من أنك تريد إلغاء الرحلة؟'), findsOneWidget);
+      expect(find.text('هل أنت متأكد من أنك تريد إلغاء المشوار؟'), findsOneWidget);
       await close(tester);
     });
 
@@ -289,14 +289,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('driver-changed-ok')));
       await tester.pumpAndSettle(const Duration(milliseconds: 100));
       expect(sent, ['r1']);
-      expect(find.textContaining('تبدّل كابتن رحلتك'), findsNothing);
+      expect(find.textContaining('تبدّل كابتن مشوارك'), findsNothing);
       await close(tester);
 
       DriverChangeState.seen.value = <String>{};
       upcomingScheduledRides = [listed(changed: null)];
       await open(tester, const UpcomingScheduledRidesPage());
       expect(find.byKey(const ValueKey('driver-changed-card')), findsNothing);
-      expect(find.text('إلغاء الرحلة'), findsOneWidget, reason: 'the ride card as before');
+      expect(find.text('إلغاء المشوار'), findsOneWidget, reason: 'the ride card as before');
       await close(tester);
     });
   });

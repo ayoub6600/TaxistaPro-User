@@ -91,7 +91,7 @@ enum RecurringDayAnswer {
 
   static func post(occurrenceId: String, answer: String, token: String, seenAt: String) async -> Reply {
     guard let url = URL(string: apiBase + "api/v1/recurring-day/\(occurrenceId)/\(answer)") else {
-      return Reply(ok: false, network: false, title: "ما تسجلش ردك", message: "افتح «رحلاتي المتكررة» ورد من هناك.")
+      return Reply(ok: false, network: false, title: "ما تسجلش ردك", message: "افتح «مشاويري المتكررة» ورد من هناك.")
     }
     var req = URLRequest(url: url, timeoutInterval: 15)
     req.httpMethod = "POST"

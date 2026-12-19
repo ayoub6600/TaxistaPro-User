@@ -87,7 +87,7 @@ class RepeatChoice {
       if (result.ok) {
         unawaited(showRecurringDoneSheet(context, days: line, time: clock(when), first: when));
       } else {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('${result.body['message'] ?? 'حُجز مشوارك، لكن ما قدرناش نكرره. جرب من «رحلاتي المتكررة».'}')));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('${result.body['message'] ?? 'حُجز مشوارك، لكن ما قدرناش نكرره. جرب من «مشاويري المتكررة».'}')));
       }
     }
     RecurringApi.refresh();

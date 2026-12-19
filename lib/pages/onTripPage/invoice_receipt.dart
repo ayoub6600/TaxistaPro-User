@@ -279,14 +279,14 @@ class RideReceiptModel {
         if (before > 0.001) {
           lines.add(ReceiptLine(
               beforeMinutes > 0 && mids.isEmpty
-                  ? tr('الانتظار قبل الرحلة ($beforeMinutes د)', 'Waiting before the trip ($beforeMinutes min)')
-                  : tr('الانتظار قبل الرحلة', 'Waiting before the trip'),
+                  ? tr('الانتظار قبل المشوار ($beforeMinutes د)', 'Waiting before the trip ($beforeMinutes min)')
+                  : tr('الانتظار قبل المشوار', 'Waiting before the trip'),
               money(before)));
         }
         lines.add(ReceiptLine(
             insideMinutes > 0
-                ? tr('انتظار داخل الرحلة ($insideMinutes د)', 'Waiting inside the trip ($insideMinutes min)')
-                : tr('انتظار داخل الرحلة', 'Waiting inside the trip'),
+                ? tr('انتظار داخل المشوار ($insideMinutes د)', 'Waiting inside the trip ($insideMinutes min)')
+                : tr('انتظار داخل المشوار', 'Waiting inside the trip'),
             money(inside)));
       } else if (waiting != 0) {
         lines.add(ReceiptLine(
@@ -430,7 +430,7 @@ class _RideReceiptState extends State<RideReceipt> {
                 onTap: widget.onClose,
               ),
               Expanded(
-                child: Text(tr('تفاصيل الرحلة', 'Trip details'),
+                child: Text(tr('تفاصيل المشوار', 'Trip details'),
                     textAlign: TextAlign.center, style: _t(17, weight: FontWeight.w800)),
               ),
               const SizedBox(width: 44),
@@ -677,7 +677,7 @@ class _RideReceiptState extends State<RideReceipt> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(tr('رقم الرحلة', 'Ride no.'), style: _t(12, color: _soft)),
+              Flexible(child: Text(tr('رقم المشوار', 'Ride no.'), maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12, color: _soft))),
               const SizedBox(width: 6),
               Text(m.requestNumber,
                   textDirection: TextDirection.ltr, style: _t(12, color: _muted, weight: FontWeight.w700)),

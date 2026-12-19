@@ -168,10 +168,10 @@ void main() {
       final b = await TransferBook.load('7');
       TransferContact c(int i) => TransferContact(phone: '09100000$i$i', name: 'كابتن $i');
       for (var i = 0; i < 8; i++) {
-        expect(await b.toggle(c(i)), isTrue);
+        expect(await b.toggle(c(i)), isNull);
       }
-      expect(await b.toggle(c(9)), isFalse, reason: 'full at 8');
-      expect(await b.toggle(c(0)), isTrue, reason: 'the star again takes it off');
+      expect(await b.toggle(c(9)), 'المفضلين كملوا (8). شيل واحد الأول.', reason: 'full at 8');
+      expect(await b.toggle(c(0)), isNull, reason: 'the star again takes it off');
       expect(b.favourites.length, 7);
       await b.remember(const TransferContact(phone: '0912345678', name: 'سالم علي', amount: 50, at: 2000));
       expect((await TransferBook.load('7')).favourites.length, 7);
@@ -195,12 +195,13 @@ void main() {
     late List<http.Request> calls;
 
     List<Map<String, dynamic>> bodies(String tail) =>
-        [for (final c in calls) if (c.url.path.endsWith(tail)) Map<String, dynamic>.from(jsonDecode(c.body) as Map)];
+        [for (final c in calls) if (c.method == 'POST' && c.url.path.endsWith(tail)) Map<String, dynamic>.from(jsonDecode(c.body) as Map)];
 
     void server({
       Map<String, dynamic>? state,
       http.Response Function(Map body)? lookup,
       List<http.Response Function()> sends = const [],
+      List<Map<String, dynamic>>? accountFavourites,
     }) {
       calls = [];
       var sent = 0;
@@ -209,6 +210,16 @@ void main() {
         final path = request.url.path;
         expect(request.headers['Accept'], 'application/json');
         if (request.method == 'GET' && path.endsWith('/api/v1/user/transfers')) return okData(state ?? fakeState());
+        // a server with favourites on the account (null: an older one, 404)
+        final favs = accountFavourites;
+        if (favs != null && path.contains('/api/v1/user/transfers/favourites')) {
+          if (request.method == 'POST') {
+            final phone = (jsonDecode(request.body) as Map)['phone'];
+            favs.removeWhere((f) => f['phone'] == phone);
+            if (!path.endsWith('/remove')) favs.add({'phone': phone, 'role': 'driver', 'first_name': 'سالم', 'found': true});
+          }
+          return okData({'favourites': favs, 'max': 12});
+        }
         if (path.endsWith('/api/v1/user/transfers/lookup')) return (lookup ?? (_) => okData({'accounts': [fakeCaptain]}))(jsonDecode(request.body) as Map);
         if (path.endsWith('/api/v1/user/transfers/send')) return sends[sent++]();
         return http.Response('not found', 404);
@@ -412,6 +423,33 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('transfer-receiver')), findsOneWidget);
+    });
+
+    testWidgets('favourites on the account: the star goes to the server, and a new phone shows them on top', (t) async {
+      final account = <Map<String, dynamic>>[];
+      server(accountFavourites: account);
+      await open(t);
+      expect(find.text('المفضلين'), findsNothing);
+      await phone(t, '0912345678');
+      await tap(t, find.byKey(const ValueKey('transfer-star')));
+      expect(find.text('سالم في المفضلين · يبان فوق في المرة الجاية'), findsOneWidget);
+      expect(bodies('/transfers/favourites').single, {'phone': '0912345678', 'role': 'driver'});
+      expect(account.single['phone'], '0912345678');
+
+      // another phone: nothing kept here, the account brings them
+      SharedPreferences.setMockInitialValues({});
+      await t.pumpWidget(const SizedBox());
+      await open(t);
+      expect(find.text('المفضلين'), findsOneWidget);
+      expect(find.byKey(const ValueKey('transfer-fav-0912345678')), findsOneWidget);
+      await tap(t, find.byKey(const ValueKey('transfer-fav-0912345678')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('سالم علي الفيتوري'), findsOneWidget);
+      await tap(t, find.byKey(const ValueKey('transfer-star')));
+      expect(find.text('شلنا سالم من المفضلين'), findsOneWidget);
+      expect(account, isEmpty);
+      expect(bodies('/transfers/favourites/remove').single, {'phone': '0912345678'});
     });
 
     testWidgets('changing the amount makes a new key; the gate can stop the send', (t) async {

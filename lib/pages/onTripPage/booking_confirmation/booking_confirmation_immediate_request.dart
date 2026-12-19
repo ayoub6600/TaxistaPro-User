@@ -47,7 +47,7 @@ mixin _BookingConfirmationImmediateRequest
           if ((freshFare - originalFare).abs() > 0.02) {
             etaDetails[choosenVehicle] = fresh;
             tripError = languageDirection == 'rtl'
-                ? 'تغيّر سعر الرحلة إلى ${freshFare.toStringAsFixed(2)} ${moneyLabel(fresh['currency'], arabic: true)}. راجع السعر ثم اطلب مجددًا.'
+                ? 'تغيّر سعر المشوار إلى ${freshFare.toStringAsFixed(2)} ${moneyLabel(fresh['currency'], arabic: true)}. راجع السعر ثم اطلب مجددًا.'
                 : 'The fare changed to ${freshFare.toStringAsFixed(2)} ${moneyLabel(fresh['currency'], arabic: false)}. Review it and book again.';
             tripReqError = true;
             valueNotifierBook.incrementNotifier();
@@ -57,7 +57,7 @@ mixin _BookingConfirmationImmediateRequest
         } catch (error) {
           debugPrint('Unable to refresh fixed ride quote: $error');
           tripError = languageDirection == 'rtl'
-              ? 'تعذر تأكيد سعر الرحلة الآن. حاول مرة أخرى.'
+              ? 'تعذر تأكيد سعر المشوار الآن. حاول مرة أخرى.'
               : 'Could not confirm the fare. Please try again.';
           tripReqError = true;
           return 'quote_unavailable';
@@ -107,7 +107,7 @@ mixin _BookingConfirmationImmediateRequest
           if ((freshFair - fair).abs() > 0.02) {
             etaDetails[choosenVehicle] = fresh;
             tripError = languageDirection == 'rtl'
-                ? 'تغيّر السعر العادل إلى ${freshFair.toStringAsFixed(2)}. راجع عرضك ثم اطلب الرحلة.'
+                ? 'تغيّر السعر العادل إلى ${freshFair.toStringAsFixed(2)}. راجع عرضك ثم اطلب المشوار.'
                 : 'The fair fare changed to ${freshFair.toStringAsFixed(2)}. Review your offer and book again.';
             tripReqError = true;
             valueNotifierBook.incrementNotifier();

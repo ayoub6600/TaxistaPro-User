@@ -315,7 +315,7 @@ class _TripSelectionHeader extends StatelessWidget {
               ],
             ),
             child: Text(
-              rtl ? 'خطط لرحلتك' : 'Plan your trip',
+              rtl ? 'خطط لمشوارك' : 'Plan your trip',
               style: const TextStyle(
                 color: _taxistaInk,
                 fontSize: 18,

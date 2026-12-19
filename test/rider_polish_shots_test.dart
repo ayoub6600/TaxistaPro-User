@@ -252,7 +252,7 @@ void main() {
           scroll: true),
       skip: skip);
   testWidgets(
-      'invoice of an open ride («رحلة مفتوحة»)',
+      'invoice of an open ride («مشوار مفتوح»)',
       (t) => invoice(t, '1', '1e_invoice_open_ride', bill: {
             'total_distance': 4.6,
             'total_time': 23,

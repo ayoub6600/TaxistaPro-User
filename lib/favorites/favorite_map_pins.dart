@@ -21,7 +21,7 @@ class FavoriteStarPin {
   static List<String> lines(FavCaptain f) {
     final top = favoritesMapLabel(f);
     if (!f.busy) return [top];
-    final rest = (f.busyText ?? '').replaceFirst(RegExp(r'^في رحلة( · )?'), '').trim();
+    final rest = (f.busyText ?? '').replaceFirst(RegExp(r'^في (?:مشوار|رحلة)( · )?'), '').trim();
     return [top, if (rest.isNotEmpty) rest];
   }
 

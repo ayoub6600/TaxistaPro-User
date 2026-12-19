@@ -121,7 +121,7 @@ class DriverChange {
   /// «تبدّل كابتن رحلتك (بكرة 7:30)»
   String title({DateTime? now}) {
     final when = whenLabel(now: now);
-    final base = tr('تبدّل كابتن رحلتك', 'Your captain changed');
+    final base = tr('تبدّل كابتن مشوارك', 'Your captain changed');
     return when.isEmpty ? base : '$base ($when)';
   }
 

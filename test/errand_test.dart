@@ -179,7 +179,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('mode-errand')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('errand-captain-0')), findsNothing);
-    expect(find.text('الكابتن يشتري عنك بعد 3 رحلات كاملة.'), findsOneWidget);
+    expect(find.text('الكابتن يشتري عنك بعد 3 مشاوير كاملة.'), findsOneWidget);
   });
 
   testWidgets('buying off: only «مدفوعة», no note', (t) async {

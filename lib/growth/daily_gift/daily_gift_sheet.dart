@@ -22,7 +22,7 @@ class _Sheet extends StatelessWidget {
     final lines = [
       'كل يوم ${offer.amount} من ${offer.startLabel} إلى ${offer.endLabel}',
       'تنخصم تلقائيًا من مشوار واحد في اليوم',
-      'الأجرة ${offer.minFare} فأكثر، للرحلات بسعر ثابت',
+      'الأجرة ${offer.minFare} فأكثر، للمشاوير بسعر ثابت',
     ];
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(12, 0, 12, 18),

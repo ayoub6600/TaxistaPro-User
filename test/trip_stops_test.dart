@@ -189,7 +189,7 @@ void main() {
 
     testWidgets('the confirm sheet on a meter ride: no new price', (t) async {
       await _pump(t, const MidStopConfirmSheet(stopAddress: 'محل', fromAddress: 'أ', toAddress: 'ب', quote: {'meter': true}, info: _info, currency: 'LYD'));
-      expect(find.text('الرحلة بالعداد'), findsOneWidget);
+      expect(find.text('المشوار بالعداد'), findsOneWidget);
       expect(find.textContaining('السعر الجديد'), findsNothing);
     });
 
@@ -256,13 +256,13 @@ void main() {
     });
   });
 
-  group('«رحلة مفتوحة» step by step', () {
+  group('«مشوار مفتوح» step by step', () {
     testWidgets('the sheet: the name, how it goes, the meter and the standing rule, the 4 steps', (t) async {
       const terms = {'city': 'مصراتة', 'opening': 5, 'included_km': 2, 'per_km': 1.5, 'currency_label': 'د.ل', 'wait_free_minutes': 2, 'wait_per_min': 0.5};
       await _pump(t, const OpenRideSheet(terms: terms));
-      expect(find.text('رحلة مفتوحة'), findsOneWidget);
+      expect(find.text('مشوار مفتوح'), findsOneWidget);
       expect(find.text('تمشي وين تبي، وتختار المكان الجاي من التطبيق'), findsOneWidget);
-      expect(find.text('الرحلة داخل حدود مصراتة فقط، ولا تخرج عنها'), findsOneWidget);
+      expect(find.text('المشوار داخل حدود مصراتة فقط، ولا يخرج عنها'), findsOneWidget);
       expect(find.text('الوقوف: أول دقيقتين ببلاش، بعدها 0.50 د.ل للدقيقة'), findsOneWidget);
       for (final s in ['تركب', 'تختار المكان', 'الكابتن يتوجّه', 'اللي بعده']) {
         expect(find.text(s), findsOneWidget);
@@ -370,7 +370,7 @@ void main() {
       expect(places.first.km, isNotNull);
     });
 
-    testWidgets('the trip sheet: going to, the meter, «وين ماشي بعدها؟», «مشوارك», «خلّص الرحلة هنا»', (t) async {
+    testWidgets('the trip sheet: going to, the meter, «وين ماشي بعدها؟», «مشوارك», «خلّص المشوار هنا»', (t) async {
       final ride = _openRide(legs: [
         {'id': 1, 'seq': 1, 'address': 'صيدلية النور', 'icon': '💊', 'state': 'done', 'arrived_at': '2026-12-05T18:10:00', 'wait_minutes': 4, 'km_at_arrival': 2.1},
         {'id': 2, 'seq': 2, 'address': 'مطعم الريف، شارع طرابلس', 'icon': '🍽', 'state': 'next', 'lat': 32.38, 'lng': 15.10},
@@ -388,10 +388,10 @@ void main() {
       expect(find.text('الانطلاق'), findsOneWidget);
       expect(find.text('وقفة 4 دقائق · 2.1 كم'), findsOneWidget);
       expect(find.textContaining('توا في الطريق · باقي'), findsOneWidget);
-      expect(find.text('خلّص الرحلة هنا'), findsOneWidget);
+      expect(find.text('خلّص المشوار هنا'), findsOneWidget);
     });
 
-    testWidgets('no place yet: the big «وين ماشي توا؟» card; after «خلّص الرحلة هنا» the calm note', (t) async {
+    testWidgets('no place yet: the big «وين ماشي توا؟» card; after «خلّص المشوار هنا» the calm note', (t) async {
       var opened = 0;
       await _pump(t, OpenTripPanel(ride: _openRide(), onWhereNow: () => opened++, meterOverride: (km: 1, standSeconds: 0)));
       expect(find.text('وين ماشي توا؟'), findsOneWidget);
@@ -400,10 +400,10 @@ void main() {
       expect(opened, 1);
       await _pump(t, OpenTripPanel(ride: _openRide(endAsk: '2026-12-05T18:40:00'), onWhereNow: () {}, meterOverride: (km: 1, standSeconds: 0)));
       expect(find.byKey(const ValueKey('open-end-ask')), findsNothing);
-      expect(find.text('بعتنا للكابتن إنك تبي تخلّص هنا. يوقف في بلاصة مناسبة ويخلّص الرحلة.'), findsOneWidget);
+      expect(find.text('بعتنا للكابتن إنك تبي تخلّص هنا. يوقف في بلاصة مناسبة ويخلّص المشوار.'), findsOneWidget);
     });
 
-    testWidgets('the end: «الرحلة خلصت», 3 places, km, minutes, the meter lines and the total', (t) async {
+    testWidgets('the end: «المشوار خلص», 3 places, km, minutes, the meter lines and the total', (t) async {
       final ride = {
         ..._openRide(legs: [
           {'id': 1, 'seq': 1, 'address': 'صيدلية النور', 'icon': '💊', 'state': 'done', 'arrived_at': '2026-12-05T18:10:00', 'wait_minutes': 4, 'km_at_arrival': 2.1},
@@ -428,8 +428,8 @@ void main() {
         },
       };
       await _pump(t, OpenRideInvoiceCard(ride: ride));
-      expect(find.text('الرحلة خلصت'), findsOneWidget);
-      expect(find.text('رحلة مفتوحة مع الكابتن محمد'), findsOneWidget);
+      expect(find.text('المشوار خلص'), findsOneWidget);
+      expect(find.text('مشوار مفتوح مع الكابتن محمد'), findsOneWidget);
       expect(find.text('3 أماكن'), findsOneWidget);
       expect(find.text('9.6 كم'), findsOneWidget);
       expect(find.text('53 دقيقة'), findsOneWidget);

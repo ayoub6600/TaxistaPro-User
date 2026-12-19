@@ -76,8 +76,11 @@ class _TransferPageState extends State<TransferPage> {
     super.initState();
     _state = widget.initial;
     _load();
-    TransferBook.load('${userDetails['id'] ?? ''}').then((b) {
-      if (mounted) setState(() => _book = b);
+    TransferBook.load('${userDetails['id'] ?? ''}').then((b) async {
+      if (!mounted) return;
+      setState(() => _book = b);
+      // the favourites on the account (this phone's go up once); an older server keeps them here
+      if (await b.sync() && mounted) setState(() {});
     });
   }
 
@@ -187,12 +190,12 @@ class _TransferPageState extends State<TransferPage> {
     final b = _book;
     if (b == null) return;
     final was = b.isFavourite(a.phone, a.role);
-    final ok = await b.toggle(TransferContact.of(a));
+    final error = await b.toggle(TransferContact.of(a));
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       content: Text(
-        !ok ? 'المفضلين كملوا (${TransferBook.maxFavourites}). شيل واحد الأول.' : (was ? 'شلنا ${a.firstName} من المفضلين' : '${a.firstName} في المفضلين · يبان فوق في المرة الجاية'),
+        error ?? (was ? 'شلنا ${a.firstName} من المفضلين' : '${a.firstName} في المفضلين · يبان فوق في المرة الجاية'),
         style: GoogleFonts.cairo(fontWeight: FontWeight.w700),
         textDirection: TextDirection.rtl,
       ),

@@ -228,7 +228,7 @@ class _ApproachOverlay extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Column(mainAxisSize: MainAxisSize.min, children: [
-                  _Btn(text: 'رجوع للرحلة', primary: true, onTap: onBack),
+                  _Btn(text: 'رجوع للمشوار', primary: true, onTap: onBack),
                   const SizedBox(height: 6),
                   _Btn(text: 'كمّل دقيقة', onTap: onStay),
                 ]),

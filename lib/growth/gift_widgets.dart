@@ -76,7 +76,7 @@ class _GiftBannerState extends State<GiftBanner> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('عندك هدية $_balance', textDirection: TextDirection.rtl, style: p.text(14, weight: FontWeight.w700)),
-                Text('تنخصم تلقائيًا من رحلتك الاقتصادية · $left', textDirection: TextDirection.rtl, style: p.text(12, color: p.sub)),
+                Text('تنخصم تلقائيًا من مشوارك الاقتصادي · $left', textDirection: TextDirection.rtl, style: p.text(12, color: p.sub)),
               ]),
             ),
             Icon(Icons.chevron_left_rounded, color: p.sub),

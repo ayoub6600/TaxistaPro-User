@@ -58,7 +58,7 @@ class _ActiveRiderBookingsPageState extends State<ActiveRiderBookingsPage> {
     setState(() => _opening = false);
     if (!result) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر فتح الرحلة. حاول مجدداً.')),
+        const SnackBar(content: Text('تعذر فتح المشوار. حاول مجدداً.')),
       );
       return;
     }
@@ -96,7 +96,7 @@ class _ActiveRiderBookingsPageState extends State<ActiveRiderBookingsPage> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
                   if (activeRiderBookings.isNotEmpty) ...[
-                    Text(rtl ? 'رحلاتك القادمة في مكان واحد' : 'Your upcoming rides in one place',
+                    Text(rtl ? 'مشاويرك القادمة في مكان واحد' : 'Your upcoming rides in one place',
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xff102A56))),
                     const SizedBox(height: 5),
                     Text(rtl ? 'تابع الموعد والسائق أو افتح تفاصيل أي حجز.' : 'Check the time and driver or open any booking.',
@@ -131,7 +131,7 @@ class _ActiveRiderBookingsPageState extends State<ActiveRiderBookingsPage> {
             ? (rtl ? 'السائق أكد الموعد' : 'Driver confirmed')
             : (rtl ? 'متاحة للسائقين' : 'Available to drivers')
         : ride['is_trip_start'] == true || ride['is_trip_start'] == 1
-            ? (rtl ? 'الرحلة جارية' : 'Ride in progress')
+            ? (rtl ? 'المشوار جاري' : 'Ride in progress')
             : confirmed
                 ? (rtl ? 'قبلها السائق' : 'Driver accepted')
                 : (rtl ? 'بانتظار السائق' : 'Waiting for driver');
@@ -160,7 +160,7 @@ class _ActiveRiderBookingsPageState extends State<ActiveRiderBookingsPage> {
               ),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(scheduled ? (rtl ? 'رحلة مجدولة' : 'Scheduled ride') : (rtl ? 'رحلة قائمة' : 'Active ride'),
+                Text(scheduled ? (rtl ? 'مشوار مجدول' : 'Scheduled ride') : (rtl ? 'مشوار قائم' : 'Active ride'),
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xff102A56))),
                 Text(ride['request_number']?.toString() ?? '',
                     style: const TextStyle(fontSize: 12, color: Color(0xff6A7890))),

@@ -494,7 +494,7 @@ class _EmptyChat extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = palette;
     final topics = ar
-        ? const ['مشكلة في رحلة', 'المحفظة والرصيد', 'الدفع', 'حسابي', 'اقتراح أو ملاحظة']
+        ? const ['مشكلة في مشوار', 'المحفظة والرصيد', 'الدفع', 'حسابي', 'اقتراح أو ملاحظة']
         : const ['A problem with a trip', 'Wallet and balance', 'Payment', 'My account', 'A suggestion'];
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),

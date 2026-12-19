@@ -46,9 +46,9 @@ class FriendRide {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: const Color(0xFFD5DAE3), borderRadius: BorderRadius.circular(9)))),
               const SizedBox(height: 12),
-              const Text('الرحلة لشخص ثاني 🧑‍🤝‍🧑', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF0B1B3A))),
+              const Text('المشوار لشخص ثاني 🧑‍🤝‍🧑', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF0B1B3A))),
               const SizedBox(height: 4),
-              const Text('الكابتن يتصل بيه مباشرة، والرحلة تبقى في حسابك.', style: TextStyle(fontSize: 13, color: Color(0xFF5B6782))),
+              const Text('الكابتن يتصل بيه مباشرة، والمشوار يبقى في حسابك.', style: TextStyle(fontSize: 13, color: Color(0xFF5B6782))),
               const SizedBox(height: 12),
               TextField(
                   key: const ValueKey('friend-name'),
@@ -91,7 +91,7 @@ class FriendRide {
                   friend.value = (name: n, phone: p.replaceAll(RegExp(r'[\s\-()]'), ''));
                   Navigator.pop(ctx);
                 },
-                child: Text(name.text.trim().isEmpty ? 'تمام' : 'الرحلة ل${name.text.trim()}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                child: Text(name.text.trim().isEmpty ? 'تمام' : 'المشوار ل${name.text.trim()}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
               ),
             ]),
           ),
@@ -140,7 +140,7 @@ class FriendRideRow extends StatelessWidget {
                     const SizedBox(width: 11),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(f == null ? 'الرحلة لشخص ثاني؟' : 'الراكب: ${f.name}',
+                        Text(f == null ? 'المشوار لشخص ثاني؟' : 'الراكب: ${f.name}',
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w800, color: _ink)),
                         Text(f == null ? 'اطلبها لأهلك أو صاحبك، والكابتن يتصل بيه هو' : '\u2066${f.phone}\u2069 · الكابتن يتصل بيه هو',
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.45, fontWeight: FontWeight.w600, color: _muted)),
@@ -156,7 +156,7 @@ class FriendRideRow extends StatelessWidget {
                     else
                       IconButton(
                           key: const ValueKey('friend-clear'),
-                          tooltip: 'الرحلة ليا',
+                          tooltip: 'المشوار ليا',
                           visualDensity: VisualDensity.compact,
                           style: IconButton.styleFrom(backgroundColor: Colors.white),
                           onPressed: FriendRide.clear,

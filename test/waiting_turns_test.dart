@@ -46,7 +46,7 @@ void main() {
 
     test('owner 12-12: a captain finishing a trip near the rider: his minutes left are said, then when he comes', () {
       final s = WaitingSearch.fromRtdb({..._turn1(), 'busy': 5, 'min': 9})!;
-      expect(s.title(), 'طلبك يرن عند كابتن يكمّل في رحلة قريبة منك');
+      expect(s.title(), 'طلبك يرن عند كابتن يكمّل في مشوار قريب منك');
       expect(s.subtitle(), 'باقيله 5 دقايق · يوصلك في 9 دقايق');
       expect(WaitingSearch.fromRtdb(_turn1())!.title(), 'طلبك يرن عند أقرب كابتن', reason: 'a free captain as before');
     });
@@ -120,7 +120,7 @@ void main() {
       expect(turn2.title(), 'طلبك يرن عند الكابتن اللي بعده');
       expect(turn2.subtitle(), 'على بعد 1.7 كم · يوصلك في 5 دقايق');
       expect(all.title(), 'طلبك عند كل الكباتن القريبين');
-      expect(all.subtitle(), 'أول واحد يقبل ياخذ الرحلة');
+      expect(all.subtitle(), 'أول واحد يقبل ياخذ المشوار');
       expect(turn1.accepted().title(), 'قبل طلبك وجاي لك');
       expect(WaitingSearch.bubble(14), 'يرن عنده · 14 ث');
       expect(turn1.chip(), isNull, reason: 'the count only at the all-captains stage');
@@ -249,7 +249,7 @@ void main() {
       for (final label in WaitingSteps.labelsAr) {
         expect(find.text(label), findsOneWidget);
       }
-      expect(find.text('سعر الرحلة'), findsOneWidget);
+      expect(find.text('سعر المشوار'), findsOneWidget);
       expect(find.text('10.00 د.ل'), findsOneWidget);
       expect(find.textContaining('يشوفوه'), findsNothing);
       // «إلغاء» is no longer in the price row (owner 2026-12-05): it is behind «⋮»
@@ -285,7 +285,7 @@ void main() {
       expect(find.text('بعد لحظة تطلعلك بيانات الكابتن والسيارة ورقم اللوحة'), findsOneWidget);
       expect(find.text('إلغاء'), findsNothing);
       expect(find.byIcon(Icons.more_vert_rounded), findsNothing);
-      expect(find.text('سعر الرحلة'), findsNothing);
+      expect(find.text('سعر المشوار'), findsNothing);
     });
 
     /// the host as the booking screen is: the map padding follows the sheet, the camera goes where asked

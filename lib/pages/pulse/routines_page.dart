@@ -80,12 +80,12 @@ class _PulseRoutinesPageState extends State<PulseRoutinesPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xffF5F7FB),
-        appBar: AppBar(title: Text('رحلاتي المعتادة', style: _t(18, w: FontWeight.w800)), backgroundColor: Colors.white, foregroundColor: _ink, elevation: 0.5),
+        appBar: AppBar(title: Text('مشاويري المعتادة', style: _t(18, w: FontWeight.w800)), backgroundColor: Colors.white, foregroundColor: _ink, elevation: 0.5),
         floatingActionButton: FloatingActionButton.extended(
           backgroundColor: _blue,
           onPressed: () => _edit(null),
           icon: const Icon(Icons.add_rounded, color: Colors.white),
-          label: Text('رحلة معتادة', style: _t(14, w: FontWeight.w700, c: Colors.white)),
+          label: Text('مشوار معتاد', style: _t(14, w: FontWeight.w700, c: Colors.white)),
         ),
         body: _loading
             ? const V2Skeleton()
@@ -99,14 +99,14 @@ class _PulseRoutinesPageState extends State<PulseRoutinesPage> {
                       contentPadding: EdgeInsets.zero,
                       value: _settings['personalization'] == true,
                       onChanged: (v) => _set({'personalization': v}),
-                      title: Text('اقترح عليّ رحلاتي المتكررة', style: _t(14, w: FontWeight.w700)),
+                      title: Text('اقترح عليّ مشاويري المتكررة', style: _t(14, w: FontWeight.w700)),
                       subtitle: Text('${explain['personalization'] ?? ''}', style: _t(12, c: _muted)),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _settings['reminders'] == true,
                       onChanged: (v) => _set({'reminders': v}),
-                      title: Text('ذكّرني بموعد رحلاتي المعتادة', style: _t(14, w: FontWeight.w700)),
+                      title: Text('ذكّرني بموعد مشاويري المعتادة', style: _t(14, w: FontWeight.w700)),
                       subtitle: Text('${explain['reminders'] ?? ''}', style: _t(12, c: _muted)),
                     ),
                     if (_settings['reminders'] == true) ...[
@@ -130,26 +130,26 @@ class _PulseRoutinesPageState extends State<PulseRoutinesPage> {
                   ]),
                   if (suggested.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    Text('وجدناها في رحلاتك', style: _t(15, w: FontWeight.w800)),
+                    Text('وجدناها في مشاويرك', style: _t(15, w: FontWeight.w800)),
                     Text('لا تعمل حتى تؤكدها بنفسك.', style: _t(12, c: _muted)),
                     for (final r in suggested)
                       _card([
                         Text('${r['local_time']} — ${_daysLabel(r['days'] as List)}', style: _t(14, w: FontWeight.w800)),
-                        Text('إلى ${(r['drop'] as Map?)?['label'] ?? 'وجهتك المعتادة'} — ${r['evidence'] ?? ''} رحلات سابقة', style: _t(12.5, c: _muted)),
+                        Text('إلى ${(r['drop'] as Map?)?['label'] ?? 'وجهتك المعتادة'} — ${r['evidence'] ?? ''} مشاوير سابقة', style: _t(12.5, c: _muted)),
                         Row(children: [
-                          FilledButton(style: FilledButton.styleFrom(backgroundColor: _blue), onPressed: () => _act(r, 'confirm', 'فُعّلت الرحلة المعتادة.'), child: Text('تفعيل', style: GoogleFonts.cairo())),
+                          FilledButton(style: FilledButton.styleFrom(backgroundColor: _blue), onPressed: () => _act(r, 'confirm', 'فُعّل المشوار المعتاد.'), child: Text('تفعيل', style: GoogleFonts.cairo())),
                           const SizedBox(width: 8),
-                          OutlinedButton(onPressed: () => _act(r, 'dismiss', 'لن نقترحها مرة أخرى.'), child: Text('ليست رحلة معتادة', style: GoogleFonts.cairo())),
+                          OutlinedButton(onPressed: () => _act(r, 'dismiss', 'لن نقترحه مرة أخرى.'), child: Text('ليس مشوارًا معتادًا', style: GoogleFonts.cairo())),
                         ]),
                       ]),
                   ],
                   const SizedBox(height: 14),
-                  Text('رحلاتي', style: _t(15, w: FontWeight.w800)),
-                  if (mine.isEmpty) Text('أضف رحلة تتكرر (الدراسة، العمل…) ونذكّرك قبل موعدها حين تكون قريبًا من مكان الانطلاق.', style: _t(13, c: _muted)),
+                  Text('مشاويري', style: _t(15, w: FontWeight.w800)),
+                  if (mine.isEmpty) Text('أضف مشوار يتكرر (الدراسة، العمل…) ونذكّرك قبل موعده حين تكون قريبًا من مكان الانطلاق.', style: _t(13, c: _muted)),
                   for (final r in mine)
                     _card([
                       Row(children: [
-                        Expanded(child: Text('${r['label'] ?? 'رحلة معتادة'} — ${r['local_time']}', style: _t(14, w: FontWeight.w800))),
+                        Expanded(child: Text('${r['label'] ?? 'مشوار معتاد'} — ${r['local_time']}', style: _t(14, w: FontWeight.w800))),
                         if (r['status'] == 'paused') Text('موقوفة', style: _t(12, c: const Color(0xffB45309))),
                       ]),
                       Text('${_daysLabel(r['days'] as List)} — التذكير قبل ${r['lead_minutes']} دقيقة', style: _t(12.5, c: _muted)),
@@ -187,7 +187,7 @@ class _PulseRoutinesPageState extends State<PulseRoutinesPage> {
   Future<void> _edit(Map<String, dynamic>? r) async {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _RoutineForm(routine: r)));
     if (saved == true) {
-      _say('حُفظت الرحلة المعتادة.');
+      _say('حُفظ المشوار المعتاد.');
       await _load();
     }
   }
@@ -271,7 +271,7 @@ class _RoutineFormState extends State<_RoutineForm> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.routine == null ? 'رحلة معتادة جديدة' : 'تعديل الرحلة المعتادة', style: t(17, w: FontWeight.w800))),
+        appBar: AppBar(title: Text(widget.routine == null ? 'مشوار معتاد جديد' : 'تعديل المشوار المعتاد', style: t(17, w: FontWeight.w800))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           TextField(controller: _label, maxLength: 80, decoration: const InputDecoration(labelText: 'الاسم (اختياري): الجامعة، العمل…')),
           Text('الأيام', style: t(14)),
@@ -286,7 +286,7 @@ class _RoutineFormState extends State<_RoutineForm> {
           const SizedBox(height: 12),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('وقت الرحلة', style: t(14)),
+            title: Text('وقت المشوار', style: t(14)),
             trailing: Text(_time.format(context), style: t(15, w: FontWeight.w800, c: _blue)),
             onTap: () async {
               final v = await showTimePicker(context: context, initialTime: _time);
@@ -309,10 +309,10 @@ class _RoutineFormState extends State<_RoutineForm> {
             TextButton.icon(onPressed: () => _choose(true), icon: const Icon(Icons.map_rounded), label: Text('على الخريطة', style: GoogleFonts.cairo())),
           ]),
           Text('الوجهة (اختياري)', style: t(14)),
-          Text(_drop == null ? 'رحلة مفتوحة' : 'محددة على الخريطة', style: t(12.5, c: _muted, w: FontWeight.w500)),
+          Text(_drop == null ? 'مشوار مفتوح' : 'محددة على الخريطة', style: t(12.5, c: _muted, w: FontWeight.w500)),
           TextButton.icon(onPressed: () => _choose(false), icon: const Icon(Icons.flag_rounded), label: Text('اختر الوجهة', style: GoogleFonts.cairo())),
           const SizedBox(height: 8),
-          Text('نذكّرك فقط إذا فتحت التطبيق مؤخرًا وأنت قريب من مكان الانطلاق، ولا نطلب رحلة دون تأكيدك.', style: t(12, c: _muted, w: FontWeight.w500)),
+          Text('نذكّرك فقط إذا فتحت التطبيق مؤخرًا وأنت قريب من مكان الانطلاق، ولا نطلب مشوار دون تأكيدك.', style: t(12, c: _muted, w: FontWeight.w500)),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: _blue, minimumSize: const Size.fromHeight(50)),

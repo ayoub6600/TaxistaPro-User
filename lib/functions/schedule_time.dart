@@ -116,7 +116,7 @@ String scheduleRelativeLabel(DateTime t, {required bool isRtl, DateTime? now}) {
     return isRtl ? 'الآن' : 'Now';
   }
   if (diff.inMinutes < 60) {
-    return isRtl ? 'تبدأ بعد ${diff.inMinutes} دقيقة' : 'Starts in ${diff.inMinutes} min';
+    return isRtl ? 'يبدأ بعد ${diff.inMinutes} دقيقة' : 'Starts in ${diff.inMinutes} min';
   }
 
   final days = DateTime(t.year, t.month, t.day)

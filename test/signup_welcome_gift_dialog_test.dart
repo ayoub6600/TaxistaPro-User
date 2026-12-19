@@ -13,7 +13,7 @@ void main() {
 
     expect(find.text('10 دينار'), findsOneWidget);
     expect(find.text('أهلًا بك في تاكسيستا!'), findsOneWidget);
-    expect(find.text('تُخصم تلقائيًا من أول رحلة'), findsOneWidget);
+    expect(find.text('تُخصم تلقائيًا من أول مشوار'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

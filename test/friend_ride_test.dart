@@ -26,7 +26,7 @@ void main() {
 
   testWidgets('the row asks, then names the rider with ✕', (t) async {
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: FriendRideRow())));
-    expect(find.text('الرحلة لشخص ثاني؟'), findsOneWidget);
+    expect(find.text('المشوار لشخص ثاني؟'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('friend-row')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('friend-name')), 'سالم');
@@ -41,6 +41,6 @@ void main() {
     expect(find.textContaining('0912345678'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('friend-clear')));
     await t.pump();
-    expect(find.text('الرحلة لشخص ثاني؟'), findsOneWidget);
+    expect(find.text('المشوار لشخص ثاني؟'), findsOneWidget);
   });
 }

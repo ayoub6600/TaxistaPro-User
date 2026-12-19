@@ -213,7 +213,7 @@ mixin _BookingConfirmationVehicleOptions
             // the ride's length, from the same quote as the price (owner 2026-11-24)
             subtitle: tripLengthWords(etaDetails.first, choosenLanguage == 'ar') ??
                 (choosenLanguage == 'ar'
-                    ? 'اختر السيارة والسعر الأنسب لرحلتك'
+                    ? 'اختر السيارة والسعر الأنسب لمشوارك'
                     : 'Choose the best car and fare for your trip'),
             // owner 2026-12-15: the two main services as cards, the others in one row that scrolls; the chosen
             // one is always a card
@@ -844,6 +844,6 @@ String? tripLengthWords(Map<dynamic, dynamic> quote, bool ar) {
   final mins = double.tryParse('${quote['time'] ?? ''}')?.round();
   final k = km < 10 ? km.toStringAsFixed(1) : km.round().toString();
   final word = mins != null && mins >= 3 && mins <= 10 ? 'دقائق' : 'دقيقة';
-  if (ar) return 'مسافة رحلتك $k كم${mins != null && mins > 0 ? ' · حوالي $mins $word' : ''}';
+  if (ar) return 'مسافة مشوارك $k كم${mins != null && mins > 0 ? ' · حوالي $mins $word' : ''}';
   return 'Your trip: $k km${mins != null && mins > 0 ? ' · about $mins min' : ''}';
 }

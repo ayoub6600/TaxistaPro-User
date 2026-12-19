@@ -149,7 +149,7 @@ class _ChatPageState extends State<ChatPage> {
           ChatHeader(
             palette: p,
             title: '${_driver['name'] ?? _t('السائق', 'Driver')}',
-            status: car.isNotEmpty ? car : _t('سائق رحلتك', 'Your driver'),
+            status: car.isNotEmpty ? car : _t('سائق مشوارك', 'Your driver'),
             online: true,
             calling: _calling,
             photo: _driver['profile_picture']?.toString(),
@@ -221,7 +221,7 @@ class _ChatPageState extends State<ChatPage> {
             const SizedBox(height: 14),
             Text(_t('راسل سائقك', 'Message your driver'), textAlign: TextAlign.center, style: p.text(18, weight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text(_t('اكتب له مكانك بالضبط أو أي ملاحظة عن الرحلة، أو اتصل به مجانًا.', 'Tell the driver exactly where you are, or call for free.'),
+            Text(_t('اكتب له مكانك بالضبط أو أي ملاحظة عن المشوار، أو اتصل به مجانًا.', 'Tell the driver exactly where you are, or call for free.'),
                 textAlign: TextAlign.center, style: p.text(14, color: p.sub, height: 1.6)),
           ]),
         ),

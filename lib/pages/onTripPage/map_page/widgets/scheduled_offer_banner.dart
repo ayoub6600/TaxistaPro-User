@@ -27,10 +27,10 @@ class ScheduledOfferBanner extends StatelessWidget {
   String get title {
     if (summary.offerCount > 1) {
       return rtl
-          ? 'لديك ${summary.offerCount} عروض جديدة لرحلاتك المجدولة'
+          ? 'لديك ${summary.offerCount} عروض جديدة لمشاويرك المجدولة'
           : 'You have ${summary.offerCount} new offers for your scheduled rides';
     }
-    return rtl ? 'لديك عرض جديد لرحلتك المجدولة' : 'You have a new offer for your scheduled ride';
+    return rtl ? 'لديك عرض جديد لمشوارك المجدول' : 'You have a new offer for your scheduled ride';
   }
 
   @override

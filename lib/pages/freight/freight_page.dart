@@ -234,7 +234,7 @@ class _FreightPageState extends State<FreightPage> {
     if (!mounted) return;
     setState(() => _busy = false);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(start == null ? tr('طلبك وصل لأصحاب السيارات. العروض توصلك الآن 🚚', 'Your request reached the owners. Offers are coming now 🚚') : tr('طلبك محجوز $_whenLabel. العروض توصلك في «الرحلات القادمة» 🚚', 'Your request is booked for $_whenLabel. Offers reach you in «Upcoming rides» 🚚'),
+        content: Text(start == null ? tr('طلبك وصل لأصحاب السيارات. العروض توصلك الآن 🚚', 'Your request reached the owners. Offers are coming now 🚚') : tr('طلبك محجوز $_whenLabel. العروض توصلك في «المشاوير القادمة» 🚚', 'Your request is booked for $_whenLabel. Offers reach you in «Upcoming rides» 🚚'),
             textDirection: (appRtl ? TextDirection.rtl : TextDirection.ltr))));
     if (widget.send != null) {
       Navigator.of(context).maybePop();

@@ -477,7 +477,7 @@ class _OffersV2OverlayState extends State<_OffersV2Overlay> with SingleTickerPro
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Center(child: Container(width: 46, height: 5, decoration: BoxDecoration(color: const Color(0xffE3E9F2), borderRadius: BorderRadius.circular(99)))),
         Image.asset(_offerMascotAsset, height: 98, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox(height: 20)),
-        Text('مازلت تدوّر على رحلة؟', textAlign: TextAlign.center, style: GoogleFonts.cairo(color: _searchNavy, fontSize: 22, fontWeight: FontWeight.w900)),
+        Text('مازلت تدوّر على مشوار؟', textAlign: TextAlign.center, style: GoogleFonts.cairo(color: _searchNavy, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
         Text('الكباتن القريبين شافوا طلبك. لو تزيد شوية على سعرك، تجيك عروض أكثر.',
             textAlign: TextAlign.center, style: GoogleFonts.cairo(color: _searchMuted, fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.6)),

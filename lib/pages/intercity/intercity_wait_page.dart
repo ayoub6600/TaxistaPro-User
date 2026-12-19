@@ -248,7 +248,7 @@ class _IntercityWaitPageState extends State<IntercityWaitPage> {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text([name, if (rating != null) '$rating', if (done != null) tr('$done رحلة', '$done trips')].join(' · '), style: IcStyle.t(14.5, w: FontWeight.w800)),
+            Text([name, if (rating != null) '$rating', if (done != null) tr('$done مشوار', '$done trips')].join(' · '), style: IcStyle.t(14.5, w: FontWeight.w800)),
             Text(time.isNotEmpty ? tr('يقترح ${IntercityApi.dayLabel(time)}', 'Suggests ${IntercityApi.dayLabel(time)}') : (car.isEmpty ? tr('في وقتك', 'At your time') : tr('$car · في وقتك', '$car · at your time')),
                 style: IcStyle.t(12, w: time.isNotEmpty ? FontWeight.w800 : FontWeight.w600, c: time.isNotEmpty ? const Color(0xffB45309) : IcStyle.muted)),
           ]),
@@ -321,10 +321,10 @@ class _IntercityWaitPageState extends State<IntercityWaitPage> {
               ),
               const SizedBox(height: 10),
               Text(tr('سفرتك محجوزة', 'Your trip is booked'), textAlign: TextAlign.center, style: IcStyle.t(23, w: FontWeight.w900)),
-              Text(tr('تلقاها في «الرحلات القادمة»', 'Find it in «Upcoming rides»'), textAlign: TextAlign.center, style: IcStyle.t(14, w: FontWeight.w600, c: IcStyle.muted)),
+              Text(tr('تلقاها في «المشاوير القادمة»', 'Find it in «Upcoming rides»'), textAlign: TextAlign.center, style: IcStyle.t(14, w: FontWeight.w600, c: IcStyle.muted)),
               if (_paid > 0) ...[
                 const SizedBox(height: 10),
-                IcPayNote(text: tr('دفعت LYD ${IcStyle.money(_paid)} من محفظتك ✅ توصل للكابتن بعد الرحلة.', 'You paid LYD ${IcStyle.money(_paid)} from your wallet ✅ It reaches the captain after the trip.')),
+                IcPayNote(text: tr('دفعت LYD ${IcStyle.money(_paid)} من محفظتك ✅ توصل للكابتن بعد السفرة.', 'You paid LYD ${IcStyle.money(_paid)} from your wallet ✅ It reaches the captain after the trip.')),
               ],
               const SizedBox(height: 16),
               Container(
@@ -346,7 +346,7 @@ class _IntercityWaitPageState extends State<IntercityWaitPage> {
               const SizedBox(height: 10),
               Text('${o['driver_name'] ?? tr('السائق', 'Driver')}${(o['driver_rating'] as num? ?? 0) > 0 ? ' · ${o['driver_rating']}' : ''}', style: IcStyle.t(16, w: FontWeight.w800)),
               const SizedBox(height: 10),
-              Text(tr('• ${_cancelRule()}\n• تذكير لك وللسائق قبل الموعد بساعتين\n• يوم السفر: رحلة عادية بالتتبع والمشاركة', '• ${_cancelRule()}\n• A reminder for you and the driver two hours before\n• On the day: a normal ride with tracking and sharing'),
+              Text(tr('• ${_cancelRule()}\n• تذكير لك وللسائق قبل الموعد بساعتين\n• يوم السفر: سفرة عادية بالتتبع والمشاركة', '• ${_cancelRule()}\n• A reminder for you and the driver two hours before\n• On the day: a normal ride with tracking and sharing'),
                   style: IcStyle.t(14, w: FontWeight.w600, c: IcStyle.muted).copyWith(height: 1.9)),
               const Spacer(),
               IcButton(text: tr('تمام', 'OK'), onTap: () => Navigator.of(context).maybePop()),

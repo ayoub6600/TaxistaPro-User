@@ -88,7 +88,7 @@ class OpenRideSheet extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('رحلة مفتوحة', style: _t(21, w: FontWeight.w900)),
+                  Text('مشوار مفتوح', style: _t(21, w: FontWeight.w900)),
                   Text('تمشي وين تبي، وتختار المكان الجاي من التطبيق', style: _t(14, w: FontWeight.w600, c: _muted)),
                 ]),
               ),
@@ -100,7 +100,7 @@ class OpenRideSheet extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.info_outline_rounded, color: Color(0xffB45309), size: 22)),
                 const SizedBox(width: 10),
-                Expanded(child: Text('الرحلة داخل حدود ${terms['city']} فقط، ولا تخرج عنها', style: _t(15, w: FontWeight.w800))),
+                Expanded(child: Text('المشوار داخل حدود ${terms['city']} فقط، ولا يخرج عنها', style: _t(15, w: FontWeight.w800))),
               ]),
             ),
             const SizedBox(height: 12),
@@ -137,12 +137,12 @@ class OpenRideSheet extends StatelessWidget {
                 ),
             ]),
             const SizedBox(height: 10),
-            Text('السعر النهائي حسب المسافة الفعلية عند نهاية الرحلة', textAlign: TextAlign.center, style: _t(14, c: _muted)),
+            Text('السعر النهائي حسب المسافة الفعلية عند نهاية المشوار', textAlign: TextAlign.center, style: _t(14, c: _muted)),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(backgroundColor: _blue, minimumSize: const Size.fromHeight(58), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-              child: Text('اطلب الرحلة', style: _t(18, w: FontWeight.w900, c: Colors.white)),
+              child: Text('اطلب المشوار', style: _t(18, w: FontWeight.w900, c: Colors.white)),
             ),
           ]),
         ),

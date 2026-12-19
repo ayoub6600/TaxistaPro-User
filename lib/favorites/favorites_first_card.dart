@@ -31,7 +31,7 @@ Widget? favoritesSheetHeader(FavoritesFirstController? c, {double? nearestKm, bo
       return FavoritesRinging(controller: c);
     case FavPhase.accepted:
       final pick = c.picked.firstWhere((p) => p.accepted);
-      return _Title(title: favoritesAcceptedTitle(pick), subtitle: pick.busy ? 'يكمّل رحلته وبعدها يجيك' : null, icon: Icons.check_rounded, iconColor: _green);
+      return _Title(title: favoritesAcceptedTitle(pick), subtitle: pick.busy ? 'يكمّل مشواره وبعدها يجيك' : null, icon: Icons.check_rounded, iconColor: _green);
     case FavPhase.missed:
       // only while the nearest's first turn rings (board A5ب); then the sheet's own words
       return nearestRings ? _Title(title: favoritesMissedTitle(c.picked), subtitle: favoritesMissedSubtitle(nearestKm)) : null;

@@ -190,7 +190,7 @@ class WaitingSearch {
   String get scene => '${stage.name}:$turn:$until:${framed.length}:${car?.lat}:${car?.lng}';
 
   String title({bool rtl = true}) => switch (stage) {
-        WaitingStage.turn when busy != null => rtl ? 'طلبك يرن عند كابتن يكمّل في رحلة قريبة منك' : 'Ringing a captain finishing a trip near you',
+        WaitingStage.turn when busy != null => rtl ? 'طلبك يرن عند كابتن يكمّل في مشوار قريب منك' : 'Ringing a captain finishing a trip near you',
         WaitingStage.turn => turn <= 1
             ? (rtl ? 'طلبك يرن عند أقرب كابتن' : 'Ringing the nearest captain')
             : (rtl ? 'طلبك يرن عند الكابتن اللي بعده' : 'Ringing the next captain'),
@@ -203,7 +203,7 @@ class WaitingSearch {
   /// «يوصلك في 4 دقايق · 1.2 كم»; empty when the distance is unknown.
   String subtitle({bool rtl = true}) {
     if (stage == WaitingStage.everyone) {
-      return rtl ? 'أول واحد يقبل ياخذ الرحلة' : 'The first to accept takes the ride';
+      return rtl ? 'أول واحد يقبل ياخذ المشوار' : 'The first to accept takes the ride';
     }
     if (stage == WaitingStage.choose) return '';
     final k = km;

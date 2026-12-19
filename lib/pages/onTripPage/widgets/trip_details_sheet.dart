@@ -76,7 +76,7 @@ class TripDetailsSheet extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   isRtl
-                      ? 'راجع نقطة لقاء السائق والوجهة قبل طلب الرحلة.'
+                      ? 'راجع نقطة لقاء السائق والوجهة قبل طلب المشوار.'
                       : 'Review the driver meeting point and destination before booking.',
                   textAlign: TextAlign.center,
                   style: TextStyle(

@@ -125,12 +125,12 @@ void main() {
       expect(far.line, 'سالم بعيد · 10 كم · حوالي 20 دقيقة');
       expect(far.note, isNull);
       final busy = FavCaptain.from(_khaled)!;
-      expect(busy.line, 'خالد في رحلة · باقي له حوالي 6 دقائق');
+      expect(busy.line, 'خالد في مشوار · باقي له حوالي 6 دقائق');
       expect(busy.note, 'يوصلك بعد حوالي 17 دقيقة · تقدر تطلبه، وهو يقرر');
       final hidden = FavCaptain.from({..._hidden, 'first_name': 'سرّي'})!;
       expect(hidden.name, 'كابتنك المفضل', reason: 'name_hidden wins even if a name came along');
       expect(favoritesMapLabel(hidden), '⭐', reason: 'the map: the star alone');
-      expect(favoritesMapLabel(busy), '⭐ خالد · في رحلة');
+      expect(favoritesMapLabel(busy), '⭐ خالد · في مشوار');
       expect(FavCaptain.from({'driver_id': 0}), isNull);
     });
 
@@ -138,10 +138,10 @@ void main() {
       List<FavCaptain> l(List<Map<String, dynamic>> m) => m.map(FavCaptain.from).whereType<FavCaptain>().toList();
       expect(favoritesChoiceSubtitle(l([_mohamed, _ali])), 'عندك زوز مفضلين متصلين قريب منك');
       expect(favoritesChoiceSubtitle(l([_salem, _ali])), 'سالم بعيد عليك، وعلي قريب');
-      expect(favoritesChoiceSubtitle(l([_mohamed, _khaled])), 'محمد فاضي، وخالد في رحلة');
-      expect(favoritesChoiceSubtitle(l([_salem, _khaled])), 'سالم بعيد عليك، وخالد في رحلة');
+      expect(favoritesChoiceSubtitle(l([_mohamed, _khaled])), 'محمد فاضي، وخالد في مشوار');
+      expect(favoritesChoiceSubtitle(l([_salem, _khaled])), 'سالم بعيد عليك، وخالد في مشوار');
       expect(favoritesChoiceSubtitle(l([_mohamed])), 'عندك سائق مفضل متصل قريب منك');
-      expect(favoritesChoiceSubtitle(l([_khaled])), 'خالد في رحلة توا');
+      expect(favoritesChoiceSubtitle(l([_khaled])), 'خالد في مشوار توا');
       expect(favoritesChoiceSubtitle(l([_mohamed, _ali, _khaled])), 'عندك 3 مفضلين، 2 منهم فاضيين');
     });
 
@@ -157,10 +157,10 @@ void main() {
       expect(favoritesMissedTitle(hidden), 'ما قبلش، بعتناه للأقرب');
       expect(favoritesMissedSubtitle(1.2), 'طلبك يرن عند أقرب كابتن · على بعد 1.2 كم');
       final busy = FavPick.from(_pick(14, 'خالد', 'accepted', busy: true))!;
-      expect(favoritesAcceptedTitle(busy), 'خالد قبل، يجيك بعد رحلته');
-      expect(favoritesRingingSubtitle([FavPick.from(_pick(14, 'خالد', 'ringing', busy: true))!]), 'في رحلة · لو قبل، يجيك بعد ما يكمّل رحلته');
+      expect(favoritesAcceptedTitle(busy), 'خالد قبل، يجيك بعد مشواره');
+      expect(favoritesRingingSubtitle([FavPick.from(_pick(14, 'خالد', 'ringing', busy: true))!]), 'في مشوار · لو قبل، يجيك بعد ما يكمّل مشواره');
       expect(favoriteNextDriverLines({'name': 'علي المصراتي', 'eta_minutes': 12, 'favorite': true}),
-          ['⭐ علي قبل، يجيك بعد رحلته', 'يكمّل رحلته ويوصلك في حوالي 12 دقيقة']);
+          ['⭐ علي قبل، يجيك بعد مشواره', 'يكمّل مشواره ويوصلك في حوالي 12 دقيقة']);
       expect(favoriteNextDriverLines({'name': 'علي', 'eta_minutes': 12, 'favorite': false}), isNull);
     });
 
@@ -243,16 +243,16 @@ void main() {
       final c = FavoritesFirstController('r2', loader: server.load, picker: server.pick);
       await t.pumpWidget(_sheet(c));
       await t.pump();
-      expect(find.text('سالم بعيد عليك، وخالد في رحلة'), findsOneWidget);
+      expect(find.text('سالم بعيد عليك، وخالد في مشوار'), findsOneWidget);
       expect(find.text('سالم بعيد · 10 كم · حوالي 20 دقيقة'), findsOneWidget);
-      expect(find.text('خالد في رحلة · باقي له حوالي 6 دقائق'), findsOneWidget);
+      expect(find.text('خالد في مشوار · باقي له حوالي 6 دقائق'), findsOneWidget);
       expect(find.text('يوصلك بعد حوالي 17 دقيقة · تقدر تطلبه، وهو يقرر'), findsOneWidget);
       final far = t.widget<Text>(find.text('سالم بعيد · 10 كم · حوالي 20 دقيقة'));
       expect(far.style!.color, const Color(0xffB45309));
       expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
 
       server.onPost = (ids) => {'sent': true, 'driver_ids': ids, 'seconds': 20, 'names': ['خالد']};
-      await t.tap(find.text('خالد في رحلة · باقي له حوالي 6 دقائق'));
+      await t.tap(find.text('خالد في مشوار · باقي له حوالي 6 دقائق'));
       await t.pump();
       await t.tap(find.text('ابعث للمحدد'));
       await t.pump();
@@ -260,7 +260,7 @@ void main() {
         [14]
       ]);
       expect(find.text('يرن عند خالد…'), findsOneWidget);
-      expect(find.text('في رحلة · لو قبل، يجيك بعد ما يكمّل رحلته'), findsOneWidget);
+      expect(find.text('في مشوار · لو قبل، يجيك بعد ما يكمّل مشواره'), findsOneWidget);
       // he took it as his next ride
       server.answers
         ..clear()
@@ -268,7 +268,7 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       await t.pump();
       expect(c.phase, FavPhase.accepted);
-      expect(find.text('خالد قبل، يجيك بعد رحلته'), findsOneWidget);
+      expect(find.text('خالد قبل، يجيك بعد مشواره'), findsOneWidget);
       final asked = server.gets;
       await t.pump(const Duration(seconds: 10));
       expect(server.gets, asked, reason: 'the favourites\' part is over: no more asking');
@@ -465,7 +465,7 @@ void main() {
       await t.pump();
       expect(find.byType(FavoriteCarMark), findsNWidgets(3), reason: 'the far one (10 km) is off the map');
       expect(find.text('محمد'), findsOneWidget, reason: 'his name over his car');
-      expect(find.text('خالد · في رحلة'), findsOneWidget);
+      expect(find.text('خالد · في مشوار'), findsOneWidget);
       expect(find.text('سالم'), findsNothing);
       await t.tap(find.text('محمد'));
       await t.pump();
@@ -505,7 +505,7 @@ void main() {
       expect(chosenFavoriteDriverIds, isEmpty, reason: 'the choice is made after booking where this is on');
       final busy = homeFavorites.value![1];
       expect(FavoriteStarPin.lines(homeFavorites.value![0]), ['⭐ محمد']);
-      expect(FavoriteStarPin.lines(busy), ['⭐ · في رحلة', 'باقي له حوالي 6 دقائق'], reason: 'the star alone: he hid his name');
+      expect(FavoriteStarPin.lines(busy), ['⭐ · في مشوار', 'باقي له حوالي 6 دقائق'], reason: 'the star alone: he hid his name');
       final anchor = FavoriteStarPin.anchorY(FavoriteStarPin.lines(busy));
       expect(anchor, inExclusiveRange(0.5, 1.0), reason: 'the car is in the ring under the label');
 

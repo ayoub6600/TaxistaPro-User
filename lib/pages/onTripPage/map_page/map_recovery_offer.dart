@@ -171,7 +171,7 @@ extension _MapRecoveryOffer on _MapsState {
                       Text(
                         languages[choosenLanguage]['text_recovery_card_body'] ??
                             (rtl
-                                ? 'وجدنا سائقًا متاحًا لرحلتك السابقة. هل ما زلت تحتاج الرحلة؟'
+                                ? 'وجدنا سائقًا متاحًا لمشوارك السابق. هل ما زلت تحتاج المشوار؟'
                                 : 'We found an available driver for your previous ride. Do you still need it?'),
                         style: GoogleFonts.cairo(fontSize: 12.5, color: hintColor),
                       ),
@@ -307,7 +307,7 @@ extension _MapRecoveryOffer on _MapsState {
                     ),
                     child: Text(
                       languages[choosenLanguage]['text_recovery_card_confirm'] ??
-                          (rtl ? 'نعم، أريد الرحلة' : 'Yes, I need the ride'),
+                          (rtl ? 'نعم، أريد المشوار' : 'Yes, I need the ride'),
                       style: GoogleFonts.cairo(color: Colors.white, fontWeight: FontWeight.w800),
                     ),
                   ),

@@ -131,7 +131,7 @@ class _IntercityTypePageState extends State<IntercityTypePage> {
           Text(tr('مستعجل؟ السيارة الكاملة تطلع توّا، والكباتن يبعثولك عروضهم', 'In a hurry? A whole car leaves now, and captains send you their offers'), textAlign: TextAlign.center, style: IcStyle.t(12, c: IcStyle.muted))
         else
           IcSteps(_seats
-              ? [tr('تختار الرحلة', 'Pick a trip'), tr('تحجز كرسيك', 'Book your seat'), tr('الكابتن يكلمك قبل الموعد', 'The captain calls you before')]
+              ? [tr('تختار السفرة', 'Pick a trip'), tr('تحجز كرسيك', 'Book your seat'), tr('الكابتن يكلمك قبل الموعد', 'The captain calls you before')]
               : [tr('تحدد سعرك', 'Set your price'), tr('الكباتن يبعثوا عروضهم', 'Captains send offers'), tr('تختار الكابتن', 'Pick your captain')]),
         const SizedBox(height: 11),
         DecoratedBox(
@@ -171,13 +171,13 @@ class _IntercityTypePageState extends State<IntercityTypePage> {
           selected: _seats,
           warm: true,
           icon: Icons.event_seat_outlined,
-          title: tr('كرسي في رحلة', 'A seat on a trip'),
+          title: tr('كرسي في سفرة', 'A seat on a trip'),
           subtitle: tr('تدفع كرسيك بس، مع ركاب آخرين', 'You pay only your seat, with other riders'),
           price: seatFrom,
           tags: [
             tr('أرخص', 'Cheaper'),
-            tr('رحلات بمواعيد محددة', 'Trips at set times'),
-            if (trips.isNotEmpty) tr('${trips.length} ${trips.length == 1 || trips.length > 10 ? 'رحلة متاحة' : 'رحلات متاحة'}', '${trips.length} ${trips.length == 1 ? 'trip available' : 'trips available'}'),
+            tr('سفرات بمواعيد محددة', 'Trips at set times'),
+            if (trips.isNotEmpty) tr('${trips.length} ${trips.length == 1 || trips.length > 10 ? 'سفرة متاحة' : 'سفرات متاحة'}', '${trips.length} ${trips.length == 1 ? 'trip available' : 'trips available'}'),
           ],
           onTap: () => setState(() => _seats = true),
           child: noTrip ? IcNoTripNotice(city: city) : null,
