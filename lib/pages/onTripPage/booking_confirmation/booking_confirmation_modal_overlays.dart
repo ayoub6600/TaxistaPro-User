@@ -170,6 +170,9 @@ mixin _BookingConfirmationModalOverlays
                 });
               },
               onConfirmCancellation: _confirmCancellation,
+              free: userRequestData['accepted_at'] == null,
+              captainLine: _cancelCaptainLine(),
+              rideId: userRequestData['id']?.toString(),
             )
           : Container(),
       (_dateTimePicker)
@@ -494,5 +497,16 @@ mixin _BookingConfirmationModalOverlays
       buildDropMarkerSnapshots(media),
       buildDistanceMarkerSnapshot(media)
     ];
+  }
+
+  /// «الكابتن خالد جاي ليك» on the cancel sheet once a captain accepted
+  String? _cancelCaptainLine() {
+    if (userRequestData['accepted_at'] == null) return null;
+    final d = userRequestData['driverDetail'];
+    final name = d is Map && d['data'] is Map ? '${d['data']['name'] ?? ''}'.trim().split(' ').first : '';
+    if (name.isEmpty) return null;
+    final rtl = languageDirection == 'rtl';
+    if (userRequestData['is_driver_arrived'] == 1) return rtl ? 'الكابتن $name وصل ويستنى فيك' : 'Captain $name arrived and is waiting';
+    return rtl ? 'الكابتن $name جاي ليك' : 'Captain $name is on the way';
   }
 }
