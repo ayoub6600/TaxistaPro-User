@@ -29,7 +29,9 @@ Future<bool> openNotice(BuildContext context, NoticeTarget t) async {
     case NoticeDest.none:
       return false;
     case NoticeDest.adminChat:
-      SupportChatLink.open({'push_type': SupportChatLink.chatPush, ...t.data});
+      // his own line: the conversation always opens (on that message when the line names it); the chat_id check is for
+      // a push that may belong to another account signed in on this phone
+      SupportChatLink.open({'push_type': SupportChatLink.chatPush, ...t.data}..remove('chat_id'));
       return true;
     case NoticeDest.wallet:
       push(const WalletPage());
