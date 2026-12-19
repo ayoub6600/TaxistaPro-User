@@ -8,6 +8,8 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../jibli/jibli_order_page.dart';
 import '../navigation/guarded_navigation.dart';
+import '../pages/onTripPage/place_on_map.dart';
+import '../pages/onTripPage/trip_place.dart';
 import 'voice_apps.dart';
 import 'voice_assistant_api.dart';
 import 'voice_blind.dart';
@@ -58,6 +60,12 @@ class VoiceAssistantPage extends StatefulWidget {
 
   /// «جيب لي» by voice: the order placed by the talk opens on its own page, the talk closes (tests replace it)
   static void Function(BuildContext context, int orderId) openJibli = (context, id) => unawaited(JibliOrderPage.open(context, id, fresh: true));
+
+  /// «حدّد مكان الحوش» during «جيب لي» (owner 2026-12-19): the app's own place picker on the map (null: he went back)
+  static Future<VoiceFound?> Function(BuildContext context, LatLng center) pickPlace = (context, center) async {
+    final p = await placeOnMap(context, center: center, role: TripPointRole.destination);
+    return p == null ? null : VoiceFound(name: '', address: p.address, lat: p.lat, lng: p.lng);
+  };
 
   @override
   State<VoiceAssistantPage> createState() => _VoiceAssistantPageState();
@@ -586,6 +594,11 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
           ]),
           const SizedBox(height: 14),
         ],
+        // «جيب لي»: the place set on the app's map (his home not saved yet, or «مكان ثاني» for where it comes)
+        if (_pinLabel(s) case final String pin) ...[
+          _wideButton(pin, key: ValueKey('voice-jibli-pin-${s.stage}'), filled: true, onTap: () => unawaited(_pin(s))),
+          const SizedBox(height: 14),
+        ],
         // «جيب لي» by voice: one tap answers the question, the same words as saying it
         if (_jibliButtons(s) case (final String yes, final String yesWords, final String no, final String noWords)) ...[
           Row(children: [
@@ -657,10 +670,30 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
     );
   }
 
+  /// the map button for «جيب لي», or null
+  static String? _pinLabel(VoiceSession s) {
+    if (s.jibli == null || s.busy || s.phase == VoicePhase.failed) return null;
+    return switch (s.stage) {
+      'jibli_pin' => s.jibli!.pin == 'work' ? 'حدّد مكان الخدمة 📍' : 'حدّد مكان الحوش 📍',
+      'jibli_drop_where' => 'حدّد على الخريطة 📍',
+      _ => null,
+    };
+  }
+
+  /// the app's map opens where he is (or the city), the point goes to the talk
+  Future<void> _pin(VoiceSession s) async {
+    final place = await VoiceAssistantPage.pickPlace(context, s.jibli?.sure != null ? LatLng(s.jibli!.sure!.lat, s.jibli!.sure!.lng) : (widget.here ?? widget.near));
+    if (!mounted || place == null) return;
+    await s.pinPlace(place);
+  }
+
   /// (first label, its words, second label, its words) for the «جيب لي» question on screen, or null
   static (String, String, String, String)? _jibliButtons(VoiceSession s) {
     if (s.jibli == null || s.busy || s.phase == VoicePhase.failed) return null;
     return switch (s.stage) {
+      'jibli_sure' => ('ايوا، هنا ✅', 'ايوا', 'لا، مكان ثاني', 'لا'),
+      'jibli_which' when (s.jibli!.which?.length ?? 0) == 1 => ('ايوا، هذا ✅', 'ايوا', 'لا', 'لا'),
+      'jibli_which' => ('لا، ولا واحد', 'لا', '', ''),
       'jibli_confirm' => ('نأكدوا ✅', 'نأكدوا', 'لا، نبدّل', 'لا'),
       'jibli_pay' => ('من المحفظة', 'من المحفظة', 'كاش للكابتن', 'كاش'),
       'jibli_pay_cash' => ('ايوا، كاش', 'كاش', 'لا', 'لا'),

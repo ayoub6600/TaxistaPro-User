@@ -43,11 +43,12 @@ Map<String, dynamic> _jibli(String step, {List<Map<String, dynamic>> kinds = con
       'currency': 'LYD',
     };
 
-Map<String, dynamic> _reply(String stage, String say, {Map<String, dynamic>? jibli}) => {
+Map<String, dynamic> _reply(String stage, String say, {Map<String, dynamic>? jibli, List<String> parts = const []}) => {
       'session': 's-1',
       'stage': stage,
       'say': say,
       'audio': null,
+      'parts': parts,
       'order': {'service': 'taxi', 'from': null, 'to': null, 'stops': []},
       'find': null,
       'left': 30,
@@ -70,6 +71,33 @@ final _confirm = _reply('jibli_confirm', 'من ماركت النصر: زوز ح�
     jibli: _jibli('confirm', store: _market, basket: [
       {'id': 31, 'name': 'حليب النسيم 1 لتر', 'qty': 2, 'price': 4.5, 'total': 9, 'free': false},
     ], goods: 9, drop: {'name': 'مكانك', 'address': 'شارع طرابلس', 'lat': 32.37, 'lng': 15.09, 'kind': 'here'}, pay: 'cash'));
+final _tuna = {'id': 33, 'name': 'تن علبة', 'category': 'معلبات', 'price': '3.50', 'photo': 'https://x.test/tuna.jpg'};
+final _which = _reply('jibli_which', 'تقصد «تن علبة»؟', jibli: {..._jibli('which', store: _market), 'which': {'type': 'item', 'items': [_tuna], 'stores': []}});
+final _whichTwo = _reply('jibli_which', 'تقصد أنهي واحد: «تن علبة»، ولا «تين مجفف»؟', jibli: {
+  ..._jibli('which', store: _market),
+  'which': {
+    'type': 'item',
+    'items': [
+      _tuna,
+      {'id': 34, 'name': 'تين مجفف', 'category': 'فواكه', 'price': '7.00'}
+    ],
+    'stores': []
+  }
+});
+final _sure = _reply('jibli_sure', 'مكانك: شارع طرابلس. تقصد هنا صح؟', jibli: {
+  ..._jibli('sure', store: _market, basket: [
+    {'id': 31, 'name': 'حليب النسيم 1 لتر', 'qty': 2, 'price': 4.5, 'total': 9, 'free': false},
+  ], goods: 9),
+  'sure': {'name': 'مكانك', 'address': 'شارع طرابلس', 'lat': 32.3705, 'lng': 15.0905, 'kind': 'here'},
+});
+final _pin = _reply('jibli_pin', 'ما عنديش حوشك محفوظ. حدّد مكان الحوش على الخريطة، ونحفظوه لك.',
+    jibli: {..._jibli('pin', store: _market, goods: 9), 'pin': 'home'});
+final _pay = _reply('jibli_pay', 'حفظتهولك. تدفع من المحفظة ولا كاش للكابتن؟',
+    jibli: _jibli('pay', store: _market, goods: 9, drop: {'name': 'حوشك', 'address': 'حي الزروق', 'lat': 32.36, 'lng': 15.12, 'kind': 'home'}));
+final _confirmRoute = _reply('jibli_confirm', _confirm['say'] as String, jibli: {
+  ..._confirm['jibli'] as Map<String, dynamic>,
+  'from': {'name': 'ماركت النصر', 'address': 'ميدان النصر', 'lat': 32.371, 'lng': 15.091, 'kind': 'store'},
+});
 final _placed = _reply('jibli_placed', 'تمام! راهم يجيبولك طلبك لمكانك.', jibli: _jibli('placed', store: _market, goods: 9, order: 55));
 
 Future<void> _settle() async {
@@ -94,6 +122,15 @@ void main() {
     expect(VoiceJibliView.parse(_kinds['jibli'])!.kinds.map((k) => k.key), ['food', 'pharmacy']);
     expect(VoiceJibliView.parse(null), isNull);
     expect(VoiceReply.parse(_hello)!.jibli, isNull, reason: 'a ride talk has no basket');
+    expect([v.dropAt!.lat, v.total], [32.37, 17], reason: 'the totals: the goods and the delivery');
+    expect(v.which, isNull);
+
+    final w = VoiceJibliView.parse(_whichTwo['jibli'])!;
+    expect([w.which!.type, w.which!.length, w.which!.items.first.name, w.which!.items.first.price], ['item', 2, 'تن علبة', 3.5]);
+    final sure = VoiceJibliView.parse(_sure['jibli'])!;
+    expect([sure.sure!.address, sure.sure!.lat, sure.sureKind], ['شارع طرابلس', 32.3705, 'here']);
+    expect(VoiceJibliView.parse(_pin['jibli'])!.pin, 'home');
+    expect(VoiceJibliView.parse(_confirmRoute['jibli'])!.from!.name, 'ماركت النصر');
   });
 
   group('the talk', () {
@@ -165,6 +202,42 @@ void main() {
       expect(opened, [55]);
       expect(session.phase, VoicePhase.done);
       expect(server.sent.map((r) => r.url.path.split('/').last), everyElement(anyOf('hello', 'turn')), reason: 'the server places the order itself: no confirm call');
+    });
+
+    test('a reply said in recorded pieces plays them one after the other', () async {
+      server.answers.addAll([_hello, _reply('jibli_more', 'زدتلك رز. السلة تقريبًا 34 د.ل. تزيد حاجة؟', jibli: _more['jibli'] as Map<String, dynamic>,
+          parts: ['https://x.test/voice-line/a.mp3', 'https://x.test/voice-line/b.mp3', 'https://x.test/voice-line/c.mp3'])]);
+      unawaited(session.start(fast: false));
+      await _settle();
+      mouth.finish();
+      await _settle();
+      mouth.played.clear();
+      ears.hear('زيد رز');
+      await _settle();
+      expect(mouth.played, ['https://x.test/voice-line/a.mp3']);
+      mouth.finish();
+      await _settle();
+      mouth.finish();
+      await _settle();
+      expect(mouth.played, ['https://x.test/voice-line/a.mp3', 'https://x.test/voice-line/b.mp3', 'https://x.test/voice-line/c.mp3']);
+    });
+
+    test('the point set on the map goes to the talk, never as a sentence', () async {
+      server.answers.addAll([_hello, _pin]);
+      unawaited(session.start(fast: false));
+      await _settle();
+      mouth.finish();
+      await _settle();
+      ears.hear('للحوش');
+      await _settle();
+      expect(session.jibli!.pin, 'home');
+      server.answers.add(_pay);
+      unawaited(session.pinPlace(const VoiceFound(name: '', address: 'حي الزروق', lat: 32.36, lng: 15.12)));
+      await _settle();
+      expect(server.body(2)['place'], {'lat': 32.36, 'lng': 15.12, 'address': 'حي الزروق'});
+      expect(server.body(2)['jibli'], true);
+      expect(server.body(2).containsKey('text'), isFalse);
+      expect(session.stage, 'jibli_pay');
     });
 
     test('a tap with no basket open sends nothing', () async {
@@ -255,6 +328,62 @@ void main() {
       expect(server.body(5)['text'], 'نأكدوا');
       expect(opened, [55]);
       expect(find.text('نفتحولك الطلب…'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('«تقصد هذا؟» shows the card, the place is on the map, a home is pinned, and the order is store → place', (tester) async {
+      Future<VoiceFound?> Function(BuildContext, LatLng) keepPick = VoiceAssistantPage.pickPlace;
+      final asked = <LatLng>[];
+      VoiceAssistantPage.pickPlace = (_, at) async {
+        asked.add(at);
+        return const VoiceFound(name: '', address: 'حي الزروق', lat: 32.36, lng: 15.12);
+      };
+      addTearDown(() => VoiceAssistantPage.pickPlace = keepPick);
+      server.answers.addAll([_hello, _which]);
+      await open(tester);
+      await step(tester);
+      mouth.finish();
+      await step(tester);
+
+      ears.hear('نبي طن');
+      await step(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('تقصد هذا؟'), findsOneWidget);
+      expect(find.bySemanticsLabel('تن علبة، ${Jb.money(3.5)}'), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-jibli-item-31')), findsNothing, reason: 'only the question\'s card while he is asked');
+      expect(find.text('ايوا، هذا ✅'), findsOneWidget);
+
+      server.answers.add(_sure);
+      await tester.tap(find.byKey(const ValueKey('voice-jibli-which-item-33')));
+      await step(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(server.body(2)['pick'], {'type': 'item', 'id': 33});
+      expect(find.byKey(const ValueKey('voice-jibli-sure-map')), findsOneWidget);
+      expect(find.text('شارع طرابلس'), findsOneWidget);
+      expect(find.text('ايوا، هنا ✅'), findsOneWidget);
+      expect(find.text('لا، مكان ثاني'), findsOneWidget);
+
+      server.answers.add(_pin);
+      await tester.tap(find.byKey(const ValueKey('voice-jibli-no-jibli_sure')));
+      await step(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(server.body(3)['text'], 'لا');
+      expect(find.text('حدّد مكان الحوش 📍'), findsOneWidget);
+
+      server.answers.add(_pay);
+      await tester.tap(find.byKey(const ValueKey('voice-jibli-pin-jibli_pin')));
+      await step(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(asked, [_here]);
+      expect(server.body(4)['place'], {'lat': 32.36, 'lng': 15.12, 'address': 'حي الزروق'});
+
+      server.answers.add(_confirmRoute);
+      await tester.tap(find.byKey(const ValueKey('voice-jibli-no-jibli_pay')));
+      await step(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('voice-jibli-route-map')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-jibli-total')), findsOneWidget);
+      expect(find.text(Jb.money(17)), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   });

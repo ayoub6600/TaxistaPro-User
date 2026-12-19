@@ -263,6 +263,17 @@ class VoiceAssistantApi {
   Future<VoiceAnswer> pick(String session, String type, int id, LatLng? at) =>
       _post('turn', {'session': session, 'pick': {'type': type, 'id': id}, 'auto': true, 'apps': true, 'jibli': true, ..._at(at)});
 
+  /// the point he set on the map for «جيب لي» (owner 2026-12-19): his home not saved yet (the server keeps it as his saved
+  /// Home), or where it comes; never counted as a sentence
+  Future<VoiceAnswer> place(String session, VoiceFound place, LatLng? at) => _post('turn', {
+        'session': session,
+        'place': {'lat': place.lat, 'lng': place.lng, 'address': place.address, if (place.name.isNotEmpty) 'name': place.name},
+        'auto': true,
+        'apps': true,
+        'jibli': true,
+        ..._at(at),
+      });
+
   /// the place the phone found for the server's «find» ([place] null: nothing found)
   Future<VoiceAnswer> found(String session, String query, VoiceFound? place, LatLng? at) => _post('turn', {
         'session': session,

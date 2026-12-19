@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../jibli/jibli_models.dart';
 import '../jibli/jibli_ui.dart';
+import 'voice_assistant_api.dart';
+import 'voice_route_map.dart';
 
 /// «جيب لي» by voice (owner 2026-12-19): what the server says the screen shows while the assistant fills a basket —
 /// the kinds of stores, the stores of a kind, the store's items, the basket and its total, then the drop and the money.
-/// Every card can be tapped as well as said; a tap goes back to the talk as a «pick».
+/// Every card can be tapped as well as said; a tap goes back to the talk as a «pick». Since 2026-12-19: «تقصد هذا؟» with
+/// the cards of what he may have meant, the place it comes to on a small map («تقصد هنا صح؟»), and before the yes the
+/// store → his place on the map with the totals.
 class VoiceJibliView {
   const VoiceJibliView({
     this.step = '',
@@ -25,6 +29,12 @@ class VoiceJibliView {
     this.toPay,
     this.orderId,
     this.currency = 'LYD',
+    this.sure,
+    this.sureKind = '',
+    this.pin,
+    this.which,
+    this.from,
+    this.dropAt,
   });
 
   /// the talk's step without «jibli_»: kind | store | items | more | free | place | drop | pay | confirm | placed …
@@ -48,10 +58,27 @@ class VoiceJibliView {
   final int? orderId;
   final String currency;
 
+  /// «تقصد هنا صح؟»: the place on the small map (here | home | work | place)
+  final VoicePlace? sure;
+  final String sureKind;
+
+  /// home | work: not saved yet, «حدّد مكان الحوش» opens the map to set it
+  final String? pin;
+
+  /// «تقصد هذا؟»: the cards of what he may have meant
+  final VoiceJibliWhich? which;
+
+  /// where the captain buys (the store's door, or the place he named) and where it comes: the from → to card
+  final VoicePlace? from, dropAt;
+
+  /// what he pays, about: the server's own sum, else the goods and the delivery
+  num? get total => toPay ?? (fare == null ? null : goods + fare!);
+
   static VoiceJibliView? parse(Object? v) {
     if (v is! Map) return null;
     final quote = jbMap(v['quote']);
     final drop = jbMap(v['drop']);
+    final sure = jbMap(v['sure']);
     return VoiceJibliView(
       step: jbStr(v['step']),
       kinds: [for (final k in jbMaps(v['kinds'])) VoiceJibliKind.of(k)],
@@ -70,7 +97,35 @@ class VoiceJibliView {
       toPay: jbNum(quote['to_pay']),
       orderId: jbInt(v['order_id']),
       currency: jbStr(v['currency']).isEmpty ? 'LYD' : jbStr(v['currency']),
+      sure: VoicePlace.parse(v['sure']),
+      sureKind: jbStr(sure['kind']),
+      pin: jbStr(v['pin']).isEmpty ? null : jbStr(v['pin']),
+      which: VoiceJibliWhich.parse(v['which']),
+      from: VoicePlace.parse(v['from']),
+      dropAt: VoicePlace.parse(v['drop']),
     );
+  }
+}
+
+/// «تقصد هذا؟» (owner 2026-12-19): up to three items (or stores) the words sound like, in the order of «الأول», «الثاني»
+class VoiceJibliWhich {
+  const VoiceJibliWhich({required this.type, this.items = const [], this.stores = const []});
+
+  /// item | store
+  final String type;
+  final List<JibliProduct> items;
+  final List<JibliStore> stores;
+
+  int get length => type == 'store' ? stores.length : items.length;
+
+  static VoiceJibliWhich? parse(Object? v) {
+    if (v is! Map) return null;
+    final w = VoiceJibliWhich(
+      type: jbStr(v['type']) == 'store' ? 'store' : 'item',
+      items: [for (final i in jbMaps(v['items'])) JibliProduct.of(i)],
+      stores: [for (final s in jbMaps(v['stores'])) JibliStore.of(s)],
+    );
+    return w.length == 0 ? null : w;
   }
 }
 
@@ -120,11 +175,16 @@ class VoiceJibliPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = view;
+    final asking = v.which != null;
+    final route = v.step == 'confirm' && v.from != null && v.dropAt != null;
     final parts = <Widget>[
-      if (v.kinds.isNotEmpty) _kinds(v),
-      if (v.stores.isNotEmpty) _stores(v),
-      if (v.store != null || v.mode == 'near') _storeHead(v),
-      if (v.items.isNotEmpty && v.orderId == null) _items(v),
+      if (asking) _which(v),
+      if (v.sure != null) _sure(v),
+      if (route) _route(v),
+      if (v.kinds.isNotEmpty && !asking) _kinds(v),
+      if (v.stores.isNotEmpty && !asking) _stores(v),
+      if ((v.store != null || v.mode == 'near') && !route) _storeHead(v),
+      if (v.items.isNotEmpty && v.orderId == null && !asking && v.sure == null && !route) _items(v),
       if (v.basket.isNotEmpty) _basket(v),
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
@@ -212,6 +272,76 @@ class VoiceJibliPanel extends StatelessWidget {
         ],
       ]);
 
+  /// «تقصد هذا؟»: each card with its photo, name and price (a store: its kind and distance); a tap picks it
+  Widget _which(VoiceJibliView v) {
+    final w = v.which!;
+    final many = w.length > 1;
+    Widget row(int i, String label, String key, Widget photo, String name, String sub, VoidCallback onTap) => _tap(
+          key: ValueKey(key),
+          label: label,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: i == 0 ? Jb.blue : Jb.line, width: i == 0 ? 1.5 : 1)),
+            child: Row(children: [
+              if (many) ...[
+                CircleAvatar(radius: 13, backgroundColor: Jb.blue, child: Text('${i + 1}', style: Jb.t(13, w: FontWeight.w900, c: Colors.white, h: 1))),
+                const SizedBox(width: 10),
+              ],
+              photo,
+              const SizedBox(width: 10),
+              Expanded(child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Jb.t(15, w: FontWeight.w800, c: Jb.navy, h: 1.25))),
+              if (sub.isNotEmpty) ...[const SizedBox(width: 8), Text(sub, maxLines: 1, style: Jb.t(14, w: FontWeight.w900, c: Jb.blue))],
+            ]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(many ? 'تقصد أنهي واحد؟ قول «الأول» ولا «الثاني»، ولا اضغط عليه' : 'تقصد هذا؟'),
+      for (var i = 0; i < w.length; i++) ...[
+        if (i > 0) const SizedBox(height: 8),
+        if (w.type == 'store')
+          row(i, '${many ? '${i + 1}. ' : ''}${w.stores[i].name}', 'voice-jibli-which-store-${w.stores[i].id}',
+              JbPhoto(url: w.stores[i].photo, size: 48, emoji: Jb.kindEmoji(w.stores[i].kind), background: Jb.kindColor(w.stores[i].kind)),
+              w.stores[i].name, w.stores[i].km == null ? '' : '${w.stores[i].km} كم', () => onPick('store', w.stores[i].id))
+        else
+          row(i, '${many ? '${i + 1}. ' : ''}${w.items[i].name}، ${Jb.money(w.items[i].price, v.currency)}', 'voice-jibli-which-item-${w.items[i].id}',
+              JbPhoto(url: w.items[i].photo, size: 48, radius: 12, emoji: '🛍'), w.items[i].name, Jb.money(w.items[i].price, v.currency),
+              () => onPick('item', w.items[i].id)),
+      ],
+    ]);
+  }
+
+  /// «تقصد هنا صح؟»: the place on a small still map, its name and address under it
+  Widget _sure(VoiceJibliView v) {
+    final p = v.sure!;
+    final (emoji, what) = switch (v.sureKind) { 'here' => ('📍', 'مكانك'), 'home' => ('🏠', 'حوشك'), 'work' => ('💼', 'خدمتك'), _ => ('📍', p.name) };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title('توصلك هنا'),
+      VoiceRouteMap(key: const ValueKey('voice-jibli-sure-map'), order: VoiceOrder(to: p), height: 150),
+      const SizedBox(height: 8),
+      _placeLine(emoji, what, p.address == what ? '' : p.address),
+    ]);
+  }
+
+  /// before the yes: from the store to his place, on the map
+  Widget _route(VoiceJibliView v) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        VoiceRouteMap(key: const ValueKey('voice-jibli-route-map'), order: VoiceOrder(from: v.from, to: v.dropAt), height: 150),
+        const SizedBox(height: 8),
+        _placeLine('🛍', 'من', v.from!.name),
+        const SizedBox(height: 4),
+        _placeLine('📍', 'لين', v.drop.isEmpty ? v.dropAt!.text : v.drop),
+      ]);
+
+  Widget _placeLine(String emoji, String what, String detail) => Row(children: [
+        Text(emoji, style: const TextStyle(fontSize: 16, fontFamilyFallback: Jb.emojiFonts)),
+        const SizedBox(width: 6),
+        Text(what, style: Jb.t(14, w: FontWeight.w900, c: Jb.navy)),
+        if (detail.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Expanded(child: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(13, w: FontWeight.w600, c: Jb.sub))),
+        ],
+      ]);
+
   Widget _storeHead(VoiceJibliView v) {
     final s = v.store;
     final name = s?.name ?? (v.point.isEmpty ? 'محل قريب' : 'محل قريب من ${v.point}');
@@ -278,6 +408,14 @@ class VoiceJibliPanel extends StatelessWidget {
             if (v.fare != null) _kv('التوصيل', Jb.money(v.fare!, v.currency)),
             if (v.drop.isNotEmpty) _kv('توصلك', v.drop),
             if (v.pay != null) _kv('الدفع', v.pay == 'cash' ? 'كاش للكابتن' : 'من المحفظة'),
+            if (v.step == 'confirm' && v.total != null) ...[
+              const SizedBox(height: 4),
+              Row(key: const ValueKey('voice-jibli-total'), children: [
+                Text('المجموع تقريبًا', style: Jb.t(14.5, w: FontWeight.w900, c: Jb.navy)),
+                const Spacer(),
+                Text(Jb.money(v.total!, v.currency), style: Jb.t(15.5, w: FontWeight.w900, c: Jb.blue)),
+              ]),
+            ],
           ],
         ]),
       );

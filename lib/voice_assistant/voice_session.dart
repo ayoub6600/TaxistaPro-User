@@ -798,7 +798,13 @@ class VoiceSession extends ChangeNotifier {
   }
 
   /// a tap on a «جيب لي» card: the same as saying it
-  Future<void> pick(String type, int id) async {
+  Future<void> pick(String type, int id) => _jibliTap((session) => api.pick(session, type, id, here()));
+
+  /// «حدّد مكان الحوش» / «حدّده على الخريطة»: the point he set on the app's map (owner 2026-12-19)
+  Future<void> pinPlace(VoiceFound place) => _jibliTap((session) => api.place(session, place, here()));
+
+  /// a tap during «جيب لي»: the talk goes on from the server's answer, nothing is heard or said meanwhile
+  Future<void> _jibliTap(Future<VoiceAnswer> Function(String session) send) async {
     final session = _session;
     if (jibli == null || session == null || busy || closed) return;
     final run = ++_run;
@@ -808,7 +814,7 @@ class VoiceSession extends ChangeNotifier {
     _show(VoicePhase.thinking);
     await Future.wait([ears.cancel(), mouth.stop()]);
     if (_stale(run)) return;
-    final answer = await api.pick(session, type, id, here());
+    final answer = await send(session);
     if (_stale(run)) return;
     await _take(answer, run);
   }
