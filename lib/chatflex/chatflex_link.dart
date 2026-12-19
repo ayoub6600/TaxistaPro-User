@@ -210,7 +210,7 @@ class _ChatFlexLinkPageState extends State<ChatFlexLinkPage> {
                       const Icon(Icons.check_circle_rounded, color: CommunityLook.good),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text('نرجعوك توّا لشات فلكس. اطلب رحلتك من المحادثة وأكّدها هناك.',
+                        child: Text('نرجعوك توّا لشات فلكس. اطلب مشوارك من المحادثة وأكّده هناك.',
                             style: p.text(14, color: CommunityLook.good, weight: FontWeight.w600, height: 1.6)),
                       ),
                     ]),
@@ -223,7 +223,7 @@ class _ChatFlexLinkPageState extends State<ChatFlexLinkPage> {
                     child: Column(children: [
                       _want(p, Icons.person_rounded, 'يشوف اسمك'),
                       _want(p, Icons.search_rounded, 'يدوّر في تاكسيستا (الخدمات والأسعار)'),
-                      _want(p, Icons.local_taxi_rounded, 'يدير رحلات انت تأكدها في شات فلكس', last: true),
+                      _want(p, Icons.local_taxi_rounded, 'يدير مشاوير انت تأكدها في شات فلكس', last: true),
                     ]),
                   ),
                 ],
@@ -266,7 +266,7 @@ class _ChatFlexLinkPageState extends State<ChatFlexLinkPage> {
               ]),
             ),
             const SizedBox(height: 14),
-            Text('ما فيش رحلة تنحجز من غير ما تضغط «تأكيد» في شات فلكس. الدفع كاش للكابتن زي العادة. '
+            Text('ما فيش مشوار ينحجز من غير ما تضغط «تأكيد» في شات فلكس. الدفع كاش للكابتن زي العادة. '
                 'تقدر تفك الربط في أي وقت من «التطبيقات المربوطة».',
                 textAlign: TextAlign.center, style: p.text(12.5, color: p.sub, height: 1.8)),
           ]),
@@ -334,7 +334,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
         child: AlertDialog(
           backgroundColor: p.surface,
           title: Text('نفكّوا الربط مع ${app['title'] ?? 'شات فلكس'}؟', style: p.text(17, weight: FontWeight.w800)),
-          content: Text('ما يقدرش يحجزلك رحلات بعدها. تقدر تربط من جديد من شات فلكس.', style: p.text(14, color: p.sub, height: 1.6)),
+          content: Text('ما يقدرش يحجزلك مشاوير بعدها. تقدر تربط من جديد من شات فلكس.', style: p.text(14, color: p.sub, height: 1.6)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text('خليه', style: p.text(15, color: p.sub))),
             TextButton(
@@ -366,7 +366,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: p.background,
-        appBar: communityAppBar(context, 'التطبيقات المربوطة', subtitle: 'تطبيقات تقدر تحجزلك رحلات تاكسيستا بعد تأكيدك'),
+        appBar: communityAppBar(context, 'التطبيقات المربوطة', subtitle: 'تطبيقات تقدر تحجزلك مشاوير تاكسيستا بعد تأكيدك'),
         body: !_loaded
             ? const SkeletonList(count: 3, itemHeight: 76)
             : RefreshIndicator(
@@ -381,7 +381,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                         const SizedBox(height: 14),
                         Text('ما عندكش تطبيقات مربوطة', style: p.text(17, weight: FontWeight.w800)),
                         const SizedBox(height: 6),
-                        Text('تقدر تربط تاكسيستا من شات فلكس، وتطلب رحلتك من المحادثة.',
+                        Text('تقدر تربط تاكسيستا من شات فلكس، وتطلب مشوارك من المحادثة.',
                             textAlign: TextAlign.center, style: p.text(13.5, color: p.sub, height: 1.7)),
                       ]),
                     ),

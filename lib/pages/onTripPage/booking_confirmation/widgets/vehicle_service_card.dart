@@ -240,7 +240,7 @@ class VehicleServiceCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     isArabic
-                        ? 'هدية أول رحلة حتى ${service['signup_bonus_amount']} دينار'
+                        ? 'هدية أول مشوار حتى ${service['signup_bonus_amount']} دينار'
                         : 'First ride gift up to ${service['signup_bonus_amount']} LYD',
                     maxLines: 1,
                     style: TextStyle(
@@ -274,7 +274,7 @@ class VehicleServiceCard extends StatelessWidget {
                           ? service['discounted_totel']?.toString()
                           : null,
               giftDiscount: giftOnFare ? _formatFare(gift!.amount) : service['automatic_gift_discount']?.toString(),
-              giftLabel: giftOnFare ? (isArabic ? '🎁 هدية اليوم' : 'Today\'s gift') : (isArabic ? 'هدية أول رحلة' : 'First ride gift'),
+              giftLabel: giftOnFare ? (isArabic ? '🎁 هدية اليوم' : 'Today\'s gift') : (isArabic ? 'هدية أول مشوار' : 'First ride gift'),
             ),
             ]),
         ]),

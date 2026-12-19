@@ -302,7 +302,7 @@ class _IntercityFarePageState extends State<IntercityFarePage> {
           const SizedBox(height: 8),
         ],
         Row(children: [
-          Expanded(child: Text(_round ? tr('أجرة الذهاب والرجوع', 'Round-trip fare') : tr('أجرة رحلتك', 'Your fare'), style: IcStyle.t(17, w: FontWeight.w900))),
+          Expanded(child: Text(_round ? tr('أجرة الذهاب والرجوع', 'Round-trip fare') : tr('أجرة سفرتك', 'Your fare'), style: IcStyle.t(17, w: FontWeight.w900))),
           Text(tr('المقترحة LYD ${IcStyle.money(_suggested)}', 'Suggested LYD ${IcStyle.money(_suggested)}'), style: IcStyle.t(13, w: FontWeight.w800, c: IcStyle.blue)),
         ]),
         const SizedBox(height: 6),

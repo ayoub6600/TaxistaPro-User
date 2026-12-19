@@ -77,7 +77,7 @@ class CampaignPage extends StatelessWidget {
                   ),
                   Column(mainAxisSize: MainAxisSize.min, children: [
                     Text('$done', style: p.text(48, weight: FontWeight.w900, height: 1.1)),
-                    Text('من $target رحلة', style: p.text(13, color: p.sub)),
+                    Text('من $target مشوار', style: p.text(13, color: p.sub)),
                   ]),
                 ]),
               ),
@@ -85,7 +85,7 @@ class CampaignPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Center(
-            child: Text(earned ? 'استحققت المكافأة!' : 'باقي $left رحلة على مكافأتك',
+            child: Text(earned ? 'استحققت المكافأة!' : 'باقي $left مشوار على مكافأتك',
                 style: p.text(19, weight: FontWeight.w800)),
           ),
           Padding(
@@ -93,7 +93,7 @@ class CampaignPage extends StatelessWidget {
             child: Text(
               earned
                   ? (pending != '0.00' ? '$pending د.ل في الطريق إليك بعد مهلة التسوية.' : 'مكافأة هذه الحملة وصلتك.')
-                  : 'كل رحلة مكتملة تُحسب، والملغاة ما تُحسبش.',
+                  : 'كل مشوار مكتمل يُحسب، والملغي ما يُحسبش.',
               textAlign: TextAlign.center,
               style: p.text(12.5, color: p.sub),
             ),
@@ -102,7 +102,7 @@ class CampaignPage extends StatelessWidget {
             _side(CommunityCard(
               title: 'معالم التقدم',
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('للتحفيز فقط، المكافأة عند $target رحلة', style: p.text(11.5, color: p.sub)),
+                Text('للتحفيز فقط، المكافأة عند $target مشوار', style: p.text(11.5, color: p.sub)),
                 const SizedBox(height: 12),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                   for (final f in const [.25, .5, .75, 1.0])
@@ -112,10 +112,10 @@ class CampaignPage extends StatelessWidget {
             )),
           _side(CommunityCard(
             child: Column(children: [
-              _Row(icon: Icons.directions_car_outlined, title: 'رحلات محسوبة', note: 'في مدة الحملة الحالية', value: '$done'),
+              _Row(icon: Icons.directions_car_outlined, title: 'مشاوير محسوبة', note: 'في مدة الحملة الحالية', value: '$done'),
               if (ends != null)
                 _Row(icon: Icons.event_outlined, title: 'تنتهي الحملة', note: 'وقد تتوقف إذا انتهت ميزانيتها', value: ChatTime.dayLabel(ends, true)),
-              _Row(icon: Icons.account_balance_wallet_outlined, title: 'تُضاف كـ', note: 'للرحلات فقط، لا تُحوّل ولا تُسحب', value: 'رصيد مشاوير'),
+              _Row(icon: Icons.account_balance_wallet_outlined, title: 'تُضاف كـ', note: 'للمشاوير فقط، لا تُحوّل ولا تُسحب', value: 'رصيد مشاوير'),
               _Row(
                 icon: Icons.repeat_rounded,
                 title: 'التكرار',
@@ -165,7 +165,7 @@ class _Mark extends StatelessWidget {
             : Text(last ? '$at' : '$at', style: p.text(12, weight: FontWeight.w800, color: p.sub)),
       ),
       const SizedBox(height: 6),
-      Text(last ? reward : '$at رحلة', style: p.text(11.5, color: p.sub)),
+      Text(last ? reward : '$at مشوار', style: p.text(11.5, color: p.sub)),
     ]);
   }
 }

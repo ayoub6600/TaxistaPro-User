@@ -197,7 +197,7 @@ class _RideWrapUpState extends State<RideWrapUp> {
         }
         if (r['appreciation'] == 'ok') thanks.add(_t('وصل تقديرك إلى $name.', '$name got your appreciation.'));
         if (r['gift'] == 'ok') thanks.add(_t('وصلت هديتك الذهبية إلى $name.', 'Your gold gift reached $name.'));
-        if (r['gift'] == 'unavailable') thanks.add(_t('الهدية غير متاحة لهذه الرحلة الآن.', 'The gift is not available for this ride now.'));
+        if (r['gift'] == 'unavailable') thanks.add(_t('الهدية غير متاحة لهذا المشوار الآن.', 'The gift is not available for this ride now.'));
         if (saved?['mutual_appreciation'] == true) thanks.add(_t('$name قدّرك أيضًا.', '$name appreciated you too.'));
       }
     }
@@ -383,7 +383,7 @@ class _RideWrapUpState extends State<RideWrapUp> {
 
   Widget _rateCard(ChatPalette p) {
     final question =
-        _isRider ? _t('كيف كانت رحلتك؟', 'How was your ride?') : _t('كيف كان $_first؟', 'How was $_first?');
+        _isRider ? _t('كيف كان مشوارك؟', 'How was your ride?') : _t('كيف كان $_first؟', 'How was $_first?');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(question, textAlign: TextAlign.center, style: p.text(19, weight: FontWeight.w800)),
       const SizedBox(height: 12),

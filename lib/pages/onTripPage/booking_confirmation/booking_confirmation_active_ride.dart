@@ -107,7 +107,7 @@ mixin _BookingConfirmationActiveRide
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: Column(children: [
-                                Text(languageDirection == 'rtl' ? 'رمز الرحلة' : 'Ride code',
+                                Text(languageDirection == 'rtl' ? 'رمز المشوار' : 'Ride code',
                                     style: GoogleFonts.cairo(color: theme, fontSize: 11, fontWeight: FontWeight.w700)),
                                 Text('${userRequestData['ride_otp']}',
                                     style: GoogleFonts.notoSans(color: theme, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 2)),
@@ -289,7 +289,7 @@ mixin _BookingConfirmationActiveRide
   String _activeRideTitle() {
     final rtl = languageDirection == 'rtl';
     final d = userRequestData;
-    if (d['is_trip_start'] == 1 && OpenSteps.of(d) != null) return rtl ? 'رحلة مفتوحة' : 'Open ride';
+    if (d['is_trip_start'] == 1 && OpenSteps.of(d) != null) return rtl ? 'مشوار مفتوح' : 'Open ride';
     if (d['is_trip_start'] == 1 && rtl) {
       // «وقفة في النص»: at the stop, or on the way to it
       if (MidStops.here(d) != null) return 'الكابتن يستناك في الوقفة';
@@ -571,7 +571,7 @@ mixin _BookingConfirmationActiveRide
           setState(() => isLoading = false);
         },
         icon: const Icon(Icons.close_rounded, size: 20),
-        label: Text(rtl ? 'إلغاء الرحلة' : '${languages[choosenLanguage]['text_cancel_booking']}',
+        label: Text(rtl ? 'إلغاء المشوار' : '${languages[choosenLanguage]['text_cancel_booking']}',
             style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w800)),
       ),
     );
@@ -636,7 +636,7 @@ mixin _BookingConfirmationActiveRide
               if (car.isNotEmpty)
                 Text(car, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.cairo(color: textColor.withValues(alpha: .6), fontSize: 12.5)),
-              Text(rtl ? '$rides رحلة مكتملة' : '$rides rides', style: GoogleFonts.cairo(color: textColor.withValues(alpha: .5), fontSize: 12)),
+              Text(rtl ? '$rides مشوار مكتمل' : '$rides rides', style: GoogleFonts.cairo(color: textColor.withValues(alpha: .5), fontSize: 12)),
             ]),
           ),
           if (real(drv['car_number']))

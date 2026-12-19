@@ -193,7 +193,7 @@ class _TripChatPageState extends State<TripChatPage> {
     FocusManager.instance.primaryFocus?.unfocus();
     if (_canCall == false) {
       _explain(_t('انتهت مدة الاتصال بهذا السائق', 'Calling this driver has ended'),
-          _t('الاتصال المجاني بالسائق متاح أثناء الرحلة وحتى 24 ساعة بعد انتهائها. يمكنك مراسلته هنا وسيصله إشعار.',
+          _t('الاتصال المجاني بالسائق متاح أثناء المشوار وحتى 24 ساعة بعد انتهائه. يمكنك مراسلته هنا وسيصله إشعار.',
               'The free call is available during the ride and up to 24 hours after it. You can still write here; the driver is notified.'));
       return;
     }
@@ -269,7 +269,7 @@ class _TripChatPageState extends State<TripChatPage> {
             title: widget.driverName,
             status: _canCall == true
                 ? _t('يمكنك الاتصال به مجانًا الآن', 'You can call for free now')
-                : (widget.details ?? _t('سائق رحلتك', 'Your driver')),
+                : (widget.details ?? _t('سائق مشوارك', 'Your driver')),
             online: _canCall == true,
             calling: _calling,
             photo: widget.driverPhoto,
@@ -338,7 +338,7 @@ class _TripChatPageState extends State<TripChatPage> {
             Text(_t('لا توجد رسائل مع السائق بعد', 'No messages with the driver yet'),
                 textAlign: TextAlign.center, style: p.text(18, weight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text(_t('اكتب له إذا نسيت شيئًا في السيارة أو لديك سؤال عن الرحلة.', 'Write if you left something in the car or have a question about the ride.'),
+            Text(_t('اكتب له إذا نسيت شيئًا في السيارة أو لديك سؤال عن المشوار.', 'Write if you left something in the car or have a question about the ride.'),
                 textAlign: TextAlign.center, style: p.text(14, color: p.sub, height: 1.6)),
           ]),
         ),

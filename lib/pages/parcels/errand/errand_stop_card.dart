@@ -107,7 +107,7 @@ class ErrandStopCard extends StatelessWidget {
           'الكابتن يدفع عنك لين ${IcStyle.money(config.buyMax)} $cur${config.receiptRequired ? '، ويصوّر الفاتورة' : ''}، وأنت تأكد المبلغ.',
           'The captain pays up to ${IcStyle.money(config.buyMax)} $cur${config.receiptRequired ? ', photographs the receipt' : ''}, and you confirm the amount.');
     } else if (config.buyEnabled) {
-      note = tr('الكابتن يشتري عنك بعد ${config.minRides} رحلات كاملة.', 'The captain can buy for you after ${config.minRides} completed rides.');
+      note = tr('الكابتن يشتري عنك بعد ${config.minRides} مشاوير كاملة.', 'The captain can buy for you after ${config.minRides} completed rides.');
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       chips,

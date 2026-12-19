@@ -66,7 +66,7 @@ class PriorBalanceWords {
 
   /// invoice: «أجرة الرحلة 11 د.ل»
   String get fareLine => arabic
-      ? 'أجرة الرحلة ${moneyText(split.fare, currency, arabic: true)}'
+      ? 'أجرة المشوار ${moneyText(split.fare, currency, arabic: true)}'
       : 'Trip fare ${moneyText(split.fare, currency, arabic: false)}';
 
   /// invoice: «رصيد سابق عليك 4 د.ل»
@@ -81,6 +81,6 @@ class PriorBalanceWords {
 
   /// services sheet, above the button (calm, not alarming)
   String get bookingNote => arabic
-      ? 'عليك ${moneyText(split.prior, currency, arabic: true)} من رحلة سابقة، تدفعها للكابتن مع هذي الرحلة.'
+      ? 'عليك ${moneyText(split.prior, currency, arabic: true)} من مشوار سابق، تدفعها للكابتن مع هذا المشوار.'
       : 'You owe ${moneyText(split.prior, currency, arabic: false)} from an earlier ride; you pay it to the captain with this ride.';
 }

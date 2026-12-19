@@ -56,7 +56,7 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
       if (ok) _profile!['is_favorite'] = on;
     });
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تقدر تضيفه لمفضلتك بعد رحلة مكتملة معه.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تقدر تضيفه لمفضلتك بعد مشوار مكتمل معه.')));
     }
   }
 
@@ -159,7 +159,7 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
           const SizedBox(height: 14),
           Row(children: [
             _stat(p, d['rating'] != null ? '${d['rating']}' : '—', 'التقييم'),
-            _stat(p, '${d['completed_rides'] ?? 0}', 'رحلة'),
+            _stat(p, '${d['completed_rides'] ?? 0}', 'مشوار'),
             _stat(p, '${d['fans'] ?? 0}', 'معجب'),
             if (d['rides_together'] != null) _stat(p, '${d['rides_together']}', 'معك'),
           ]),

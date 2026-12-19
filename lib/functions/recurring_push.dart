@@ -72,7 +72,7 @@ class RecurringPush {
 
   static AndroidNotificationChannel get channel => const AndroidNotificationChannel(
         channelId,
-        'تذكير الرحلات المتكررة',
+        'تذكير المشاوير المتكررة',
         description: 'تذكير الليلة بمشوار الغد، بزرين: نعم أو ألغِ هذا اليوم',
         importance: Importance.high,
       );
@@ -91,7 +91,7 @@ class RecurringPush {
       NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
-          'تذكير الرحلات المتكررة',
+          'تذكير المشاوير المتكررة',
           channelDescription: 'تذكير الليلة بمشوار الغد، بزرين: نعم أو ألغِ هذا اليوم',
           importance: Importance.high,
           priority: Priority.high,
@@ -129,7 +129,7 @@ class RecurringPush {
       a.title,
       a.message,
       NotificationDetails(
-        android: AndroidNotificationDetails(channelId, 'تذكير الرحلات المتكررة',
+        android: AndroidNotificationDetails(channelId, 'تذكير المشاوير المتكررة',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             visibility: NotificationVisibility.public,
@@ -216,7 +216,7 @@ Future<void> recurringNotificationAction(NotificationResponse response) async {
   try {
     a = await RecurringPush.answer(data, action == RecurringPush.confirmAction ? 'attend' : 'skip');
   } catch (_) {
-    a = RecurringAnswer.failed('صار خطأ وما تسجلش ردك. جرب الزر مرة ثانية أو افتح «رحلاتي المتكررة».');
+    a = RecurringAnswer.failed('صار خطأ وما تسجلش ردك. جرب الزر مرة ثانية أو افتح «مشاويري المتكررة».');
   }
   await RecurringPush.showResult(plugin, data, a);
   RecurringPush.lastAnswer.value = a;

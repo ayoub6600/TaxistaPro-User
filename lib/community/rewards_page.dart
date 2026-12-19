@@ -106,7 +106,7 @@ class _RewardsPageState extends State<RewardsPage> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (hero != null) ...[_hero(p, hero), const SizedBox(height: 12)],
       Row(children: [
-        _balance(p, 'رصيد مشاوير', balances['ride_credit_lyd'], 'للرحلات فقط', p.mine),
+        _balance(p, 'رصيد مشاوير', balances['ride_credit_lyd'], 'للمشاوير فقط', p.mine),
         const SizedBox(width: 8),
         _balance(p, 'أموالك', balances['own_money_lyd'], 'قابلة للتحويل', p.ink),
         const SizedBox(width: 8),
@@ -267,10 +267,10 @@ class _RewardsPageState extends State<RewardsPage> {
             child: LinearProgressIndicator(value: (done / target).clamp(0.0, 1.0).toDouble(), minHeight: 7, color: p.mine, backgroundColor: p.line),
           ),
           const SizedBox(height: 4),
-          Text(c['can_earn_more'] == false ? 'حصلت على مكافأة هذه الحملة.' : '$done من $target رحلة',
+          Text(c['can_earn_more'] == false ? 'حصلت على مكافأة هذه الحملة.' : '$done من $target مشوار',
               style: p.text(12.5, color: p.sub)),
         ],
-        if (c['type'] == 'comeback') Text('أول رحلة مكتملة لك عليها المكافأة.', style: p.text(12.5, color: p.sub)),
+        if (c['type'] == 'comeback') Text('أول مشوار مكتمل لك عليه المكافأة.', style: p.text(12.5, color: p.sub)),
         if (ends != null && c['can_earn_more'] != false)
           Text('${c['count_period'] == 'week' ? 'ينتهي هذا الأسبوع' : c['count_period'] == 'month' ? 'ينتهي هذا الشهر' : 'تنتهي الحملة'} ${ChatTime.dayLabel(ends, true)}',
               style: p.text(11.5, color: p.sub)),
@@ -320,7 +320,7 @@ class _RewardsPageState extends State<RewardsPage> {
                 ),
                 const SizedBox(height: 8),
                 Text('${c['name'] ?? ''}', style: p.text(17, weight: FontWeight.w800, color: Colors.white)),
-                Text(c['can_earn_more'] == false ? 'حصلت على مكافأة هذه الحملة.' : 'باقي $left رحلة مكتملة',
+                Text(c['can_earn_more'] == false ? 'حصلت على مكافأة هذه الحملة.' : 'باقي $left مشوار مكتمل',
                     style: p.text(12.5, color: Colors.white.withValues(alpha: .85))),
                 if (ends != null && c['can_earn_more'] != false)
                   Text('تنتهي ${ChatTime.dayLabel(ends, true)}', style: p.text(11.5, color: Colors.white70)),

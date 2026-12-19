@@ -64,10 +64,10 @@ class _IntercitySeatsPageState extends State<IntercitySeatsPage> {
     final trips = _trips;
     final open = trips.any((t) => t.id == _open) ? _open : (trips.isEmpty ? null : trips.first.id);
     return IcScaffold(
-      title: tr('كرسي في رحلة', 'A seat on a trip'),
+      title: tr('كرسي في سفرة', 'A seat on a trip'),
       mapHeight: 170,
       children: [
-        Text(tr('كرسي في رحلة', 'A seat on a trip'), style: IcStyle.t(21, w: FontWeight.w900)),
+        Text(tr('كرسي في سفرة', 'A seat on a trip'), style: IcStyle.t(21, w: FontWeight.w900)),
         Text(tr('سائقين مختارين من تاكسيستا · ${_payOnline ? 'تدفع كرسيك من محفظتك' : 'تدفع كرسيك نقدًا'}', 'Drivers chosen by Taxista · ${_payOnline ? 'you pay your seat from your wallet' : 'you pay your seat in cash'}'), style: IcStyle.t(13, w: FontWeight.w600, c: IcStyle.muted)),
         if (_pay.choiceFor(false)) ...[
           const SizedBox(height: 8),
@@ -83,7 +83,7 @@ class _IntercitySeatsPageState extends State<IntercitySeatsPage> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: IcStyle.soft, borderRadius: BorderRadius.circular(18)),
-            child: Text(tr('ما فيش رحلات بالكراسي الآن${_city == null ? '' : ' إلى $_city'}.', 'No shared-seat trips now${_city == null ? '' : ' to $_city'}.'), textAlign: TextAlign.center, style: IcStyle.t(14.5)),
+            child: Text(tr('ما فيش سفرات بالكراسي الآن${_city == null ? '' : ' إلى $_city'}.', 'No shared-seat trips now${_city == null ? '' : ' to $_city'}.'), textAlign: TextAlign.center, style: IcStyle.t(14.5)),
           ),
         for (final t in trips) t.id == open ? _openCard(t) : _closedCard(t),
         const SizedBox(height: 10),

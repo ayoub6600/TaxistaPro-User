@@ -250,7 +250,7 @@ class _TripLocationSearchState extends State<TripLocationSearch> {
                 IconButton(onPressed: widget.onClose,
                     tooltip: _copy('العودة للخريطة', 'Back to map'),
                     icon: const BackButtonIcon()),
-                Expanded(child: Text(widget.copy?.title ?? _copy('خطّط لرحلتك', 'Plan your ride'),
+                Expanded(child: Text(widget.copy?.title ?? _copy('خطّط لمشوارك', 'Plan your ride'),
                     style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
               ]),
             ),

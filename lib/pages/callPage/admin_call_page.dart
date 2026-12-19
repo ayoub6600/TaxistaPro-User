@@ -67,7 +67,7 @@ class _AdminCallPageState extends State<AdminCallPage> {
     if (target == null) return;
     if (target['type'] == 'trip') {
       if (userRequestData.isEmpty || userRequestData['id']?.toString() != target['request_id']?.toString()) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('محادثة الرحلة متاحة أثناء الرحلة فقط.'), behavior: SnackBarBehavior.floating));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('محادثة المشوار متاحة أثناء المشوار فقط.'), behavior: SnackBarBehavior.floating));
         return;
       }
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatPage()));

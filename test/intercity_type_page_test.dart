@@ -104,7 +104,7 @@ void main() {
     expect(find.text('20'), findsOneWidget);
     expect(find.text('من'), findsNWidgets(2));
     expect(find.text('د.ل'), findsNWidgets(2));
-    for (final tag in ['لين 4 ركاب', 'تحدد سعرك', 'ذهاب ورجوع 150 د.ل', 'أرخص', 'رحلات بمواعيد محددة']) {
+    for (final tag in ['لين 4 ركاب', 'تحدد سعرك', 'ذهاب ورجوع 150 د.ل', 'أرخص', 'سفرات بمواعيد محددة']) {
       expect(find.text(tag), findsWidgets, reason: tag);
     }
     expect(find.textContaining('LYD'), findsNothing, reason: 'Arabic never reads «LYD» here');
@@ -132,9 +132,9 @@ void main() {
   testWidgets('a seat where captains posted trips: how many, the cheapest, and on to the seats', (t) async {
     await _phone(t);
     await t.pumpWidget(_page(_home(shared: [_trip(7, 45), _trip(8, 35)]), routeId: 3));
-    expect(find.text('2 رحلات متاحة'), findsOneWidget);
+    expect(find.text('2 سفرات متاحة'), findsOneWidget);
     expect(find.text('35'), findsOneWidget, reason: '«من»: the cheapest seat posted, not the admin price (40)');
-    await _tap(t, find.text('كرسي في رحلة'));
+    await _tap(t, find.text('كرسي في سفرة'));
     expect(find.byKey(const ValueKey('ic-no-trip')), findsNothing);
     expect(find.text('تحجز كرسيك'), findsOneWidget, reason: 'the steps of a seat, not of an offer');
     await t.tap(find.text('التالي: كرسي لـطرابلس'));
@@ -145,9 +145,9 @@ void main() {
   testWidgets('a seat with no trip to the city: said in the card, and the button offers the whole car', (t) async {
     await _phone(t);
     await t.pumpWidget(_page(_home()));
-    await _tap(t, find.text('كرسي في رحلة'));
+    await _tap(t, find.text('كرسي في سفرة'));
     expect(find.byKey(const ValueKey('ic-no-trip')), findsOneWidget);
-    expect(find.text('ما فيش رحلة لـزليتن توّا'), findsOneWidget);
+    expect(find.text('ما فيش سفرة لـزليتن توّا'), findsOneWidget);
     expect(find.text('من 80 د.ل'), findsOneWidget, reason: 'the whole car shrinks to one row');
     expect(find.text('أرخص'), findsNothing, reason: 'the notice takes the place of the tags');
     expect(find.textContaining('نبّهني'), findsNothing, reason: 'no such call on the server yet: nothing is promised');

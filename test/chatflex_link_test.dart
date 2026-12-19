@@ -40,7 +40,7 @@ void main() {
       },
     )));
     await t.pump();
-    expect(find.text('يدير رحلات انت تأكدها في شات فلكس'), findsOneWidget);
+    expect(find.text('يدير مشاوير انت تأكدها في شات فلكس'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await t.tap(find.byKey(const ValueKey('chatflex-allow')));
     await t.pump();
@@ -133,8 +133,8 @@ void main() {
   test('no word the owner banned', () {
     // the screen's own sentences (kept in sync with lib/chatflex/chatflex_link.dart)
     const texts = [
-      'شات فلكس يبي يتربط بحسابك', 'يدوّر في تاكسيستا (الخدمات والأسعار)', 'نرجعوك توّا لشات فلكس. اطلب رحلتك من المحادثة وأكّدها هناك.',
-      'ما عندكش تطبيقات مربوطة', 'ما يقدرش يحجزلك رحلات بعدها. تقدر تربط من جديد من شات فلكس.',
+      'شات فلكس يبي يتربط بحسابك', 'يدوّر في تاكسيستا (الخدمات والأسعار)', 'نرجعوك توّا لشات فلكس. اطلب مشوارك من المحادثة وأكّده هناك.',
+      'ما عندكش تطبيقات مربوطة', 'ما يقدرش يحجزلك مشاوير بعدها. تقدر تربط من جديد من شات فلكس.',
     ];
     for (final s in texts) {
       for (final bad in ['شغال', 'أيوه', 'شو ']) {

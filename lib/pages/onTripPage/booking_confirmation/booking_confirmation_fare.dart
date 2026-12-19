@@ -107,7 +107,7 @@ class _RideFareBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = isRtl ? 'سعر الرحلة' : 'Trip fare';
+    final label = isRtl ? 'سعر المشوار' : 'Trip fare';
     final amount = moneyText(fare.value, fare.currency, arabic: isRtl);
     final content = Row(
       mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,

@@ -32,8 +32,8 @@ class IcAgainCard extends StatelessWidget {
   }
 
   String get _seatsLine => last.openTrips == 0
-      ? tr('ما فيش رحلات بالكراسي الآن', 'No shared-seat trips now')
-      : '${last.openTrips == 1 ? tr('رحلة وحدة متاحة', 'One trip available') : tr('${last.openTrips} رحلات متاحة', '${last.openTrips} trips available')}${last.cheapestSeat != null ? '${tr(' · من', ' · from')} ${IcStyle.lyd(last.cheapestSeat!)}' : ''}';
+      ? tr('ما فيش سفرات بالكراسي الآن', 'No shared-seat trips now')
+      : '${last.openTrips == 1 ? tr('سفرة وحدة متاحة', 'One trip available') : tr('${last.openTrips} سفرات متاحة', '${last.openTrips} trips available')}${last.cheapestSeat != null ? '${tr(' · من', ' · from')} ${IcStyle.lyd(last.cheapestSeat!)}' : ''}';
 
   void _open(BuildContext context) {
     final route = _route;

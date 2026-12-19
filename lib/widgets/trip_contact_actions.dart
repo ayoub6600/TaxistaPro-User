@@ -42,7 +42,7 @@ class _TripContactActionsState extends State<TripContactActions> {
     if (!available.ok) {
       problem = available.message;
     } else if (available.data['can_call_driver'] != true) {
-      problem = _t('الاتصال المجاني بالسائق متاح أثناء الرحلة وحتى 24 ساعة بعد انتهائها. يمكنك مراسلته.',
+      problem = _t('الاتصال المجاني بالسائق متاح أثناء المشوار وحتى 24 ساعة بعد انتهائه. يمكنك مراسلته.',
           'The free call is available during the ride and up to 24 hours after it. You can write to the driver.');
     } else {
       problem = await AdminCallController.instance.callDriver(requestId: widget.requestId);

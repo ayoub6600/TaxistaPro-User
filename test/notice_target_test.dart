@@ -71,7 +71,7 @@ void main() {
     expect(dest(line('personal', title: 'الكابتن وصل')), NoticeDest.none);
   });
 
-  test('booked rides go to «الرحلات القادمة», recurring to its page', () {
+  test('booked rides go to «المشاوير القادمة», recurring to its page', () {
     for (final t in ['scheduled-ride', 'scheduled-ride-offer', 'scheduled-opened-early', 'scheduled-replacement']) {
       expect(dest(line(t, request: ride)), NoticeDest.scheduled, reason: t);
     }

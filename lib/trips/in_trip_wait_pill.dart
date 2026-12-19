@@ -20,7 +20,7 @@ class InTripWaitPill extends StatefulWidget {
   /// the line, or null under a minute
   static String? line(int standSeconds) {
     final m = standSeconds ~/ 60;
-    return m <= 0 ? null : '⏱ انتظار داخل الرحلة: $m د';
+    return m <= 0 ? null : '⏱ انتظار داخل المشوار: $m د';
   }
 
   @override

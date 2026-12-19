@@ -69,7 +69,7 @@ class HomeServices {
     return [
       HomeService(
         id: 'open_ride',
-        label: rtl ? 'رحلة مفتوحة' : 'Open ride',
+        label: rtl ? 'مشوار مفتوح' : 'Open ride',
         icon: Icons.near_me_rounded,
         color: blue,
         onTap: onRideWithoutDestination,

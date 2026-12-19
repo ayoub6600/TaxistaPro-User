@@ -165,7 +165,7 @@ class _AutoAcceptMyPriceRowState extends State<AutoAcceptMyPriceRow> {
               Text('قبول تلقائي لو كابتن قبل سعري',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.cairo(color: _navy, fontSize: 14, fontWeight: FontWeight.w800)),
               Text(
-                _error ?? (c.autoAccept ? 'أول كابتن يقبل سعرك ياخذ الرحلة على طول.' : 'تشوف كل العروض وتختار انت.'),
+                _error ?? (c.autoAccept ? 'أول كابتن يقبل سعرك ياخذ المشوار على طول.' : 'تشوف كل العروض وتختار انت.'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.cairo(color: _error != null ? const Color(0xffD92D20) : _muted, fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.35),

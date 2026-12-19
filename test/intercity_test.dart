@@ -50,7 +50,7 @@ void main() {
     expect(find.text('سفر'), findsNothing, reason: 'closed in this city: not shown, as before');
     await t.pumpWidget(strip(onTravel: () => travel++));
     await t.pumpAndSettle();
-    for (final l in ['رحلة مفتوحة', 'سفر', 'نقل بضائع', 'توصيل', 'ساحبة']) {
+    for (final l in ['مشوار مفتوح', 'سفر', 'نقل بضائع', 'توصيل', 'ساحبة']) {
       expect(find.text(l), findsOneWidget, reason: l);
     }
     await t.tap(find.text('سفر'));
@@ -61,7 +61,7 @@ void main() {
     await t.pumpWidget(_app(IntercityTypePage(home: _home(shared: [_trip]), pick: const IcPlace(32.35, 15.1, ''), routeId: 3, map: _noMap)));
     expect(find.text('كيف تحب تسافر؟'), findsOneWidget);
     expect(find.text('180'), findsOneWidget, reason: '«من 180 د.ل» on the whole car');
-    expect(find.text('1 رحلة متاحة'), findsOneWidget);
+    expect(find.text('1 سفرة متاحة'), findsOneWidget);
     await t.tap(find.text('زليتن'));
     await t.pump();
     expect(find.text('60'), findsOneWidget);
@@ -117,7 +117,7 @@ void main() {
     )));
     await t.pump();
     expect(find.text('العروض (2)'), findsOneWidget);
-    expect(find.text('محمد · 4.9 · 210 رحلة'), findsOneWidget);
+    expect(find.text('محمد · 4.9 · 210 مشوار'), findsOneWidget);
     expect(find.textContaining('يقترح'), findsOneWidget);
     expect(find.text('ارفع سعرك تجيك عروض أكثر'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('زيادة'));
@@ -249,7 +249,7 @@ void main() {
       await t.pumpWidget(_app(IntercityTypePage(home: h, pick: const IcPlace(32.35, 15.1, 'السكت'), map: _noMap)));
       await t.pump();
       expect(find.text('كرسيين · 80 د.ل'), findsOneWidget);
-      expect(find.text('2 رحلات متاحة · من 35 د.ل'), findsOneWidget);
+      expect(find.text('2 سفرات متاحة · من 35 د.ل'), findsOneWidget);
       expect(find.text('شوف الكراسي إلى طرابلس'), findsOneWidget);
 
       await t.pumpWidget(_app(Scaffold(

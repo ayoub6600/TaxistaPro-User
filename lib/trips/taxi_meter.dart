@@ -240,7 +240,7 @@ class TaxiMeterRideCard {
       child: Column(children: [
         TaxiMeterCard(rideId: '${ride['id']}', terms: t),
         const SizedBox(height: 4),
-        const Text('رحلة بالعداد · نفس الرقم اللي عند الكابتن', style: TextStyle(fontSize: 12, color: Color(0xFF55678A), fontWeight: FontWeight.w700)),
+        const Text('مشوار بالعداد · نفس الرقم اللي عند الكابتن', style: TextStyle(fontSize: 12, color: Color(0xFF55678A), fontWeight: FontWeight.w700)),
       ]),
     );
   }
@@ -320,7 +320,7 @@ class _MeterAskCardState extends State<MeterAskCard> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('الكابتن يبي يخليها بالعداد 🚕', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            Text('${agreed}من توا العداد يحسب من بداية الرحلة$rates.', style: const TextStyle(color: _dim, fontSize: 13, fontWeight: FontWeight.w700, height: 1.5)),
+            Text('${agreed}من توا العداد يحسب من بداية المشوار$rates.', style: const TextStyle(color: _dim, fontSize: 13, fontWeight: FontWeight.w700, height: 1.5)),
             if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: const TextStyle(color: Color(0xFFFF6B6B), fontWeight: FontWeight.w800))),
             const SizedBox(height: 10),
             FilledButton(

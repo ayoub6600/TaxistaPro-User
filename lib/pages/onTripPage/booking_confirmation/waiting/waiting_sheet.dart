@@ -244,7 +244,7 @@ class _PriceCard extends StatelessWidget {
           border: Border.all(color: const Color(0xffDCE7FB)),
         ),
         child: Row(children: [
-          Text(rtl ? 'سعر الرحلة' : 'Trip fare',
+          Text(rtl ? 'سعر المشوار' : 'Trip fare',
               style: GoogleFonts.cairo(color: _muted, fontSize: 14, fontWeight: FontWeight.w600)),
           const SizedBox(width: 8),
           Expanded(

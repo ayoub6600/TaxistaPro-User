@@ -133,12 +133,12 @@ void main() {
     expect(find.text('باقي 60 عملة للتحويل إلى رصيد مشاوير.'), findsOneWidget);
     expect(find.text('أول سائق في «سواقيني»'), findsOneWidget);
     // design v2: the ride campaign leads on its own card, and its page holds the count and the terms
-    expect(find.text('باقي 45 رحلة مكتملة'), findsOneWidget);
+    expect(find.text('باقي 45 مشوار مكتمل'), findsOneWidget);
     await tester.tap(find.text('100 رحلة = 100 دينار'));
     await settle(tester);
     expect(find.text('55'), findsWidgets);
-    expect(find.text('من 100 رحلة'), findsOneWidget);
-    expect(find.text('باقي 45 رحلة على مكافأتك'), findsOneWidget);
+    expect(find.text('من 100 مشوار'), findsOneWidget);
+    expect(find.text('باقي 45 مشوار على مكافأتك'), findsOneWidget);
     expect(find.text('أكمل 100 رحلة خلال مدة الحملة واحصل على 100.00 د.ل.'), findsOneWidget);
   });
 
@@ -187,7 +187,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: FavoritesPage()));
       await settle(tester);
       expect(find.text('محمد علي'), findsOneWidget);
-      expect(find.text('3 رحلة معًا'), findsOneWidget);
+      expect(find.text('3 مشوار معًا'), findsOneWidget);
       expect(find.text('يفضّلك أيضًا'), findsOneWidget);
       await tester.tap(find.byTooltip('إزالة من سواقيني'));
       await settle(tester);

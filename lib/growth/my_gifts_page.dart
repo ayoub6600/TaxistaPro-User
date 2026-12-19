@@ -152,7 +152,7 @@ class _MyGiftsPageState extends State<MyGiftsPage> {
           ),
         ]),
         const SizedBox(height: 6),
-        Text('القيمة ${g['amount']} · المتبقي ${g['remaining']}${(g['held_minor'] ?? 0) > 0 ? ' · محجوز لرحلة جارية' : ''}',
+        Text('القيمة ${g['amount']} · المتبقي ${g['remaining']}${(g['held_minor'] ?? 0) > 0 ? ' · محجوز لمشوار جاري' : ''}',
             style: p.text(13.5)),
         if (live)
           Padding(

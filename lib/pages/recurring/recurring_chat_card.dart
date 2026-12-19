@@ -88,7 +88,7 @@ class _RecurringChatCardState extends State<RecurringChatCard> {
     final buttons = (c['buttons'] is List ? c['buttons'] as List : const []).whereType<Map>().toList();
     final date = DateTime.tryParse('${c['date'] ?? ''}');
     final sub = c['type'] == 'recurring_confirm'
-        ? 'جدول رحلات متكرر جاهز لتأكيدك'
+        ? 'جدول مشاوير متكرر جاهز لتأكيدك'
         : (date == null ? '' : 'يوم ${date.day}/${date.month}');
     final answered = _done ?? (buttons.isEmpty ? (c['done_label']?.toString()) : null);
     return Align(
