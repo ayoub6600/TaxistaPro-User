@@ -10,6 +10,7 @@ import '../pages/onTripPage/debouncer.dart';
 import '../places/place_search.dart';
 import 'mid_stops.dart' show MidStops;
 import 'open_steps.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// One place on «وين ماشي توا؟»: a search result (coordinates once chosen) or one of his own places.
 class WhereNowPlace {
@@ -346,7 +347,7 @@ class _WhereNowPageState extends State<WhereNowPage> {
             ),
             Expanded(
               child: ListView(padding: EdgeInsets.zero, children: [
-                if (_searching) const Padding(padding: EdgeInsets.all(16), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)))),
+                if (_searching) const Padding(padding: EdgeInsets.all(16), child: Center(child: PulseDot(size: 22, color: LoadingLook.blue))),
                 if (_results.isNotEmpty) ...[
                   _header(widget.car == null ? 'النتايج' : 'قريب من السيارة'),
                   for (final p in _results) _row(p),
@@ -385,9 +386,7 @@ class _WhereNowPageState extends State<WhereNowPage> {
                       key: const ValueKey('where-now-go'),
                       onPressed: chosen != null && chosen.located && !_sending ? _go : null,
                       style: ElevatedButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      child: _sending
-                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                          : Text('امشي لهنا', style: _t(16, w: FontWeight.w900, c: Colors.white)),
+                      child: BusyLine(busy: _sending, child: Text('امشي لهنا', style: _t(16, w: FontWeight.w900, c: Colors.white))),
                     ),
                   ),
                 ]),

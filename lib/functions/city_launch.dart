@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'functions.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «تاكسيستا قريبًا في طرابلس»: the rider stands in a city we drew but haven't opened yet.
 /// The server says so in the market-switch answer (`coming_soon`); «بلّغني لما تفتح» puts him on
@@ -112,9 +113,7 @@ class _CityLaunchSheetState extends State<CityLaunchSheet> {
             FilledButton(
               onPressed: _busy ? null : _ask,
               style: FilledButton.styleFrom(backgroundColor: _blue, minimumSize: const Size.fromHeight(58), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-              child: _busy
-                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white))
-                  : Text('🔔 بلّغني لما تفتح', style: _t(18, w: FontWeight.w900, c: Colors.white)),
+              child: BusyLine(busy: _busy, child: Text('🔔 بلّغني لما تفتح', style: _t(18, w: FontWeight.w900, c: Colors.white))),
             ),
           TextButton(onPressed: () => Navigator.pop(context), child: Text(_done ? 'تمام' : 'ليس الآن', style: _t(16, w: FontWeight.w800, c: _muted))),
         ]),

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../functions/pulse_api.dart';
+import 'package:taxista/widgets/loading.dart';
 
 const _blue = Color(0xff0873FF);
 const _ink = Color(0xff12121D);
@@ -183,7 +184,7 @@ class _PickupChangePanelState extends State<PickupChangePanel> {
         const Icon(Icons.edit_location_alt_rounded, color: _blue, size: 20),
         const SizedBox(width: 8),
         Expanded(child: Text('نقطة الالتقاط', style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.w700, color: _blue))),
-        if (_busy) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+        if (_busy) const PulseDot(size: 16, color: LoadingLook.blue),
       ]);
     } else {
       // nothing to say: the map stays clear; «تغيير» lives beside the pickup in the ride sheet

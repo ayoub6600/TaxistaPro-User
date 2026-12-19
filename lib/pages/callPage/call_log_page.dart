@@ -10,6 +10,7 @@ import '../../widgets/chat/chat_kit.dart';
 import '../NavigatorPages/adminchatpage.dart';
 import '../chatPage/chat_page.dart';
 import '../chatPage/trip_chat_page.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Recent calls - with drivers and with the administration: incoming, outgoing, missed - with
 /// calling back and the chat. Only the call's details are kept, never its sound.
@@ -155,7 +156,7 @@ class _CallLogPageState extends State<CallLogPage> {
               child: _loading
                   ? ListView(children: [
                       const SizedBox(height: 160),
-                      Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.6, color: theme))),
+                      Center(child: PulseDot(size: 28, color: theme)),
                     ])
                   : (_error != null || shown.isEmpty)
                       ? ListView(children: [
@@ -365,7 +366,7 @@ class _RoundIcon extends StatelessWidget {
             dimension: 40,
             child: Center(
               child: busy
-                  ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: color))
+                  ? PulseDot(size: 16, color: color)
                   : Icon(icon, size: 19, color: color),
             ),
           ),

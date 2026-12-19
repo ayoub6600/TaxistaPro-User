@@ -162,9 +162,7 @@ class _OfferCardV2 extends StatelessWidget {
                   ),
                 ),
               Center(
-                child: busy
-                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text(label, style: GoogleFonts.cairo(color: filled ? Colors.white : _searchNavy, fontSize: 15.5, fontWeight: FontWeight.w900)),
+                child: BusyLine(busy: busy, child: Text(label, style: GoogleFonts.cairo(color: filled ? Colors.white : _searchNavy, fontSize: 15.5, fontWeight: FontWeight.w900))),
               ),
             ]),
           ),

@@ -42,9 +42,8 @@ import '../../functions/support_chat_link.dart';
 import '../../functions/intercity_api.dart';
 import '../intercity/intercity_flow.dart';
 import '../../functions/parcel_api.dart';
-import '../parcels/parcel_page.dart';
+import '../parcels/delivery_chooser.dart';
 import '../../jibli/jibli_api.dart' show JibliHomeCache;
-import '../../jibli/jibli_home_view.dart' show JibliHomeView;
 import '../../jibli/jibli_models.dart' show JibliHome;
 import '../../functions/tow_api.dart';
 import '../tow/tow_page.dart';
@@ -106,6 +105,7 @@ import '../NavigatorPages/referral.dart';
 import '../NavigatorPages/support.dart';
 import '../../contests/contests_pages.dart';
 import '../../chatflex/chatflex_link.dart';
+import 'package:taxista/widgets/loading.dart';
 // ignore: depend_on_referenced_packages
 
 part 'map_page/map_animation.dart';

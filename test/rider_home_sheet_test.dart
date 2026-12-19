@@ -71,14 +71,14 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('compact: «إلى أين؟», «أماكني» and the five services in the owner\'s order, right to left', (t) async {
+  testWidgets('compact: «وين ماشي؟», «أماكني» and the five services in the owner\'s order, right to left', (t) async {
     var where = 0, places = 0;
     await _pump(t, _services(), onWhereTo: () => where++, onPlaces: () => places++);
     expect(t.takeException(), isNull);
-    await t.tap(find.text('إلى أين؟'));
+    await t.tap(find.text('وين ماشي؟'));
     await t.tap(find.bySemanticsLabel('أماكني'));
     expect((where, places), (1, 1));
-    final xs = [for (final l in ['رحلة مفتوحة', 'سفر', 'نقل بضائع', 'طرود', 'ساحبة']) t.getCenter(find.text(l)).dx];
+    final xs = [for (final l in ['رحلة مفتوحة', 'سفر', 'نقل بضائع', 'توصيل', 'ساحبة']) t.getCenter(find.text(l)).dx];
     for (var i = 1; i < xs.length; i++) {
       expect(xs[i], lessThan(xs[i - 1]), reason: 'from the right');
     }
@@ -91,7 +91,7 @@ void main() {
     await _pump(t, _services(opened: opened));
     expect(find.text('قريبًا'), findsNWidgets(2), reason: 'نقل بضائع and ونش are closed here');
     await t.tap(find.text('ساحبة'));
-    await t.tap(find.text('طرود'));
+    await t.tap(find.text('توصيل'));
     await t.tap(find.text('رحلة مفتوحة'));
     expect(opened, ['soon:ساحبة', 'parcels', 'open_ride']);
   });
@@ -119,10 +119,10 @@ void main() {
   testWidgets('a sideways swipe on the services never moves the panel', (t) async {
     final expanded = ValueNotifier(false);
     await _pump(t, _many(), expanded: expanded);
-    final top = t.getTopLeft(find.text('إلى أين؟')).dy;
+    final top = t.getTopLeft(find.text('وين ماشي؟')).dy;
     await t.drag(find.byKey(const ValueKey('home-services')), const Offset(250, -8));
     await t.pumpAndSettle();
-    expect(t.getTopLeft(find.text('إلى أين؟')).dy, top);
+    expect(t.getTopLeft(find.text('وين ماشي؟')).dy, top);
     expect(expanded.value, isFalse);
   });
 
@@ -132,13 +132,13 @@ void main() {
     await _pump(t, _services(opened: opened), expanded: expanded, more: _more(opened), above: (_, up) => Text(up ? 'gift icon' : 'gift bar'));
     expect(find.text('gift bar'), findsOneWidget);
     expect(find.text('خدمات أخرى').hitTestable(), findsNothing);
-    final top = t.getTopLeft(find.text('إلى أين؟')).dy;
+    final top = t.getTopLeft(find.text('وين ماشي؟')).dy;
 
-    await t.drag(find.text('إلى أين؟'), const Offset(0, -400));
+    await t.drag(find.text('وين ماشي؟'), const Offset(0, -400));
     await t.pumpAndSettle();
     expect(expanded.value, isTrue);
     expect(find.text('gift icon'), findsOneWidget);
-    expect(t.getTopLeft(find.text('إلى أين؟')).dy, lessThan(top - 150), reason: 'the same panel, higher');
+    expect(t.getTopLeft(find.text('وين ماشي؟')).dy, lessThan(top - 150), reason: 'the same panel, higher');
     expect(find.text('خدمات أخرى').hitTestable(), findsOneWidget);
     for (final id in ['scheduled', 'recurring', 'wallet', 'invite']) {
       expect(find.byKey(ValueKey('home-more-$id')).hitTestable(), findsOneWidget, reason: id);
@@ -147,13 +147,13 @@ void main() {
     await t.tap(find.byKey(const ValueKey('home-more-wallet')));
     expect(opened, ['wallet']);
     // the field and the sideways row are still there
-    expect(find.text('إلى أين؟').hitTestable(), findsOneWidget);
+    expect(find.text('وين ماشي؟').hitTestable(), findsOneWidget);
     expect(find.byKey(const ValueKey('home-services')).hitTestable(), findsOneWidget);
 
-    await t.drag(find.text('إلى أين؟'), const Offset(0, 400));
+    await t.drag(find.text('وين ماشي؟'), const Offset(0, 400));
     await t.pumpAndSettle();
     expect(expanded.value, isFalse);
-    expect(t.getTopLeft(find.text('إلى أين؟')).dy, closeTo(top, 1));
+    expect(t.getTopLeft(find.text('وين ماشي؟')).dy, closeTo(top, 1));
     expect(find.text('gift bar'), findsOneWidget);
   });
 
@@ -172,16 +172,16 @@ void main() {
     testWidgets('no overflow on ${size.width.toInt()}×${size.height.toInt()}, compact and pulled up', (t) async {
       await _pump(t, _many(), size: size, more: _more(null));
       expect(t.takeException(), isNull);
-      await t.drag(find.text('إلى أين؟'), const Offset(0, -500));
+      await t.drag(find.text('وين ماشي؟'), const Offset(0, -500));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(find.text('إلى أين؟').hitTestable(), findsOneWidget);
+      expect(find.text('وين ماشي؟').hitTestable(), findsOneWidget);
     });
   }
 
   test('the owner\'s names, and the admin\'s own name when he set one', () {
     final list = HomeServices.build(rtl: true, onRideWithoutDestination: () {}, onSoon: (_) {});
-    expect([for (final s in list) s.label], ['رحلة مفتوحة', 'نقل بضائع', 'طرود', 'ساحبة']);
+    expect([for (final s in list) s.label], ['رحلة مفتوحة', 'نقل بضائع', 'توصيل', 'ساحبة']);
     final named = HomeServices.build(rtl: true, onRideWithoutDestination: () {}, onSoon: (_) {}, freight: FreightHome({'home_name': 'نقل أثاث'}));
     expect(named[1].label, 'نقل أثاث');
   });

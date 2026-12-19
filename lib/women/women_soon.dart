@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../functions/functions.dart';
 import 'women_ride.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «تاكسيستا نسائي قريبًا» (owner 2026-11-29): the rider sees the service before it opens, «بلّغني» puts
 /// him on the list for his city, and the server tells him the day the admin opens it.
@@ -117,7 +118,7 @@ class WomenSoon {
                                     });
                                   },
                             icon: busy
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                ? const PulseDot(size: 18, color: Colors.white)
                                 : const Icon(Icons.notifications_none_rounded),
                             label: Text('بلّغني أول ما يبدأ', style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w800)),
                           ),

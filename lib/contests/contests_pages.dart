@@ -10,6 +10,7 @@ import '../functions/calls/admin_call_controller.dart' show appNavigatorKey;
 import '../functions/functions.dart' show bearerToken;
 import 'contests_api.dart';
 import 'contests_kit.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «مسابقات تاكسيستا»: every contest post for this person, newest first. Old contests stay with
 /// their winners post above them, and keep their likes, comments and shares.
@@ -79,7 +80,7 @@ class _ContestsFeedPageState extends State<ContestsFeedPage> {
           onRefresh: _load,
           child: _posts == null
               ? ListView(children: [
-                  SizedBox(height: 260, child: Center(child: _failed ? _empty('ما قدرناش نجيبوا المنشورات', 'تأكد من الإنترنت واسحب لتحت باش تحاول مرة ثانية.') : const CircularProgressIndicator())),
+                  SizedBox(height: 260, child: Center(child: _failed ? _empty('ما قدرناش نجيبوا المنشورات', 'تأكد من الإنترنت واسحب لتحت باش تحاول مرة ثانية.') : const SkeletonList(count: 2, itemHeight: 110, shrinkWrap: true))),
                 ])
               : _posts!.isEmpty
                   ? ListView(children: [SizedBox(height: 320, child: Center(child: _empty('ما فيش منشورات توا', 'المسابقات والأخبار من تاكسيستا تنزل هنا، وتوصلك إشعار أول ما تنزل.')))])
@@ -425,7 +426,7 @@ class _ContestPostPageState extends State<ContestPostPage> {
         backgroundColor: p.surface,
         appBar: _bar(context, 'منشور تاكسيستا'),
         body: post == null
-            ? Center(child: _gone ? Text('المنشور مش موجود', style: p.text(15, color: p.sub)) : const CircularProgressIndicator())
+            ? (_gone ? Center(child: Text('المنشور مش موجود', style: p.text(15, color: p.sub))) : const SkeletonPage())
             : Column(children: [
                 Expanded(
                   child: RefreshIndicator(
@@ -598,7 +599,7 @@ class _ContestPostPageState extends State<ContestPostPage> {
         ),
       ),
       const SizedBox(width: 8),
-      _sending ? const SizedBox(width: 40, height: 40, child: Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2.4))) : _sendButton(_sendPlain),
+      _sending ? const SizedBox(width: 40, height: 40, child: Center(child: PulseDot(size: 20))) : _sendButton(_sendPlain),
       ]),
     ]));
   }
@@ -758,9 +759,7 @@ class _PredictionSheetState extends State<PredictionSheet> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: ContestLook.brand, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                   onPressed: _ready && !_sending ? _send : null,
-                  child: _sending
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white))
-                      : Text('انشر توقّعي', style: p.text(16, weight: FontWeight.w800, color: Colors.white)),
+                  child: BusyLine(busy: _sending, child: Text('انشر توقّعي', style: p.text(16, weight: FontWeight.w800, color: Colors.white))),
                 ),
               ),
             ]),
@@ -966,7 +965,7 @@ class _ContestLinkPageState extends State<ContestLinkPage> {
                     ),
                   ]),
                 )
-              : const CircularProgressIndicator(),
+              : const PulseDot(size: 26),
         ),
       ),
     );

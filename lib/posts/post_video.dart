@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'posts_api.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// A post's video inside the app, light like Facebook's (owner 2026-11-22):
 ///  - the server's HLS: 4-second pieces, so it starts after the first piece and the phone picks
@@ -188,7 +189,7 @@ class _PostVideoState extends State<PostVideo> {
                     child: Icon(_failed ? Icons.refresh_rounded : Icons.play_arrow_rounded, size: 40, color: const Color(0xFF0873FF)),
                   ),
                 ),
-              if (buffering) const Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))),
+              if (buffering) const Center(child: PulseDot(size: 36, color: Colors.white)),
               if (_failed)
                 const Positioned(left: 12, right: 12, bottom: 14, child: Text('ما قدرناش نشغّلوه توا. اضغط تعاود.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
               if (!ready && total.inSeconds > 0)

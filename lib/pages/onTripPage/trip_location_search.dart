@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'trip_place.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// A self-contained trip editor: selecting a destination never depends on a
 /// pickup already existing, and neither search nor map selection navigates
@@ -263,7 +264,7 @@ class _TripLocationSearchState extends State<TripLocationSearch> {
                 const SizedBox(height: 18),
                 Text(widget.copy?.asks[TripCopy.of(_role)] ?? (_role == TripPointRole.pickup
                     ? _copy('أين تريد أن يقابلك السائق؟', 'Where should your driver meet you?')
-                    : _copy('إلى أين تريد الذهاب؟', 'Where would you like to go?')),
+                    : _copy('وين ماشي؟', 'Where are you going?')),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 10),
                 TextField(
@@ -297,7 +298,7 @@ class _TripLocationSearchState extends State<TripLocationSearch> {
                 ),
                 if (_searching || _selecting) ...[
                   const SizedBox(height: 6),
-                  const LinearProgressIndicator(minHeight: 2, color: _blue),
+                  const SlimProgress(color: _blue, height: 2),
                   const SizedBox(height: 12),
                 ],
                 if (_error != null)

@@ -25,9 +25,9 @@ class JibliTabs extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: const Color(0xffEEF2F8), borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
-          Expanded(child: _tab(false, tr('وصّل 📦', 'Send 📦'), const ValueKey('tab-send'))),
+          Expanded(child: _tab(false, tr('طرد من مكان لمكان', 'A parcel, A to B'), const ValueKey('tab-send'))),
           const SizedBox(width: 4),
-          Expanded(child: _tab(true, tr('$name 🛍', 'Bring me 🛍'), const ValueKey('tab-jibli'))),
+          Expanded(child: _tab(true, tr(name, 'Bring me'), const ValueKey('tab-jibli'))),
         ]),
       );
 
@@ -49,7 +49,7 @@ class JibliTabs extends StatelessWidget {
             borderRadius: BorderRadius.circular(11),
             boxShadow: on ? const [BoxShadow(color: Color(0x1A0D1A3D), blurRadius: 8, offset: Offset(0, 2))] : null,
           ),
-          child: Text(text, maxLines: 1, style: Jb.t(14.5, w: FontWeight.w900, c: on ? Jb.blue : Jb.sub)),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(14, w: FontWeight.w900, c: on ? Jb.blue : Jb.sub)),
         ),
       ),
     );

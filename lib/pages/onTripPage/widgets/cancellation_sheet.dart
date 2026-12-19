@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../../styles/styles.dart';
-import '../../../widgets/widgets.dart';
+import '../../../functions/tr.dart';
+import '../../../widgets/cancel_sheet.dart';
+import '../../../widgets/glass.dart';
 
+/// «تبي تلغي المشوار؟» over the ride screen (design board B): the same glass sheet as «جيب لي», with the reasons
+/// and prices the server gives for this stage (smart cancel fees: a paid reason shows its price on its chip and
+/// on the button). The screen under it keeps the choice and sends the cancel; this only shows it.
 class CancellationSheet extends StatelessWidget {
   const CancellationSheet({
     super.key,
@@ -17,6 +21,9 @@ class CancellationSheet extends StatelessWidget {
     required this.onCustomReasonChanged,
     required this.onKeepRide,
     required this.onConfirmCancellation,
+    this.free = false,
+    this.captainLine,
+    this.rideId,
   });
 
   /// Each entry is one admin-configured cancellation reason as returned by
@@ -33,200 +40,63 @@ class CancellationSheet extends StatelessWidget {
   final VoidCallback onKeepRide;
   final Future<void> Function() onConfirmCancellation;
 
+  /// nobody accepted yet: «الإلغاء مجاني»
+  final bool free;
+
+  /// «الكابتن خالد جاي ليك»
+  final String? captainLine;
+
+  /// the ride, for the reason said by voice (it goes to support with the ride)
+  final String? rideId;
+
   String _text(String key) => copy[key]?.toString() ?? '';
 
-  /// Whether the currently-selected reason is admin-flagged
-  /// treats_as_no_driver_found - purely to show the rider an honest heads-up
-  /// before they confirm, never used to decide anything else client-side
-  /// (the backend is the sole source of truth for what actually happens).
-  bool _selectedReasonIsRecoverable() {
-    if (selectedReasonId.isEmpty || selectedReasonId == otherValue) {
-      return false;
-    }
-    for (final item in reasons) {
-      if (item['id'].toString() == selectedReasonId) {
-        return item['treats_as_no_driver_found'] == true;
-      }
-    }
-    return false;
-  }
+  List<CancelReason> get _reasons => [for (final r in reasons) if (r is Map && r['id'] != null) CancelReason.fromServer(r)];
+
+  String get _selected => selectedReasonId == otherValue ? CancelReason.otherKey : selectedReasonId;
 
   @override
   Widget build(BuildContext context) {
+    final list = _reasons;
+    CancelReason? chosen;
+    for (final r in list) {
+      if (r.id == _selected) chosen = r;
+    }
     return Positioned.fill(
       child: Material(
-        color: Colors.black.withValues(alpha: 0.55),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(20.w),
-              child: Container(
-                width: double.infinity,
-                constraints: BoxConstraints(maxWidth: 460.w),
-                padding: EdgeInsets.all(20.w),
-                decoration: BoxDecoration(
-                  color: page,
-                  borderRadius: BorderRadius.circular(24.r),
+        color: const Color(0x660D1A3D),
+        child: Column(children: [
+          Expanded(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onKeepRide)),
+          GlassSheetFrame(
+            child: CancelSheetBody(
+              key: const ValueKey('ride-cancel-sheet'),
+              title: tr('تبي تلغي المشوار؟', 'Cancel the ride?'),
+              free: free,
+              freeLine: tr('ما قبلهش حتى كابتن توّا.', 'No captain took it yet.'),
+              line: free ? null : captainLine,
+              reasons: list,
+              selected: _selected,
+              onSelected: (id) => onReasonSelected(id == CancelReason.otherKey ? otherValue : id),
+              onTyped: onCustomReasonChanged,
+              otherLabel: copy['text_cancel_other_reason']?.toString(),
+              error: errorText,
+              notice: (r) => r.recoverable ? _text('text_recovery_cancel_notice') : null,
+              actions: [
+                CancelAction(tr('خلّي المشوار', 'Keep the ride'), (_) => onKeepRide(), key: const ValueKey('ride-cancel-keep')),
+                CancelAction(
+                  chosen != null && chosen.paid ? tr('ألغي · ${chosen.feeShort}', 'Cancel · ${chosen.feeShort}') : tr('ألغي المشوار', 'Cancel the ride'),
+                  (c) async {
+                    await onConfirmCancellation();
+                    final id = rideId;
+                    if (c.voice != null && id != null && id.isNotEmpty) unawaited(CancelVoice.send('ride', id, c.voice!));
+                  },
+                  kind: CancelActionKind.danger,
+                  key: const ValueKey('ride-cancel-confirm'),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 64.w,
-                        height: 64.w,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              const Color(0xffEF4444).withValues(alpha: 0.10),
-                        ),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          color: Color(0xffEF4444),
-                          size: 34,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 14.h),
-                    ...reasons.map(
-                      (item) => _ReasonTile(
-                        label: (item['reason'] ?? '').toString(),
-                        selected: selectedReasonId == item['id'].toString(),
-                        onTap: () => onReasonSelected(item['id'].toString()),
-                      ),
-                    ),
-                    _ReasonTile(
-                      // «سبب آخر», not the saved places' «أماكن مختلفة» (same old key)
-                      label: copy['text_cancel_other_reason']?.toString() ?? _text('text_others'),
-                      selected: selectedReasonId == otherValue,
-                      onTap: () => onReasonSelected(otherValue),
-                    ),
-                    if (selectedReasonId == otherValue) ...[
-                      SizedBox(height: 8.h),
-                      TextField(
-                        minLines: 2,
-                        maxLines: 4,
-                        onChanged: onCustomReasonChanged,
-                        decoration: InputDecoration(
-                          hintText: _text('text_cancelRideReason'),
-                          filled: true,
-                          fillColor: textColor.withValues(alpha: 0.035),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14.r),
-                            borderSide: BorderSide(color: borderLines),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14.r),
-                            borderSide: BorderSide(color: borderLines),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (_selectedReasonIsRecoverable()) ...[
-                      SizedBox(height: 10.h),
-                      Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(12.w),
-                        decoration: BoxDecoration(
-                          color: const Color(0xff1677FF).withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                        child: Text(
-                          _text('text_recovery_cancel_notice'),
-                          style: GoogleFonts.cairo(
-                            fontSize: 12.sp,
-                            color: textColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (errorText.isNotEmpty) ...[
-                      SizedBox(height: 8.h),
-                      Text(
-                        errorText,
-                        style: GoogleFonts.cairo(
-                          fontSize: 12.sp,
-                          color: const Color(0xffDC2626),
-                        ),
-                      ),
-                    ],
-                    SizedBox(height: 18.h),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Button(
-                            onTap: onKeepRide,
-                            text: _text('tex_dontcancel'),
-                            backgroundcolor: textColor.withValues(alpha: 0.08),
-                            textcolor: textColor,
-                            width: double.infinity,
-                          ),
-                        ),
-                        SizedBox(width: 10.w),
-                        Expanded(
-                          child: Button(
-                            onTap: onConfirmCancellation,
-                            text: _text('text_cancel'),
-                            backgroundcolor: const Color(0xffEF4444),
-                            textcolor: Colors.white,
-                            width: double.infinity,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ReasonTile extends StatelessWidget {
-  const _ReasonTile({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12.r),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 9.h, horizontal: 4.w),
-          child: Row(
-            children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? buttonColor : hintColor,
-              ),
-              SizedBox(width: 10.w),
-              Expanded(
-                child: Text(
-                  label,
-                  style: GoogleFonts.cairo(
-                    fontSize: 13.sp,
-                    color: textColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        ]),
       ),
     );
   }

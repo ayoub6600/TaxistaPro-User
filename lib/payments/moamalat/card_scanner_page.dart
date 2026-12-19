@@ -12,6 +12,7 @@ import 'card_scan_session.dart';
 import 'card_scanner.dart';
 import 'card_text_parser.dart';
 import 'card_visual.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Taxista blue (never another app's brand colour): the frame while reading.
 const Color _blue = CardVisual.taxistaBlue;
@@ -656,7 +657,7 @@ class _CardScannerPageState extends State<CardScannerPage> with WidgetsBindingOb
         icon = const Icon(Icons.check_circle_rounded, color: _green, size: 18, key: ValueKey('locked'));
         break;
       case FieldState.reading:
-        icon = const SizedBox(width: 16, height: 16, key: ValueKey('reading'), child: CircularProgressIndicator(strokeWidth: 2, color: _blue));
+        icon = const PulseDot(key: ValueKey('reading'), size: 16, color: _blue);
         break;
       case FieldState.searching:
         icon = Icon(Icons.radio_button_unchecked_rounded, color: Colors.white.withValues(alpha: 0.35), size: 18, key: const ValueKey('searching'));

@@ -8,6 +8,7 @@ import 'package:taxista/pages/login/login.dart';
 import '../../functions/functions.dart';
 import '../../styles/styles.dart';
 import '../../translations/translation.dart';
+import 'package:taxista/widgets/loading.dart';
 import 'notice_open.dart';
 import 'notice_target.dart';
 
@@ -244,7 +245,7 @@ class _NotificationPageState extends State<NotificationPage> {
                                     padding: const EdgeInsets.only(top: 8),
                                     child: Center(
                                       child: _more
-                                          ? const CircularProgressIndicator()
+                                          ? const PulseDot(size: 24)
                                           : TextButton(
                                               onPressed: _loadMore,
                                               child: Text(languages[choosenLanguage]?['text_loadmore']?.toString() ?? (_rtl ? 'عرض المزيد' : 'Load more'),

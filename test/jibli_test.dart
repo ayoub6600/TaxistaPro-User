@@ -475,12 +475,20 @@ void main() {
       expect(find.textContaining('الكابتن سالم قبل طلبك'), findsOneWidget);
       expect(_key('jb-cancel'), findsNothing);
       expect(find.textContaining('ألغي'), findsNothing);
+      // «تواصل مع الدعم»: the glass sheet first (no cancel in it), the problem, then support with the order
       await _tap(t, _key('jb-support'));
+      expect(_key('jb-support-sheet'), findsOneWidget);
+      expect(find.textContaining('ألغي'), findsNothing);
+      expect(find.textContaining('فالإلغاء توّا عن طريق الدعم بس'), findsOneWidget);
+      await _tap(t, _key('cancel-reason-late'));
+      await _tap(t, _key('jb-support-send'));
       expect(rig.api.log, contains('support jibli 56'));
-      expect(rig.opened, ['support-chat']);
+      expect(rig.opened, ['words 1 الكابتن طوّل', 'support-chat']);
+      expect(_key('jb-support-sheet'), findsNothing);
+      rig.opened.clear();
       await _tap(t, _key('jb-chat'));
       await _tap(t, _key('jb-call'));
-      expect(rig.opened, ['support-chat', 'chat req-56', 'call req-56']);
+      expect(rig.opened, ['chat req-56', 'call req-56']);
     });
 
     testWidgets('in the store: what he found live, the captain\'s ask in one tap, a short wallet on «موافق» shows the sheet', (t) async {

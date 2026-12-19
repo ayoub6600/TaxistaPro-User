@@ -71,7 +71,7 @@ extension _DropLocationSearch on _DropLocationView {
                       subtitle: p.subtitle.isEmpty
                           ? null
                           : Text(p.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.notoSans(fontSize: 11.5, color: _pickerMuted)),
-                      trailing: _openingPlace == p.id ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2)) : null,
+                      trailing: _openingPlace == p.id ? const PulseDot(size: 18, color: LoadingLook.blue) : null,
                     );
                   },
                 ),

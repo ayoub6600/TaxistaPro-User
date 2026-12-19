@@ -525,6 +525,9 @@ userLogout() async {
 
 //request history
 List myHistory = [];
+
+/// the order open on the details page (an index into [myHistory])
+dynamic selectedHistory;
 Map<String, dynamic> myHistoryPage = {};
 
 String historyFiltter = 'is_completed=1';

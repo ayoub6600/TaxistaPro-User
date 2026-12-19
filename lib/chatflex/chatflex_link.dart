@@ -8,6 +8,7 @@ import '../community/community_kit.dart';
 import '../functions/functions.dart';
 import '../styles/styles.dart';
 import '../widgets/chat/chat_kit.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «ربط شات فلكس» (owner 2026-12-05): ChatFlex asks to link this rider's Taxista account. The page
 /// opens inside the app (the rider is already signed in: no phone, no password) from
@@ -238,9 +239,7 @@ class _ChatFlexLinkPageState extends State<ChatFlexLinkPage> {
                       key: const ValueKey('chatflex-allow'),
                       onPressed: _busy ? null : () => _answer(true),
                       style: FilledButton.styleFrom(backgroundColor: theme, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      child: _busy
-                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                          : Text('اسمح', style: p.text(17, weight: FontWeight.w800, color: Colors.white)),
+                      child: BusyLine(busy: _busy, child: Text('اسمح', style: p.text(17, weight: FontWeight.w800, color: Colors.white))),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -369,7 +368,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
         backgroundColor: p.background,
         appBar: communityAppBar(context, 'التطبيقات المربوطة', subtitle: 'تطبيقات تقدر تحجزلك رحلات تاكسيستا بعد تأكيدك'),
         body: !_loaded
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList(count: 3, itemHeight: 76)
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
@@ -410,7 +409,7 @@ class _LinkedAppsPageState extends State<LinkedAppsPage> {
                           ]),
                         ),
                         _removing == (a['id'] as num?)?.toInt()
-                            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2))
+                            ? const PulseDot(size: 22, color: LoadingLook.blue)
                             : TextButton(
                                 key: ValueKey('linked-app-unlink-${a['id']}'),
                                 onPressed: () => _unlink(a),

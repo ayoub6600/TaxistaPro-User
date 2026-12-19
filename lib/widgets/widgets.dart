@@ -14,6 +14,7 @@ import '../pages/NavigatorPages/walletpage.dart';
 import '../styles/styles.dart';
 import '../translations/translation.dart';
 import '../navigation/guarded_navigation.dart';
+import 'package:taxista/widgets/loading.dart';
 
 //button style
 
@@ -92,13 +93,7 @@ class _ButtonState extends State<Button> {
           padding: EdgeInsets.only(
               left: media.width * twenty, right: media.width * twenty),
           alignment: Alignment.center,
-          child: _running
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2.4, color: widget.textcolor is Color ? widget.textcolor as Color : Colors.white),
-                )
-              : FittedBox(
+          child: BusyLine(busy: _running, color: widget.textcolor is Color ? widget.textcolor as Color : Colors.white, child: FittedBox(
             fit: BoxFit.contain,
             child: Text(
               widget.text,
@@ -108,7 +103,7 @@ class _ButtonState extends State<Button> {
                   color: widget.textcolor ?? Colors.white,
                   fontWeight: widget.fontweight ?? FontWeight.w800),
             ),
-          ),
+          )),
         ),
       ),
     );

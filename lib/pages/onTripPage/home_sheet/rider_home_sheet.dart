@@ -15,7 +15,7 @@ const _field = Color(0xFFF1F3F6);
 
 /// The calm frosted-glass panel pinned at the bottom of the home map.
 ///
-/// Compact: «إلى أين؟» with «أماكني» beside it, then the services as tinted rounded squares that scroll
+/// Compact: «وين ماشي؟» with «أماكني» beside it, then the services as tinted rounded squares that scroll
 /// sideways (a blue line under them follows the real scroll). Dragged up, the same panel grows
 /// over the map and shows «خدمات أخرى» ([more]: other pages the app has, never the services of the
 /// row again); dragged down it goes back. [above] floats over the map just above the panel (the
@@ -342,7 +342,7 @@ class _WhereTo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = rtl ? 'إلى أين؟' : 'Where to?';
+    final label = rtl ? 'وين ماشي؟' : 'Where to?';
     return Semantics(
       button: true,
       label: label,

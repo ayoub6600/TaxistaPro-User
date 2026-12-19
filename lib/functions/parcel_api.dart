@@ -15,10 +15,15 @@ class ParcelHome {
   bool get enabled => raw['enabled'] == true;
   String get city => '${raw['city'] ?? ''}';
 
-  /// the button's name on the home bar, set in the admin («طرود» by default, owner 2026-11-16)
-  static String homeNameOf(ParcelHome? h, bool rtl) {
-    final v = '${h?.raw[rtl ? 'home_name' : 'home_name_en'] ?? ''}'.trim();
-    return v.isNotEmpty ? v : (rtl ? 'طرود' : 'Parcels');
+  /// the «توصيل» button's name on the home bar (board C): the server's `tile_name` (the owner's, set in the
+  /// admin, the same for parcels and «جيب لي»), else «توصيل»
+  static String homeNameOf(ParcelHome? h, bool rtl) => tileNameOf(h?.raw, rtl);
+
+  static String tileNameOf(Map? raw, bool rtl) {
+    final ar = '${raw?['tile_name'] ?? ''}'.trim();
+    final en = '${raw?['tile_name_en'] ?? ''}'.trim();
+    if (rtl) return ar.isNotEmpty ? ar : 'توصيل';
+    return en.isNotEmpty ? en : (ar.isNotEmpty ? ar : 'Delivery');
   }
   /// the words that take turns on the page's title («طرود، أمانات، توصيل», set in the admin)
   List<String> words(bool rtl) {

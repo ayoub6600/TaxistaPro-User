@@ -7,6 +7,7 @@ import '../../../functions/functions.dart' as app;
 import '../../../functions/rider_password_reset.dart';
 import '../../../styles/styles.dart';
 import 'auth_policy.dart';
+import 'package:taxista/widgets/loading.dart';
 
 enum _Step { phone, code, password }
 
@@ -418,17 +419,12 @@ class _ModernForgotPasswordState extends State<ModernForgotPassword> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18)),
                   ),
-                  child: _loading
-                      ? const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
-                      : Text(switch (_step) {
+                  child: BusyLine(busy: _loading, child: Text(switch (_step) {
                           _Step.phone => _copy('متابعة', 'Continue'),
                           _Step.code => _copy('تحقق من الرمز', 'Verify code'),
                           _Step.password =>
                             _copy('حفظ كلمة المرور', 'Save password'),
-                        }),
+                        })),
                 ),
                 if (_step == _Step.code) ...[
                   const SizedBox(height: 10),

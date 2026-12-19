@@ -108,6 +108,7 @@ void main() {
     await t.pumpWidget(_app(const TransferPage()));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('transfer-phone')), phone);
+    await t.pump(const Duration(milliseconds: 500));
     await t.enterText(find.byKey(const ValueKey('transfer-amount')), amount);
     FocusManager.instance.primaryFocus?.unfocus();
     await t.pumpAndSettle();
@@ -162,16 +163,14 @@ void main() {
   testWidgets('confirm a captain', (t) async {
     server();
     await form(t);
-    await next(t, 'كمّل');
     await _save(t, 'confirm_captain');
-    await next(t, 'حوّل 50 د.ل لـسالم');
+    await next(t, 'حوّل 50 د.ل لسالم');
     await _save(t, 'receipt');
   }, skip: skip);
 
   testWidgets('refused: not a captain', (t) async {
     server(lookup: () => refused(404, 'الرقم هذا مش رقم كابتن في تاكسيستا.'));
     await form(t, phone: '0921111111');
-    await next(t, 'كمّل');
     await _save(t, 'refuse_not_captain');
   }, skip: skip);
 
@@ -179,14 +178,12 @@ void main() {
     final state = fakeState(dailyLeft: 30, sendable: 30);
     server(state: state);
     await form(t);
-    await next(t, 'كمّل');
     await _save(t, 'refuse_daily');
   }, skip: skip);
 
   testWidgets('refused: gift money', (t) async {
     server();
     await form(t, amount: '100');
-    await next(t, 'كمّل');
     await _save(t, 'refuse_promo');
   }, skip: skip);
 
@@ -194,7 +191,6 @@ void main() {
     final state = fakeState(balance: 30.25, gift: 0, sendable: 29.95);
     server(state: state);
     await form(t);
-    await next(t, 'كمّل');
     await _save(t, 'refuse_balance');
   }, skip: skip);
 }

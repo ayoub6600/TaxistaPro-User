@@ -50,8 +50,10 @@ class TransferApi {
   static Future<TransferResult<TransferState>> state() =>
       _call(() => _get('transfers'), TransferState.fromJson);
 
-  static Future<TransferResult<List<TransferAccount>>> lookup(String phone) =>
-      _call(() => _post('transfers/lookup', {'phone': phone}), TransferAccount.listFrom);
+  /// [auto]: the name shows by itself once the number is complete (v1.2: 20 numbers a day, then 429
+  /// `lookup_limit` and the «كمّل» button again)
+  static Future<TransferResult<List<TransferAccount>>> lookup(String phone, {bool auto = false}) =>
+      _call(() => _post('transfers/lookup', {'phone': phone, if (auto) 'auto': true}), TransferAccount.listFrom);
 
   /// [fee] is the fee the rider SAW; [clientKey] stays the same for every retry of one transfer.
   static Future<TransferResult<TransferReceipt>> send({

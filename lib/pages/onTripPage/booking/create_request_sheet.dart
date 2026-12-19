@@ -420,9 +420,7 @@ class _CreateRequestBottomSheetState extends State<CreateRequestBottomSheet>
                                 child: SizedBox(
                                   height: media.width * 0.06,
                                   width: media.width * 0.07,
-                                  child: const CircularProgressIndicator(
-                                    color: Colors.black,
-                                  ),
+                                  child: const Center(child: PulseDot(size: 22)),
                                 ),
                               )
                             : Button(

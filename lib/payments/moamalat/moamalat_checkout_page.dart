@@ -12,6 +12,7 @@ import 'saved_card.dart';
 import 'smart_fill_assistant.dart';
 import 'smart_fill_controller.dart';
 import 'topup_flow.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Builds the payment page view. The default is a real WebView; tests inject
 /// a stand-in so the page's behaviour can be checked without a platform view.
@@ -253,7 +254,7 @@ class _MoamalatCheckoutPageState extends State<MoamalatCheckoutPage> {
           ),
         ),
       ]),
-      if (!_loaded && !_loadFailed) const Center(child: CircularProgressIndicator()),
+      if (!_loaded && !_loadFailed) const Align(alignment: Alignment.topCenter, child: SlimProgress()),
       if (_loadFailed && !_loaded)
         Positioned.fill(
           child: Container(
@@ -284,7 +285,7 @@ class _MoamalatCheckoutPageState extends State<MoamalatCheckoutPage> {
             color: env.background.withOpacity(0.94),
             alignment: Alignment.center,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const CircularProgressIndicator(),
+              const PulseDot(size: 34),
               const SizedBox(height: 16),
               Text(env.t('جارٍ تأكيد الدفع…', 'Confirming your payment…'), style: env.style(size: 15, weight: FontWeight.w800)),
               const SizedBox(height: 4),

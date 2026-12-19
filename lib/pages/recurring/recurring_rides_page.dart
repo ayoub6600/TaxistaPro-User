@@ -13,6 +13,7 @@ import '../../functions/repeat_choice.dart';
 import 'recurring_start_card.dart';
 import 'recurring_regular_card.dart';
 import '../../functions/live_activity.dart';
+import 'package:taxista/widgets/loading.dart';
 
 const _blue = Color(0xff0873FF);
 const _navy = Color(0xff0B2A5B);
@@ -547,12 +548,10 @@ class _AnswerButton extends StatelessWidget {
         height: 50,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: onTap == null ? bg.withValues(alpha: .5) : bg, borderRadius: BorderRadius.circular(16)),
-        child: busy
-            ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg))
-            : Row(mainAxisSize: MainAxisSize.min, children: [
+        child: BusyLine(busy: busy, color: fg, child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) ...[Icon(icon, color: fg, size: 20), const SizedBox(width: 6)],
                 Text(label, style: _t(15, w: FontWeight.w800, c: fg)),
-              ]),
+              ])),
       ),
     );
   }

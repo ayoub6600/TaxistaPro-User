@@ -12,7 +12,7 @@ import '../../functions/functions.dart';
 import '../../styles/styles.dart';
 import '../../translations/translation.dart';
 import '../NavigatorPages/editprofile.dart';
-import '../NavigatorPages/history.dart';
+import '../../history/rides_log_page.dart';
 import '../NavigatorPages/notification.dart';
 import '../NavigatorPages/upcoming_scheduled_rides.dart';
 import '../NavigatorPages/referral.dart';
@@ -144,8 +144,8 @@ class _NavDrawerState extends State<NavDrawer> {
                           ),
                           _DrawerItem(
                             image: 'assets/images/booking.png',
-                            text: t('text_enable_history', 'سجل الرحلات', 'Ride history'),
-                            onTap: () => _open(MaterialPageRoute(builder: (context) => const History())),
+                            text: t('text_enable_history', 'سجل المشاوير', 'Ride history'),
+                            onTap: () => _open(MaterialPageRoute(builder: (context) => const RidesLogPage())),
                           ),
                           _DrawerItem(
                             image: 'assets/images/booking.png',

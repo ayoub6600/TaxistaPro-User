@@ -11,6 +11,7 @@ import '../widgets/widgets.dart' show Button;
 import 'ambassadors_api.dart';
 import 'ambassadors_kit.dart';
 import 'ambassadors_sheets.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// Opens the wallet to top up (any method the rider's market has), then comes back.
 typedef AmbOpenWallet = Future<void> Function(BuildContext context);
@@ -114,7 +115,7 @@ class _AmbassadorsPageState extends State<AmbassadorsPage> {
   }
 
   Widget _waiting() {
-    if (_loading || _error == null) return const Center(child: CircularProgressIndicator(color: AmbLook.blue));
+    if (_loading || _error == null) return const SkeletonPage();
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -514,7 +515,7 @@ class _AmbassadorGoldPageState extends State<AmbassadorGoldPage> {
         body: ValueListenableBuilder<AmbassadorState?>(
           valueListenable: AmbassadorsApi.state,
           builder: (context, s, _) {
-            if (s == null) return const Center(child: CircularProgressIndicator(color: AmbLook.gold));
+            if (s == null) return const SkeletonPage();
             final buy = s.gold.enabled && !s.gold.active && s.active;
             return Column(children: [
               Expanded(

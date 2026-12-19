@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:latlong2/latlong.dart' as ll;
 
 import 'trip_place.dart';
+import 'package:taxista/widgets/loading.dart';
 
 class TripMapPicker extends StatefulWidget {
   const TripMapPicker({
@@ -189,8 +190,7 @@ class _TripMapPickerState extends State<TripMapPicker> {
                   const SizedBox(height: 8),
                   if (_loading || _moving)
                     Row(children: [
-                      SizedBox(width: 16, height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: _color)),
+                      PulseDot(size: 16, color: _color),
                       const SizedBox(width: 10),
                       Expanded(child: Text(_copy('جارٍ تحديد العنوان…', 'Finding the address…'))),
                     ])

@@ -35,7 +35,7 @@ void main() {
     expect(ServiceKind.of({'service_kind': 'tow'}).title(const {}), '🚛 ساحبة');
     expect(ServiceKind.of({'service_kind': 'freight'}).title(const {}), '🚚 نقل');
     expect(ServiceKind.of({'service_kind': 'intercity'}).title(const {}), '🛣 سفر بين المدن');
-    expect(ServiceKind.of(const {}).title(const {}), '🚕 رحلة');
+    expect(ServiceKind.of(const {}).title(const {}), '🚕 مشوار');
     expect(ServiceKind.of({'tow': {}}).kind, 'tow');
     expect(ServiceKind.of({'is_out_station': 1}).kind, 'intercity');
     expect(ServiceKind.of({'service_kind': 'parcel'}).color, isNot(ServiceKind.of({'service_kind': 'tow'}).color));
@@ -44,30 +44,31 @@ void main() {
   test('wallet lines: the service label with its icon and the trip number', () {
     expect(ServiceKind.walletLine({'service_kind': 'parcel', 'service_label': 'طرد', 'request_number': 'REQ_1'}), '📦 طرد REQ_1');
     expect(ServiceKind.walletLine({'service_label': 'ونش', 'request_number': 'REQ_2'}), '🚛 ونش REQ_2');
-    expect(ServiceKind.walletLine({'request_number': 'REQ_3'}), 'رحلة REQ_3', reason: 'an older line');
+    expect(ServiceKind.walletLine({'request_number': 'REQ_3'}), 'مشوار REQ_3', reason: 'an older line');
+    expect(ServiceKind.walletLine({'service_kind': 'ride', 'service_label': 'رحلة', 'request_number': 'REQ_4'}), '🚕 مشوار REQ_4');
     expect(ServiceKind.walletLine({'remarks': 'top up'}), isNull);
   });
 
-  test('«اطلبها مرة ثانية»: a parcel or a ride with both places; not a tow, a freight, a trip between cities or a rental', () {
+  test('«اطلبه مرة ثانية»: every service with its places; not a rental, not a ride with no destination', () {
     expect(HistoryAgain.can(_parcelRide()), isTrue);
     expect(HistoryAgain.drop(_parcelRide())!.lat, 32.39, reason: 'numbers that came as text');
-    expect(HistoryAgain.can({..._parcelRide(), 'service_kind': 'ride'}), isTrue);
-    for (final k in ['tow', 'freight', 'intercity']) {
-      expect(HistoryAgain.can({..._parcelRide(), 'service_kind': k}), isFalse, reason: k);
+    for (final k in ['ride', 'tow', 'freight', 'intercity']) {
+      expect(HistoryAgain.can({..._parcelRide(), 'service_kind': k, 'parcel': null}), isTrue, reason: k);
     }
-    expect(HistoryAgain.can({..._parcelRide(), 'service_kind': 'ride', 'is_rental': true}), isFalse);
-    expect(HistoryAgain.can({..._parcelRide(), 'drop_lat': null}), isFalse, reason: 'a ride without a destination');
+    expect(HistoryAgain.can({..._parcelRide(), 'service_kind': 'ride', 'parcel': null, 'is_rental': true}), isFalse);
+    expect(HistoryAgain.can({..._parcelRide(), 'drop_lat': null}), isFalse, reason: 'a parcel without a destination');
+    expect(HistoryAgain.can({..._parcelRide(), 'service_kind': 'tow', 'parcel': null, 'drop_lat': null}), isTrue, reason: 'a tow can be asked to anywhere');
   });
 
-  testWidgets('the history card: the kind and «اطلبها مرة ثانية» (only where it can be)', (t) async {
+  testWidgets('the details header: the kind and «اطلبه مرة ثانية» (only where it can be)', (t) async {
     var again = 0;
     await t.pumpWidget(_app(HistoryServiceHeader(ride: _parcelRide(), onAgain: () => again++)));
     expect(find.text('📦 طرد لـأحمد'), findsOneWidget);
-    await t.tap(find.text('اطلبها مرة ثانية'));
+    await t.tap(find.text('اطلبه مرة ثانية'));
     expect(again, 1);
-    await t.pumpWidget(_app(HistoryServiceHeader(ride: {..._parcelRide(), 'service_kind': 'tow', 'parcel': null}, onAgain: () => again++)));
-    expect(find.text('🚛 ساحبة'), findsOneWidget);
-    expect(find.text('اطلبها مرة ثانية'), findsNothing);
+    await t.pumpWidget(_app(HistoryServiceHeader(ride: {..._parcelRide(), 'service_kind': 'ride', 'parcel': null, 'is_rental': true}, onAgain: () => again++)));
+    expect(find.text('🚕 مشوار'), findsOneWidget);
+    expect(find.text('اطلبه مرة ثانية'), findsNothing);
   });
 
   testWidgets('the details page: the parcel\'s receiver, size, who paid how, no code and the problem', (t) async {

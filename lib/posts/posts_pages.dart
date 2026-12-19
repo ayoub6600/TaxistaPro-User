@@ -14,6 +14,7 @@ import '../functions/functions.dart' show bearerToken, url;
 import 'post_comments.dart';
 import 'post_video.dart';
 import 'posts_api.dart';
+import 'package:taxista/widgets/loading.dart';
 
 /// «منشورات تاكسيستا»: the look (Taxista navy / blue, Cairo) shared by the feed, a post and the home card.
 class PostLook {
@@ -138,7 +139,7 @@ class _PostsFeedPageState extends State<PostsFeedPage> {
         body: RefreshIndicator(
           onRefresh: _load,
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(count: 3, itemHeight: 220, leading: true, action: true)
               : _posts.isEmpty
                   ? ListView(children: [
                       const SizedBox(height: 120),
@@ -455,7 +456,7 @@ class _PostPageState extends State<PostPage> {
         backgroundColor: PostLook.ground,
         appBar: AppBar(backgroundColor: PostLook.navy, foregroundColor: Colors.white, title: Text('منشور', style: PostLook.t(18, w: FontWeight.w800, color: Colors.white))),
         body: p == null
-            ? Center(child: _gone ? Text('المنشور مش موجود', style: PostLook.t(15, color: PostLook.sub)) : const CircularProgressIndicator())
+            ? (_gone ? Center(child: Text('المنشور مش موجود', style: PostLook.t(15, color: PostLook.sub))) : const SkeletonPage())
             : Column(children: [
                 Expanded(
                   child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 12), children: [
@@ -512,7 +513,7 @@ class _PostPageState extends State<PostPage> {
                         IconButton.filled(
                           onPressed: _sending ? null : _send,
                           style: IconButton.styleFrom(backgroundColor: PostLook.brand, minimumSize: const Size(46, 46)),
-                          icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send_rounded, color: Colors.white),
+                          icon: _sending ? const PulseDot(size: 18, color: Colors.white) : const Icon(Icons.send_rounded, color: Colors.white),
                           tooltip: 'إرسال',
                         ),
                       ]),
