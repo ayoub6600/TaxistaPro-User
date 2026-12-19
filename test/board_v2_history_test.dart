@@ -95,7 +95,7 @@ void main() {
 
       final none = HistoryEntry.of(row(3, cancelled: true, method: '0', accepted: false, day: '18/12/2026', jibli: {...jibliBlock(41, 'expired'), 'names': []}));
       expect(none.status, HistoryStatus.none);
-      expect(none.statusLabel, 'ما لقيناش كابتن');
+      expect(none.statusLabel, 'ما تمّش');
       expect(none.line, '3 أصناف · السلة محفوظة');
       expect(none.againLabel, 'جرّب تاني');
       expect(none.dayLabel(_now), 'أمس');
@@ -238,7 +238,7 @@ void main() {
         ]),
       });
       expect(find.text('سجل المشاوير'), findsOneWidget);
-      for (final chip in ['الكل', 'مشاوير', 'توصيل', 'جيب لي', 'ونش', 'كلها', 'تمت', 'ألغيت', 'ما لقيناش كابتن']) {
+      for (final chip in ['الكل', 'مشاوير', 'توصيل', 'جيب لي', 'ونش', 'كلها', 'تمت', 'ألغيت', 'ما تمّش']) {
         expect(find.text(chip), findsWidgets, reason: chip);
       }
       expect(find.text('نقل'), findsNothing);

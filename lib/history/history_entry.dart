@@ -5,7 +5,7 @@ import '../functions/money_label.dart';
 /// The service filter of «سجل المشاوير» (board F): «مشاوير» holds rides and trips between cities, «توصيل» the parcels.
 enum HistoryGroup { ride, parcel, jibli, tow, freight }
 
-/// The status filter: «تمت», «ألغيت», «ما لقيناش كابتن»; [active] (still running or booked ahead) is not listed.
+/// The status filter: «تمت», «ألغيت», «ما تمّش»; [active] (still running or booked ahead) is not listed.
 enum HistoryStatus { done, cancelled, none, active }
 
 /// What «اطلبه مرة ثانية» opens.
@@ -143,7 +143,7 @@ class HistoryEntry {
 
   String get statusLabel => switch (status) {
         HistoryStatus.done => group == HistoryGroup.jibli || group == HistoryGroup.parcel ? 'وصلت' : 'تمت',
-        HistoryStatus.none => 'ما لقيناش كابتن',
+        HistoryStatus.none => 'ما تمّش',
         HistoryStatus.active => 'ماشي توّا',
         HistoryStatus.cancelled => switch ('${raw['cancel_method']}') {
             '2' => 'الكابتن لغاه',
@@ -294,7 +294,7 @@ class HistoryFilter {
     (null, 'كلها'),
     (HistoryStatus.done, 'تمت'),
     (HistoryStatus.cancelled, 'ألغيت'),
-    (HistoryStatus.none, 'ما لقيناش كابتن'),
+    (HistoryStatus.none, 'ما تمّش'),
   ];
 
   bool keeps(HistoryEntry e) => e.status != HistoryStatus.active && (group == null || e.group == group) && (status == null || e.status == status);
