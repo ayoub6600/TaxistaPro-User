@@ -1,0 +1,13 @@
+# ملاحظات للجلسات (Claude Code / Duet)
+
+## 2026-12-22 — «تاكسيستا اقتصادي» هو الاختيار الافتراضي (طلب ايوب)
+- الـ branch: `claude/economy-default` (مبني على `release/rider-6.9.7` عند الـ commit c0c0afd).
+- ليش: ايوب طلب إن الزبون لما يطلب يلقى «تاكسيستا اقتصادي» مختار من البداية بدل «تاكسيستا مفاوضة».
+- الملفات اللي تغيّرت:
+  - `lib/functions/parts/routing_eta.dart`: دالة جديدة `economyServiceIndex()` تلقى أول خدمة سعرها ثابت واسمها فيه «اقتصادي»/economy
+    (مش «قريبًا» ومش مفاوضة). `takeEtaDetails()` تختارها أولاً، وبعدها `is_default` من السيرفر، وبعدها أول خدمة. اختيار الصوت
+    (VoiceBooking.pick) وخدمة نسائي «قريبًا» ما تغيّروش.
+  - `lib/functions/functions.dart`: import لـ `ride_pricing_mode.dart`.
+  - `test/economy_default_test.dart`: اختبار جديد (يعدّي مع test/voice_assistant_test.dart، 126 اختبار).
+- ملاحظة: `flutter test` على لينكس يحتاج `lib/pages/noInternet/noInternet.dart` (الملف اسمه `nointernet.dart`، مشكلة حروف كبيرة/صغيرة قديمة، ما لمستهاش).
+- لو صار تعارض مع شغل في `takeEtaDetails`، خلي الترتيب: اقتصادي ← is_default ← 0.
