@@ -489,16 +489,37 @@ Future<void> refreshEtaPrices() async {
   }
 }
 
+/// «تاكسيستا اقتصادي»: the first fixed-price taxi service whose name says economy (never a «قريبًا» one,
+/// never «مفاوضة»/bidding); -1 when the quote has none
+int economyServiceIndex(List services) {
+  for (var i = 0; i < services.length; i++) {
+    final s = services[i];
+    if (s is! Map) continue;
+    if (WomenRide.isSoon(s)) continue;
+    final name = '${s['name'] ?? s['service_name'] ?? ''}'.trim().toLowerCase();
+    final economy = name.contains('اقتصادي') || name.contains('economy') || name.contains('economic');
+    if (!economy || name.contains('مفاوض')) continue;
+    if (RidePricingMode.fromService(s) == RidePricingMode.riderOffer) continue;
+    return i;
+  }
+  return -1;
+}
+
 /// The services of a quote become the screen's: the default one chosen (never a «قريبًا» service), or the one
 /// he said to «احكي مع تاكسيستا» a moment ago. True when there is one to book.
 bool takeEtaDetails(List data) {
   etaDetails = data;
   if (etaDetails.isEmpty) return false;
+  // «تاكسيستا اقتصادي» (fixed price) is the first choice, not «تاكسيستا مفاوضة» (owner 2026-12-22);
+  // without it the server's is_default, else the first service
+  final economy = economyServiceIndex(etaDetails);
   choosenVehicle = WomenRide.firstBookable(
       etaDetails,
-      (etaDetails.where((element) => element['is_default'] == true).isNotEmpty)
-          ? etaDetails.indexWhere((element) => element['is_default'] == true)
-          : 0);
+      economy >= 0
+          ? economy
+          : (etaDetails.where((element) => element['is_default'] == true).isNotEmpty)
+              ? etaDetails.indexWhere((element) => element['is_default'] == true)
+              : 0);
   choosenVehicle = VoiceBooking.pick(etaDetails, choosenVehicle);
   valueNotifierBook.incrementNotifier();
   valueNotifierHome.incrementNotifier();
