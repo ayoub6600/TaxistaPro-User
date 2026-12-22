@@ -55,7 +55,10 @@ TextStyle _t(double size, {FontWeight weight = FontWeight.w700, Color? color, do
 /// cancelled ones and those nobody took too. Two rows of filters, a header per day, and on each card what it
 /// was, what he paid and «اطلبه مرة ثانية».
 class RidesLogPage extends StatefulWidget {
-  const RidesLogPage({super.key});
+  const RidesLogPage({super.key, this.now});
+
+  /// Optional clock for deterministic history date grouping in tests.
+  final DateTime Function()? now;
 
   /// tests replace the details page
   static void Function(BuildContext context, HistoryEntry e, List<Map> all)? details;
@@ -207,7 +210,7 @@ class _RidesLogPageState extends State<RidesLogPage> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = _filter.rows(_all, DateTime.now());
+    final rows = _filter.rows(_all, widget.now?.call() ?? DateTime.now());
     final first = _all.isEmpty && _loading;
     return Directionality(
       textDirection: TextDirection.rtl,
