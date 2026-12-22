@@ -11,3 +11,8 @@
   - `test/economy_default_test.dart`: اختبار جديد (يعدّي مع test/voice_assistant_test.dart، 126 اختبار).
 - ملاحظة: `flutter test` على لينكس يحتاج `lib/pages/noInternet/noInternet.dart` (الملف اسمه `nointernet.dart`، مشكلة حروف كبيرة/صغيرة قديمة، ما لمستهاش).
 - لو صار تعارض مع شغل في `takeEtaDetails`، خلي الترتيب: اقتصادي ← is_default ← 0.
+
+### 2026-12-22 — الدمج والتوصيل
+- ايوب وافق على الدمج: انضم PR #1 لـ release/rider-6.9.7 (مش main: main قديم من أكتوبر 2025 وكل الشغل على release/rider-6.9.7).
+- يوصل للزبائن بـ Shorebird patch (Dart بس، ما فيش native ولا pubspec ولا assets ولا أيقونات جديدة)، مش نسخة متاجر.
+- ما طلعش patch من هنا (ما فيش حساب Shorebird في الجلسة السحابية). الأوامر في PR #1.
