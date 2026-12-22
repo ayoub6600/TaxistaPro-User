@@ -16,3 +16,9 @@
 - ايوب وافق على الدمج: انضم PR #1 لـ release/rider-6.9.7 (مش main: main قديم من أكتوبر 2025 وكل الشغل على release/rider-6.9.7).
 - يوصل للزبائن بـ Shorebird patch (Dart بس، ما فيش native ولا pubspec ولا assets ولا أيقونات جديدة)، مش نسخة متاجر.
 - ما طلعش patch من هنا (ما فيش حساب Shorebird في الجلسة السحابية). الأوامر في PR #1.
+
+### 2026-12-23 (توقيت ليبيا) — توصيل Shorebird
+- Android: الإصدار المنشور `6.9.8+94`، Patch **#16** (المرجع 954527)، بتاريخ 2026-12-23؛ تم التحقق من `stable` بنسبة 100% لكل معماريات Android الثلاث. لم تظهر اختلافات native/assets في Shorebird، ولم تُستخدم أي أعلام لتجاوزها.
+- الاختبارات: نجح `flutter pub get`، ونجحت مجموعة `flutter test` كاملة: 1067 ناجحًا، 87 متخطاة، صفر فشل. تم تصحيح اختبار تاريخ سجل المشاوير في `5c3329b` بتثبيت الساعة في الاختبار فقط؛ الاختبار المستهدف 11/11 ناجح. هذا هو الـ commit الذي بُني منه Patch #16.
+- iOS: الإصدار `6.9.8+94` ما زال على Patch **#15** السابق. توقف النشر الجديد عند Shorebird (exit 70) بسبب اختلافات native في `CryptoSwift.framework/CryptoSwift` و`FirebaseDatabase.framework/FirebaseDatabase`، واختلاف asset في `App.framework/flutter_assets/fonts/MaterialIcons-Regular.otf`. لم يُنشر Patch جديد ولم يُستخدم `--allow-native-diffs` أو `--allow-asset-diffs`.
+- لم يتغير رقم الإصدار في pubspec ولم يتم الدمج في main.
