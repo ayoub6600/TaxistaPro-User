@@ -128,6 +128,7 @@ class JibliCallSession {
   Future<void> decline() async {
     if (_over || busy.value) return;
     busy.value = true;
+    ++_saying; // nothing more is said or heard while the decline is on its way
     _hush();
     final a = await JibliApi.instance.missingCall(orderId, caseId, 'declined');
     if (_over) return;

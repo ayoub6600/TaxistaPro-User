@@ -238,8 +238,15 @@ class FakeJibli implements JibliBackend {
   Future<JibliAnswer> answerMissing(int orderId, int caseId, {required String action, int? productId, required String via}) async =>
       _say('missing $orderId/$caseId $action ${productId ?? '-'} $via', missingBy?.call(action, productId, via) ?? missingA);
 
+  /// a slow network for the call's posts
+  Duration callTakes = Duration.zero;
+
   @override
-  Future<JibliAnswer> missingCall(int orderId, int caseId, String event) async => _say('call $orderId/$caseId $event', callBy?.call(event) ?? callA);
+  Future<JibliAnswer> missingCall(int orderId, int caseId, String event) async {
+    final a = _say('call $orderId/$caseId $event', callBy?.call(event) ?? callA);
+    if (callTakes > Duration.zero) await Future<void>.delayed(callTakes);
+    return a;
+  }
   @override
   Future<JibliAnswer> support(String type, String id) async => _say('support $type $id', supportA);
   @override

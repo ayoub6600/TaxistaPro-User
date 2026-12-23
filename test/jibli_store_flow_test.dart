@@ -811,6 +811,26 @@ void main() {
       await _tap(t, _key('jb-call-end'));
       expect(rig.api.log, contains('call 56/5 declined'));
       expect(find.byType(JibliCallPage), findsNothing);
+
+      // hung up in the middle of a sentence on a slow network: the assistant stops talking at once
+      await t.pumpWidget(const SizedBox());
+      JibliCallWatch.reset();
+      rig.mouth.played.clear();
+      rig.api
+        ..callTakes = const Duration(seconds: 2)
+        ..showA = ok(talking());
+      await t.pumpWidget(app(const JibliOrderPage(orderId: 56)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(rig.mouth.playing, isTrue);
+      await t.tap(_key('jb-call-end'));
+      await t.pump(const Duration(seconds: 1));
+      expect(rig.mouth.playing, isFalse);
+      expect(rig.mouth.played.length, 1, reason: 'no next clip while the hang-up is on its way');
+      rig.api.showA = ok(settled('removed', 'شلناها من الطلب.', by: 'auto'));
+      await t.pump(const Duration(milliseconds: 1500));
+      await _settle(t);
+      expect(find.byType(JibliCallPage), findsNothing);
     });
 
     // ------------------------------------------------------------------ 6. how it ends
