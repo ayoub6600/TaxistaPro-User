@@ -155,10 +155,13 @@ class JibliCallSession {
       for (final r in call.replies.values) if (r.audio.isNotEmpty) r.audio,
     ]);
     final turn = ++_saying;
-    final canHear = _ears.ready().then((ok) {
-      if (!_over) hears.value = ok;
-      return ok;
-    }, onError: (_) => false);
+    // heard only when the case has words to match; a phone that cannot listen keeps the buttons
+    final canHear = !call.hasKeywords
+        ? Future<bool>.value(false)
+        : _ears.ready().then((ok) {
+            if (!_over) hears.value = ok;
+            return ok;
+          }, onError: (_) => false);
     await _sayLines(call, turn);
     if (_over || turn != _saying) return;
     if (await canHear && !_over && turn == _saying) unawaited(_listen(call, turn));
@@ -216,7 +219,7 @@ class JibliCallSession {
       listening.value = true;
       var words = '';
       try {
-        words = await _ears.hear();
+        words = await _ears.hear(enough: (w) => optionFor(kase.value, MissingCallWords.match(w, call.keywords)) != null);
       } catch (_) {
         // the phone did not listen
       }
