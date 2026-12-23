@@ -883,7 +883,9 @@ void main() {
       await t.pumpWidget(app(const JibliOrderPage(orderId: 56)));
       await _settle(t);
       expect(find.text('الطلب تلغى'), findsWidgets);
-      expect(_text(t, 'jb-missed-line'), 'تونة 160 غرام مش موجودة · لغيت الطلب.');
+      expect(_text(t, 'jb-status'), 'تونة 160 غرام مش موجودة', reason: 'the header says «الطلب تلغى» once; the card says which item');
+      expect(_text(t, 'jb-missed-line'), 'لغيت الطلب.');
+      expect(find.text('الطلب تلغى'), findsOneWidget);
       expect(find.descendant(of: _key('jb-money-back'), matching: find.text('رجعتلك 93 د.ل كاملة للمحفظة.')), findsOneWidget);
       expect(find.text('missing_item'), findsNothing);
       expect(find.textContaining('الحساب يتسكّر عن طريق الدعم'), findsNothing);

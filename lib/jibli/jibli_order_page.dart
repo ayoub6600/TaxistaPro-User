@@ -862,18 +862,38 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     final missed = o.cancelReason == 'missing_item';
     final lost = o.missing?.cancelledCase;
     // the case's own words: which item («… مش موجودة») and what happened («لغيت الطلب.»)
-    final why = missed ? [if (lost != null && lost.title.isNotEmpty) lost.title, if (lost != null && lost.line.isNotEmpty) lost.line].join(' · ') : o.cancelReason;
+    final lostTitle = lost?.title ?? '', lostLine = lost?.line ?? '';
     // a cancelled order holds nothing any more (`held` 0) and has no bill: the amount is said only when the server gives one
     final back = o.money.returned ?? o.money.held;
     return (
       _head(title, key: null),
       [
-        JbCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(o.statusLabel.isEmpty ? tr('الطلب تلغى', 'The order was cancelled') : o.statusLabel, key: const ValueKey('jb-status'), style: Jb.t(16, w: FontWeight.w900)),
-            if (missed) Text(why.isEmpty ? tr('لغيت الطلب بسبب صنف ناقص.', 'You cancelled the order for a missing item.') : why, key: const ValueKey('jb-missed-line'), style: Jb.t(13, c: Jb.sub)) else if (why.isNotEmpty) Text(why, style: Jb.t(13, c: Jb.sub)),
-          ]),
-        ),
+        if (missed)
+          // the header already says «الطلب تلغى»: the card says which item, and what he chose
+          JbCard(
+            child: Row(children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(color: Jb.redBg, shape: BoxShape.circle),
+                child: const Icon(Icons.close_rounded, color: Jb.red, size: 20),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(lostTitle.isEmpty ? (o.statusLabel.isEmpty ? title : o.statusLabel) : lostTitle, key: const ValueKey('jb-status'), style: Jb.t(15.5, w: FontWeight.w900, h: 1.4)),
+                  Text(lostLine.isEmpty ? tr('لغيت الطلب بسبب صنف ناقص.', 'You cancelled the order for a missing item.') : lostLine, key: const ValueKey('jb-missed-line'), style: Jb.t(13, c: Jb.sub)),
+                ]),
+              ),
+            ]),
+          )
+        else
+          JbCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(o.statusLabel.isEmpty ? tr('الطلب تلغى', 'The order was cancelled') : o.statusLabel, key: const ValueKey('jb-status'), style: Jb.t(16, w: FontWeight.w900)),
+              if (o.cancelReason.isNotEmpty) Text(o.cancelReason, style: Jb.t(13, c: Jb.sub)),
+            ]),
+          ),
         const SizedBox(height: 10),
         if (o.status == 'refused')
           JbNote(
@@ -1064,6 +1084,8 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     final swappedAway = i.state == 'replaced';
     // a missing item's case (§13.5): it waits for him, or it left the order
     final kase = o.missing?.ofItem(i.id);
+    // it left the order for good: struck out, as the simulator's list
+    final gone = !swappedAway && kase != null && kase.removed;
     final (box, chip, tone) = switch (i) {
       _ when swappedAway => (_Box.none, tr('تبدّل', 'Swapped'), JbTone.grey),
       _ when kase != null && !kase.done => (_Box.wait, tr('يستنى ردّك', 'Waiting for your answer'), JbTone.amber),
@@ -1089,7 +1111,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
             '${i.name}${i.qty > 1 ? ' ×${i.qty}' : ''}${extra.isEmpty ? '' : ' (${extra.join('، ')})'}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: Jb.t(13, w: FontWeight.w900, c: swappedAway ? Jb.grey : Jb.ink).copyWith(decoration: swappedAway ? TextDecoration.lineThrough : null),
+            style: Jb.t(13, w: FontWeight.w900, c: swappedAway ? Jb.grey : (gone ? Jb.sub : Jb.ink)).copyWith(decoration: swappedAway || gone ? TextDecoration.lineThrough : null),
           ),
         ),
         const SizedBox(width: 6),

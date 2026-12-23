@@ -8,29 +8,8 @@ import 'jibli_models.dart';
 import 'jibli_ui.dart';
 
 /// The small pieces of «المحل والكابتن مع بعض» (design/jibli/store_flow/sim, contract §13) on the rider's screens:
-/// the glass card, a countdown that ticks alone, «لو صنف مش موجود؟» on the checkout, «المحل يجهّز / الكابتن يشري»
+/// a countdown that ticks alone, «لو صنف مش موجود؟» on the checkout, «المحل يجهّز / الكابتن يشري»
 /// on a store, the store's and the captain's tiles on the order, and the settled missing items.
-
-/// A translucent white card. No live blur: it sits in long lists and over the map's sheet, where a blur costs
-/// frames on Android and shows nothing.
-class JbGlassCard extends StatelessWidget {
-  const JbGlassCard({super.key, required this.child, this.padding = const EdgeInsets.all(13), this.radius = 18});
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .74),
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: Colors.white.withValues(alpha: .95)),
-          boxShadow: const [BoxShadow(color: Color(0x14142D64), blurRadius: 18, offset: Offset(0, 6))],
-        ),
-        child: Padding(padding: padding, child: child),
-      );
-}
 
 /// The seconds left to [until], counted here once a second: only this small widget rebuilds. [onDone] runs once
 /// when the time is over (the server settles what the clock was for on the next read).
@@ -115,40 +94,49 @@ class _JibliMissingPrefRowState extends State<JibliMissingPrefRow> {
   }
 
   @override
-  Widget build(BuildContext context) => JbGlassCard(
+  Widget build(BuildContext context) => JbCard(
         key: const ValueKey('jb-missing-pref'),
+        // one of the page's own white cards (the same radius and shadow as the basket above it)
         padding: const EdgeInsets.symmetric(horizontal: 13),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Semantics(
-            button: true,
-            expanded: _open,
-            child: InkWell(
-              key: const ValueKey('jb-missing-pref-row'),
-              onTap: () => setState(() => _open = !_open),
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 46,
-                child: Row(children: [
-                  Flexible(child: Text(tr('لو صنف مش موجود؟', 'If an item is missing?'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(13, w: FontWeight.w700, c: Jb.sub))),
-                  Text(' · ', style: Jb.t(13, c: Jb.sub)),
-                  Text(_now.label, key: const ValueKey('jb-missing-pref-now'), maxLines: 1, style: Jb.t(13.5, w: FontWeight.w900)),
-                  const Spacer(),
-                  AnimatedRotation(
-                    turns: _open ? .5 : 0,
-                    duration: LoadingLook.still(context) ? Duration.zero : const Duration(milliseconds: 200),
-                    child: const Icon(Icons.keyboard_arrow_down_rounded, color: Jb.sub, size: 22),
-                  ),
-                ]),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Semantics(
+              button: true,
+              expanded: _open,
+              child: InkWell(
+                key: const ValueKey('jb-missing-pref-row'),
+                onTap: () => setState(() => _open = !_open),
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(children: [
+                    // the question and his answer take the row; the arrow stays at its end
+                    Expanded(
+                      child: Row(children: [
+                        Flexible(child: Text(tr('لو صنف مش موجود؟', 'If an item is missing?'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(13, w: FontWeight.w700, c: Jb.sub))),
+                        Text(' · ', style: Jb.t(13, c: Jb.sub)),
+                        Flexible(child: Text(_now.label, key: const ValueKey('jb-missing-pref-now'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Jb.t(13.5, w: FontWeight.w900))),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedRotation(
+                      turns: _open ? .5 : 0,
+                      duration: LoadingLook.still(context) ? Duration.zero : const Duration(milliseconds: 200),
+                      child: const Icon(Icons.keyboard_arrow_down_rounded, color: Jb.sub, size: 22),
+                    ),
+                  ]),
+                ),
               ),
             ),
-          ),
-          if (_open) ...[
-            const Divider(height: 1, color: Jb.line),
-            const SizedBox(height: 8),
-            for (final p in widget.prefs) _choice(p),
-            const SizedBox(height: 4),
-          ],
-        ]),
+            if (_open) ...[
+              const Divider(height: 1, color: Jb.line),
+              const SizedBox(height: 10),
+              for (final p in widget.prefs) _choice(p),
+              const SizedBox(height: 6),
+            ],
+          ]),
+        ),
       );
 
   Widget _choice(JibliMissingPref p) {
@@ -166,9 +154,9 @@ class _JibliMissingPrefRowState extends State<JibliMissingPrefRow> {
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: on ? Jb.blue.withValues(alpha: .10) : Colors.white.withValues(alpha: .55),
+              color: on ? Jb.blue.withValues(alpha: .08) : Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: on ? Jb.blue : const Color(0x1F0F1B2D), width: 1.5),
+              border: Border.all(color: on ? Jb.blue : Jb.line, width: 1.5),
             ),
             child: Row(children: [
               // a drawn radio (a patch cannot add icons)
