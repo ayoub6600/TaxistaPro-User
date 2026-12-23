@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taxista/jibli/jibli_api.dart';
 import 'package:taxista/jibli/jibli_call_ears.dart';
 import 'package:taxista/jibli/jibli_call_page.dart';
+import 'package:taxista/jibli/jibli_call_session.dart';
 import 'package:taxista/jibli/jibli_call_voice.dart';
 import 'package:taxista/jibli/jibli_models.dart';
 import 'package:taxista/jibli/jibli_order_page.dart';
@@ -117,6 +121,30 @@ void main() {
       expect(MissingCallWords.match('الثاني تمام', words), 'second');
       expect(MissingCallWords.match('تمام… لا، شيلها', words), 'remove');
       expect(MissingCallWords.match('مرحبا', words), isNull);
+    });
+
+    test('the server\'s real keywords, compared the assistant\'s way: with a substitute and without one', () {
+      PhoneCallEars.install();
+      JibliCase real(String name) => JibliOrder.of(JibliApi.read(200, File('test/fixtures/jibli_v13/$name.json').readAsStringSync()).data).openCase!;
+      final card = real('rider_order_case_card');
+      final words = card.call!.keywords;
+      expect(MissingCallWords.match('باهي بدّلها', words), 'accept');
+      expect(MissingCallWords.match('أوكي', words), 'accept');
+      expect(MissingCallWords.match('إيه نعم', words), 'accept');
+      expect(MissingCallWords.match('لا، الثانية', words), 'second');
+      expect(MissingCallWords.match('نحّيها', words), 'remove');
+      expect(MissingCallWords.match('كمل من غيرها', words), 'remove');
+      expect(MissingCallWords.match('إلغاء', words), 'cancel');
+      expect(MissingCallWords.match('الغي الطلب كامل', words), 'cancel');
+      expect(MissingCallWords.match('شن قلت؟', words), isNull);
+      expect(JibliCallSession.optionFor(card, MissingCallWords.match('الثاني', words))!.productId, 9);
+
+      // no substitute: nothing to accept, the yes-words mean «كمّل من غيرها»
+      final none = real('rider_order_case_talking');
+      expect(MissingCallWords.match('تمام', none.call!.keywords), 'remove');
+      expect(MissingCallWords.match('أوكي كمّلوا', none.call!.keywords), 'remove');
+      expect(JibliCallSession.optionFor(none, MissingCallWords.match('ماشي', none.call!.keywords))!.label, 'كمّل من غيرها');
+      expect(MissingCallWords.match('بدّلها', none.call!.keywords), isNull);
     });
   });
 
