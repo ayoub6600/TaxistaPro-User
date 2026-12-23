@@ -23,6 +23,7 @@ import 'functions/app_lifecycle.dart';
 import 'functions/calls/admin_call_controller.dart';
 import 'functions/functions.dart';
 import 'functions/live_queries.dart';
+import 'jibli/jibli_call_ears.dart';
 import 'functions/notifications.dart';
 import 'local_firebase.dart';
 import 'navigation/taxista_page_transitions.dart';
@@ -105,6 +106,9 @@ Future<void> main() async {
   }
 
   checkInternetConnection();
+
+  // «جيب لي»: on the assistant's call about a missing item he may answer by voice (the phone's own recogniser)
+  PhoneCallEars.install();
 
   // One owner for app-wide background/foreground work: shared Firebase
   // listeners and the ride listeners are closed while the app is away and
