@@ -3,6 +3,9 @@
 library;
 
 import '../functions/tr.dart';
+import 'jibli_missing_models.dart';
+
+export 'jibli_missing_models.dart';
 
 num? jbNum(Object? v) => v is num ? v : num.tryParse('${v ?? ''}');
 num jbNum0(Object? v) => jbNum(v) ?? 0;
@@ -42,6 +45,8 @@ class JibliRules {
     this.nearRadiusM = 500,
     this.searchMinutes = 5,
     this.maxItems = 30,
+    this.storeFlow = false,
+    this.captainShopExtra = 0,
   });
 
   factory JibliRules.of(Map r) => JibliRules(
@@ -52,6 +57,8 @@ class JibliRules {
         nearRadiusM: jbInt(r['near_radius_m']) ?? 500,
         searchMinutes: jbInt(r['search_minutes']) ?? 5,
         maxItems: jbInt(r['max_items']) ?? 30,
+        storeFlow: r['store_flow'] == true,
+        captainShopExtra: jbNum0(r['captain_shop_extra']),
       );
 
   final num goodsCap;
@@ -61,6 +68,12 @@ class JibliRules {
   final int nearRadiusM;
   final int searchMinutes;
   final int maxItems;
+
+  /// §13 «المحل والكابتن مع بعض» is on in this country (false on an older server)
+  final bool storeFlow;
+
+  /// added to the service fee when the captain collects the goods himself
+  final num captainShopExtra;
 }
 
 /// a partner store («محلاتنا»)
@@ -79,6 +92,7 @@ class JibliStore {
     this.hours = '',
     this.badge = '',
     this.goodsCap,
+    this.fulfilMode = '',
   });
 
   factory JibliStore.of(Map s) {
@@ -99,6 +113,7 @@ class JibliStore {
       hours: hours,
       badge: jbStr(s['badge']),
       goodsCap: (jbNum(s['goods_cap']) ?? 0) > 0 ? jbNum(s['goods_cap']) : null,
+      fulfilMode: jbStr(s['fulfil_mode']),
     );
   }
 
@@ -117,6 +132,9 @@ class JibliStore {
 
   /// this store's own goods limit (the parts store 400); null = the country's
   final num? goodsCap;
+
+  /// §13.2 who collects: store · captain; empty where the store flow is off
+  final String fulfilMode;
 }
 
 /// the last basket that found no captain (24 h): one tap books it again
@@ -194,6 +212,7 @@ class JibliHome {
     this.openOrderLabel = '',
     this.cash,
     this.tileName = '',
+    this.missingPrefs = const [],
   });
 
   factory JibliHome.of(Map d) {
@@ -212,6 +231,7 @@ class JibliHome {
       openOrderLabel: jbStr(open['status_label']),
       cash: JibliCash.of(d['cash']),
       tileName: tr(jbStr(d['tile_name']), jbStr(d['tile_name_en']).isEmpty ? jbStr(d['tile_name']) : jbStr(d['tile_name_en'])),
+      missingPrefs: JibliMissingPref.list(d['missing_prefs']),
     );
   }
 
@@ -232,6 +252,9 @@ class JibliHome {
 
   /// v1.2: the name of the home's «توصيل» button, the owner's from the admin (empty on an older server)
   final String tileName;
+
+  /// §13.2 «لو صنف مش موجود؟»: the server's choices; empty = the store flow is off (nothing is shown or sent)
+  final List<JibliMissingPref> missingPrefs;
 }
 
 /// one product of a store's list (Taxista price, the crossed normal price)
@@ -287,6 +310,10 @@ class JibliQuote {
     this.pay = 'wallet',
     this.cash,
     this.toPay,
+    this.fulfilMode = '',
+    this.feeBase,
+    this.shopExtra,
+    this.shopLine = '',
   });
 
   factory JibliQuote.of(Map d) => JibliQuote(
@@ -306,7 +333,17 @@ class JibliQuote {
         pay: jbStr(d['pay']) == 'cash' ? 'cash' : 'wallet',
         cash: JibliCash.of(d['cash']),
         toPay: jbNum(d['to_pay']),
+        fulfilMode: jbStr(d['fulfil_mode']),
+        feeBase: jbNum(d['fee_base']),
+        shopExtra: jbNum(d['shop_extra']),
+        shopLine: jbStr(d['shop_line']),
       );
+
+  /// the same quote with the wallet as a refusal told it (`low_balance` on the order)
+  JibliQuote withWallet({num? hold, num? balance, num? shortBy}) => JibliQuote(
+      goodsEstimate: goodsEstimate, reserve: reserve, goodsHold: goodsHold, delivery: delivery, km: km, serviceFee: serviceFee, fare: fare,
+      hold: hold ?? this.hold, balance: balance ?? this.balance, availableAfter: availableAfter, shortBy: shortBy ?? this.shortBy, goodsCap: goodsCap, currency: currency,
+      pay: pay, cash: cash, toPay: toPay, fulfilMode: fulfilMode, feeBase: feeBase, shopExtra: shopExtra, shopLine: shopLine);
 
   final num goodsEstimate;
   final num reserve;
@@ -330,6 +367,15 @@ class JibliQuote {
 
   /// cash: «تقريبًا تدفع كاش للكابتن» (goods estimate + fare)
   final num? toPay;
+
+  /// §13.2: who collects (store · captain), the fee without the extra, the extra, and the server's line about it
+  final String fulfilMode;
+  final num? feeBase;
+  final num? shopExtra;
+  final String shopLine;
+
+  /// the service fee is shown in two lines only when the server split it and the extra is real
+  bool get feeSplit => feeBase != null && (shopExtra ?? 0) > 0;
 
   bool get isCash => pay == 'cash';
 
@@ -446,6 +492,10 @@ class JibliMoney {
     this.paid,
     this.returned,
     this.finalGoods,
+    this.feeBase,
+    this.shopExtra,
+    this.shopLine = '',
+    this.fulfilMode = '',
   });
 
   factory JibliMoney.of(Map m) {
@@ -468,6 +518,10 @@ class JibliMoney {
       paid: fin == null ? null : jbNum(fin['paid']),
       returned: fin == null ? null : jbNum(fin['returned']),
       finalGoods: fin == null ? null : jbNum(fin['goods']),
+      feeBase: jbNum(m['fee_base']),
+      shopExtra: jbNum(m['shop_extra']),
+      shopLine: jbStr(m['shop_line']),
+      fulfilMode: jbStr(m['fulfil_mode']),
     );
   }
 
@@ -489,6 +543,14 @@ class JibliMoney {
   final num? paid;
   final num? returned;
   final num? finalGoods;
+
+  /// §13.2: the fee without the extra and the extra of «الكابتن يشري بروحه» (null on an order without the store flow)
+  final num? feeBase;
+  final num? shopExtra;
+  final String shopLine;
+  final String fulfilMode;
+
+  bool get feeSplit => feeBase != null && (shopExtra ?? 0) > 0;
 }
 
 class JibliCaptain {
@@ -714,6 +776,11 @@ class JibliOrder {
     this.searchRing,
     this.add,
     this.additions = const [],
+    this.fulfilMode = '',
+    this.storeState = '',
+    this.storeTimes,
+    this.shopLine = '',
+    this.missing,
   });
 
   factory JibliOrder.of(Map o) {
@@ -763,6 +830,11 @@ class JibliOrder {
       searchRing: jbInt(search['ring']),
       add: JibliAdd.of(o['add']),
       additions: [for (final a in jbMaps(o['additions'])) JibliAddition.of(a)],
+      fulfilMode: jbStr(o['fulfil_mode']).isNotEmpty ? jbStr(o['fulfil_mode']) : jbStr(jbMap(o['money'])['fulfil_mode']),
+      storeState: jbStr(o['store_state']),
+      storeTimes: JibliStoreTimes.of(o['store_times']),
+      shopLine: jbStr(o['shop_line']).isNotEmpty ? jbStr(o['shop_line']) : jbStr(jbMap(o['money'])['shop_line']),
+      missing: JibliMissing.of(o['missing']),
     );
   }
 
@@ -823,6 +895,25 @@ class JibliOrder {
   /// «زيد حاجة» (§11): null on an older server
   final JibliAdd? add;
   final List<JibliAddition> additions;
+
+  /// §13.3 (orders made with the store flow on; empty / null on every other order): who collects NOW
+  /// (store · captain), the store's answer (ringing · accepted · ready · timeout), its clock and the server's line
+  final String fulfilMode;
+  final String storeState;
+  final JibliStoreTimes? storeTimes;
+  final String shopLine;
+
+  /// §13.4: his «لو صنف مش موجود؟» choice and the missing items' cases (null: an order without `missing_pref`)
+  final JibliMissing? missing;
+
+  /// an order of the store flow: it has something of §13 to show
+  bool get storeFlow => fulfilMode.isNotEmpty || storeState.isNotEmpty || shopLine.isNotEmpty;
+
+  /// the store prepares it (not a captain order, not after a timeout)
+  bool get storePrepares => fulfilMode == 'store' || (fulfilMode.isEmpty && const {'ringing', 'accepted', 'ready'}.contains(storeState));
+
+  /// the missing item waiting for his answer now
+  JibliCase? get openCase => missing?.open;
 
   /// the addition the store still has to answer
   JibliAddition? get waitingAddition {
