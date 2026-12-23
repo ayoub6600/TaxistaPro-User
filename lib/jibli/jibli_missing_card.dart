@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../functions/tr.dart';
+import '../widgets/glass.dart';
 import '../widgets/loading.dart';
 import 'jibli_actions.dart';
 import 'jibli_api.dart';
@@ -15,10 +17,14 @@ import 'jibli_ui.dart';
 /// missing item. The server writes every word and gives the answers in the order to show: the proposed
 /// substitute, the alternatives, «شيل الصنف», «ألغي الطلب كامل». The ring counts the card's time by itself.
 class JibliMissingCard extends StatelessWidget {
-  const JibliMissingCard({super.key, required this.kase, required this.currency, required this.onOption, this.cash = false, this.sending, this.onOver});
+  const JibliMissingCard({super.key, required this.kase, required this.currency, required this.onOption, this.cash = false, this.raised = false, this.sending, this.onOver});
 
   final JibliCase kase;
   final String currency;
+
+  /// the card raised as a sheet over the order: a deeper shadow, and real glass where the phone blurs (iOS).
+  /// In the order's own list it is solid: nothing under it may show through its words.
+  final bool raised;
 
   /// a cash order: no raise is taken from the wallet
   final bool cash;
@@ -39,6 +45,16 @@ class JibliMissingCard extends StatelessWidget {
 
   static const _soft = Color(0xffD3E0FA);
 
+  /// A button's small note in [room] of width: on one line, a little smaller where it almost fits, wrapped only
+  /// when it is really longer (so «ثمنه 15.00 د.ل ما ينحسبش عليك» never leaves one word alone on a second line).
+  static Widget note(BuildContext context, String text, TextStyle style, double room) {
+    final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: Directionality.of(context), maxLines: 1, textScaler: MediaQuery.textScalerOf(context))..layout();
+    final wide = painter.width;
+    painter.dispose();
+    if (wide > room && wide * .86 <= room) return FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false, style: style));
+    return Text(text, textAlign: TextAlign.center, style: style);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = kase;
@@ -47,14 +63,18 @@ class JibliMissingCard extends StatelessWidget {
     final remove = c.option('remove'), cancel = c.option('cancel');
     final busy = sending != null;
     final hint = c.onCall && (c.call?.hint ?? '').isNotEmpty ? c.call!.hint : c.hint;
-    return Container(
-      key: ValueKey('jb-missing-${c.id}'),
-      clipBehavior: Clip.antiAlias,
+    // glass only where the phone blurs what is under it; elsewhere a see-through card would show the order's
+    // words through its own
+    final glass = raised && Glass.blurs() && !(MediaQuery.maybeOf(context)?.highContrast ?? false);
+    final radius = BorderRadius.circular(26);
+    Widget face = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd, colors: [Color(0xF0091E4E), Color(0xE0184CB4)]),
+        borderRadius: radius,
+        gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: glass ? const [Color(0xE6091E4E), Color(0xD1184CB4)] : const [Color(0xff0B2257), Color(0xff1A4FB8)]),
         border: Border.all(color: Colors.white.withValues(alpha: .22)),
-        boxShadow: const [BoxShadow(color: Color(0x66081432), blurRadius: 30, offset: Offset(0, 14))],
       ),
       child: DecoratedBox(
         // the soft light in the corner of the simulator's card
@@ -62,7 +82,7 @@ class JibliMissingCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(c.title.isEmpty ? tr('${c.item.name} مش موجودة', '${c.item.name} is missing') : c.title, key: const ValueKey('jb-missing-title'), style: Jb.t(15.5, w: FontWeight.w900, c: Colors.white, h: 1.35)),
@@ -78,37 +98,58 @@ class JibliMissingCard extends StatelessWidget {
                 ),
               ],
             ]),
-            if (p == null && c.item.name.isNotEmpty) ...[const SizedBox(height: 8), _lost(c)],
+            if (p == null && c.item.name.isNotEmpty) ...[const SizedBox(height: 10), _lost(c)],
             if (p != null) ...[
               const SizedBox(height: 10),
               _proposed(c, p),
               if (alts.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(tr('أو اختار غيره بضغطة:', 'Or pick another with one tap:'), style: Jb.t(12, w: FontWeight.w700, c: _soft)),
                 for (var i = 0; i < alts.length; i++) ...[const SizedBox(height: 6), _alt(c, alts[i], i, busy)],
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               _white(p, busy),
             ],
             if (remove != null || cancel != null) ...[
               const SizedBox(height: 8),
-              IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (remove != null) Expanded(child: _ghost(remove, busy)),
-                  if (remove != null && cancel != null) const SizedBox(width: 8),
-                  if (cancel != null) Expanded(child: _ghost(cancel, busy, red: true)),
-                ]),
-              ),
+              // the two answers side by side, the same height, their words on the same line
+              LayoutBuilder(builder: (context, box) {
+                final both = remove != null && cancel != null;
+                final room = (both ? (box.maxWidth - 8) / 2 : box.maxWidth) - 2 * _pad - 2;
+                final notes = (remove?.note ?? '').isNotEmpty || (cancel?.note ?? '').isNotEmpty;
+                return IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    // no substitute to take: going on without the item is the answer the eye should find first
+                    if (remove != null) Expanded(child: _small(context, remove, busy, room: room, top: notes, main: p == null)),
+                    if (both) const SizedBox(width: 8),
+                    if (cancel != null) Expanded(child: _small(context, cancel, busy, room: room, top: notes, red: true)),
+                  ]),
+                );
+              }),
             ],
             if (hint.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(hint, key: const ValueKey('jb-missing-hint'), textAlign: TextAlign.center, style: Jb.t(12, w: FontWeight.w700, c: _soft, h: 1.5)),
             ],
           ]),
         ),
       ),
     );
+    if (glass) face = BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20), child: face);
+    return DecoratedBox(
+      key: ValueKey('jb-missing-${c.id}'),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: raised
+            ? const [BoxShadow(color: Color(0x66081432), blurRadius: 30, offset: Offset(0, 14))]
+            : const [BoxShadow(color: Color(0x33081432), blurRadius: 14, offset: Offset(0, 6))],
+      ),
+      child: ClipRRect(borderRadius: radius, child: face),
+    );
   }
+
+  /// the room left and right of a small answer's words
+  static const double _pad = 8;
 
   /// no substitute: the line that is missing, so he knows what the question is about
   Widget _lost(JibliCase c) => Container(
@@ -178,24 +219,30 @@ class JibliMissingCard extends StatelessWidget {
         ]),
       );
 
-  /// «شيل الصنف» / «ألغي الطلب كامل» with the server's note under it
-  Widget _ghost(JibliCaseOption o, bool busy, {bool red = false}) => _tap(
-        key: ValueKey('jb-miss-${o.action}'),
-        option: o,
-        busy: busy,
-        color: Colors.white.withValues(alpha: .08),
-        border: Colors.white.withValues(alpha: .5),
-        minHeight: 44,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-          if (sending == keyOf(o))
-            const PulseDot(size: 16, color: Colors.white)
-          else
-            Text(o.label, textAlign: TextAlign.center, style: Jb.t(13, w: FontWeight.w900, c: red ? const Color(0xffFFC9C2) : Colors.white, h: 1.4)),
-          if (o.note.isNotEmpty) Text(o.note, textAlign: TextAlign.center, style: Jb.t(11, w: FontWeight.w700, c: _soft, h: 1.4)),
-        ]),
-      );
+  /// «شيل الصنف» / «ألغي الطلب كامل» with the server's note under it. [main]: the white one (no substitute to
+  /// take). [top]: the words start at the top, so two answers whose notes differ in length stay on one line.
+  Widget _small(BuildContext context, JibliCaseOption o, bool busy, {required double room, required bool top, bool red = false, bool main = false}) {
+    final fg = main ? const Color(0xff0A4FCC) : (red ? const Color(0xffFFC9C2) : Colors.white);
+    return _tap(
+      key: ValueKey('jb-miss-${o.action}'),
+      option: o,
+      busy: busy,
+      color: main ? Colors.white : Colors.white.withValues(alpha: .08),
+      border: main ? Colors.white : Colors.white.withValues(alpha: .5),
+      minHeight: 48,
+      pad: _pad,
+      child: Column(mainAxisAlignment: top ? MainAxisAlignment.start : MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+        if (top) const SizedBox(height: 1),
+        if (sending == keyOf(o))
+          SizedBox(height: 13 * 1.4, child: Center(child: PulseDot(size: 16, color: fg)))
+        else
+          Text(o.label, textAlign: TextAlign.center, style: Jb.t(13, w: FontWeight.w900, c: fg, h: 1.4)),
+        if (o.note.isNotEmpty) note(context, o.note, Jb.t(11, w: FontWeight.w700, c: main ? Jb.sub : _soft, h: 1.4), room),
+      ]),
+    );
+  }
 
-  Widget _tap({required Key key, required JibliCaseOption option, required bool busy, required Color color, required Color border, required double minHeight, required Widget child}) => Opacity(
+  Widget _tap({required Key key, required JibliCaseOption option, required bool busy, required Color color, required Color border, required double minHeight, required Widget child, double pad = 10}) => Opacity(
         opacity: busy && sending != keyOf(option) ? .5 : 1,
         child: Material(
           color: color,
@@ -206,7 +253,7 @@ class JibliMissingCard extends StatelessWidget {
             onTap: busy ? null : () => onOption(option),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: minHeight),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), child: child),
+              child: Padding(padding: EdgeInsets.symmetric(horizontal: pad, vertical: 6), child: child),
             ),
           ),
         ),
@@ -337,7 +384,7 @@ class JibliMissingSheet extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: ValueListenableBuilder<String?>(
                     valueListenable: sending,
-                    builder: (_, s, __) => JibliMissingCard(kase: c, currency: o!.money.currency, cash: o.isCash, sending: s, onOption: (opt) => onOption(c, opt), onOver: onOver),
+                    builder: (_, s, __) => JibliMissingCard(kase: c, currency: o!.money.currency, cash: o.isCash, raised: true, sending: s, onOption: (opt) => onOption(c, opt), onOver: onOver),
                   ),
                 ),
               ),
