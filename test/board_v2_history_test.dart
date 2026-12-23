@@ -223,7 +223,7 @@ void main() {
         asked.add(p);
         return pages[p] ?? const HistoryPage([]);
       };
-      await t.pumpWidget(const MaterialApp(home: RidesLogPage()));
+      await t.pumpWidget(MaterialApp(home: RidesLogPage(now: () => _now)));
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
     }
@@ -290,7 +290,7 @@ void main() {
 
     testWidgets('while the first page comes: card-shaped shimmer, no spinner', (t) async {
       HistoryPage.fetch = (_) => Future.delayed(const Duration(seconds: 1), () => const HistoryPage([]));
-      await t.pumpWidget(const MaterialApp(home: RidesLogPage()));
+      await t.pumpWidget(MaterialApp(home: RidesLogPage(now: () => _now)));
       await t.pump();
       expect(find.byKey(const ValueKey('history-loading')), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
