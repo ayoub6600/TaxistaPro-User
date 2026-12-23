@@ -1,0 +1,261 @@
+{
+    "success": true,
+    "message": "success",
+    "data": {
+        "id": 1,
+        "request_id": "bc7d699f-97c1-42a0-a97d-241004558c67",
+        "request_number": "REQ_000001",
+        "status": "cancelled",
+        "status_label": "الطلب تلغى",
+        "steps": [
+            {
+                "key": "to_store",
+                "label": "للمحل",
+                "state": "next"
+            },
+            {
+                "key": "shopping",
+                "label": "في المحل",
+                "state": "next"
+            },
+            {
+                "key": "to_rider",
+                "label": "لعندك",
+                "state": "next"
+            }
+        ],
+        "mode": "store",
+        "pay": "wallet",
+        "store": {
+            "id": 3,
+            "name": "ماركت النصر",
+            "kind": "مواد غذائية",
+            "address": "ميدان النصر",
+            "lat": 32.37,
+            "lng": 15.09,
+            "photo": null
+        },
+        "point": {
+            "lat": 32.37,
+            "lng": 15.09,
+            "address": "ماركت النصر · ميدان النصر"
+        },
+        "drop": {
+            "lat": 32.37,
+            "lng": 15.13,
+            "address": "البيت · شارع طرابلس"
+        },
+        "note": "الحليب كامل الدسم",
+        "items": [
+            {
+                "id": 1,
+                "name": "تونة 160 غرام",
+                "qty": 3,
+                "unit_estimate": 5,
+                "estimate": 15,
+                "photo": null,
+                "source": "store",
+                "state": "missing",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 2,
+                "name": "حليب النسيم 1 لتر",
+                "qty": 2,
+                "unit_estimate": 4.5,
+                "estimate": 9,
+                "photo": null,
+                "source": "store",
+                "state": "missing",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 3,
+                "name": "رز 5 كيلو",
+                "qty": 1,
+                "unit_estimate": 25,
+                "estimate": 25,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 4,
+                "name": "زيت ذرة 1.8 لتر",
+                "qty": 1,
+                "unit_estimate": 14,
+                "estimate": 14,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            }
+        ],
+        "found": {
+            "done": 2,
+            "of": 4
+        },
+        "asks": [],
+        "store_confirmed": null,
+        "receipts": [],
+        "money": {
+            "currency": "LYD",
+            "goods_estimate": 39,
+            "goods_hold": 75.6,
+            "goods_cap": 100,
+            "delivery": 6,
+            "km": 4.9,
+            "service_fee": 5,
+            "fare": 11,
+            "held": 0,
+            "spent": {
+                "store": 0,
+                "receipts": 0,
+                "total": 0
+            },
+            "left_for_goods": 75.6,
+            "final": null,
+            "fulfil_mode": "captain",
+            "fee_base": 3,
+            "shop_extra": 2,
+            "shop_line": "الكابتن يشري بروحه من الرفوف: +2.00 د.ل على الخدمة"
+        },
+        "to_collect": null,
+        "search": null,
+        "cancelled_by": "rider",
+        "cancel_reason": "missing_item",
+        "version": 9,
+        "times": {
+            "created_at": "2027-04-05T10:00:00+02:00",
+            "accepted_at": "2027-04-05T10:00:00+02:00",
+            "at_store_at": "2027-04-05T10:00:00+02:00",
+            "left_store_at": null,
+            "delivered_at": null,
+            "ended_at": "2027-04-05T10:02:02+02:00"
+        },
+        "delivery_code": null,
+        "captain": {
+            "driver_id": 1,
+            "user_id": 2,
+            "name": "سالم",
+            "photo": "http://localhost/assets/images/default-profile-picture.png",
+            "rating": 4.8,
+            "car": "هيونداي · أبيض",
+            "plate": "5-12345"
+        },
+        "can_cancel": false,
+        "cancel_hint": null,
+        "add": {
+            "can": false,
+            "code": "closed",
+            "why": "الطلب هذا خلص.",
+            "room": 61,
+            "goods_cap": 100,
+            "lines_left": 10,
+            "times_left": 2,
+            "wait_store": false,
+            "answer_minutes": 3
+        },
+        "additions": [],
+        "fulfil_mode": "captain",
+        "store_state": null,
+        "store_times": {
+            "ring_until": null,
+            "seconds_left": null,
+            "accepted_at": null,
+            "ready_at": null,
+            "timeout_at": null
+        },
+        "shop_line": "الكابتن يشري بروحه من الرفوف.",
+        "missing": {
+            "pref": "ask",
+            "open": null,
+            "cases": [
+                {
+                    "id": 1,
+                    "item_id": 2,
+                    "status": "done",
+                    "result": "removed",
+                    "resolved_by": "auto",
+                    "via": "call",
+                    "reported_by": "captain",
+                    "item": {
+                        "name": "حليب النسيم 1 لتر",
+                        "qty": 2,
+                        "unit_price": 4.5,
+                        "total": 9,
+                        "photo": null
+                    },
+                    "title": "حليب النسيم 1 لتر مش موجودة",
+                    "line": "ما رديتش على البطاقة ولا على المكالمة. شلناها من الطلب.",
+                    "hint": null,
+                    "substitute": null,
+                    "chosen": null,
+                    "card_until": null,
+                    "ring_until": null,
+                    "talk_until": null,
+                    "seconds_left": null,
+                    "options": [],
+                    "call": null,
+                    "created_at": "2027-04-05T10:00:00+02:00",
+                    "resolved_at": "2027-04-05T10:02:02+02:00"
+                },
+                {
+                    "id": 2,
+                    "item_id": 1,
+                    "status": "done",
+                    "result": "cancelled",
+                    "resolved_by": "rider",
+                    "via": "card",
+                    "reported_by": "captain",
+                    "item": {
+                        "name": "تونة 160 غرام",
+                        "qty": 3,
+                        "unit_price": 5,
+                        "total": 15,
+                        "photo": null
+                    },
+                    "title": "تونة 160 غرام مش موجودة",
+                    "line": "لغيت الطلب.",
+                    "hint": null,
+                    "substitute": {
+                        "product_id": 8,
+                        "name": "تونة الوفاء 160 غ",
+                        "price": 5.5,
+                        "photo": null
+                    },
+                    "chosen": null,
+                    "card_until": null,
+                    "ring_until": null,
+                    "talk_until": null,
+                    "seconds_left": null,
+                    "options": [],
+                    "call": null,
+                    "created_at": "2027-04-05T10:02:02+02:00",
+                    "resolved_at": "2027-04-05T10:02:02+02:00"
+                }
+            ]
+        }
+    }
+}

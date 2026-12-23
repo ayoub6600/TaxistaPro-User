@@ -1,0 +1,451 @@
+{
+    "success": true,
+    "message": "success",
+    "data": {
+        "id": 1,
+        "request_id": "bc7d699f-97c1-42a0-a97d-241004558c67",
+        "request_number": "REQ_000001",
+        "status": "shopping",
+        "status_label": "الكابتن في المحل يجمع القائمة",
+        "steps": [
+            {
+                "key": "to_store",
+                "label": "للمحل",
+                "state": "done"
+            },
+            {
+                "key": "shopping",
+                "label": "في المحل",
+                "state": "now"
+            },
+            {
+                "key": "to_rider",
+                "label": "لعندك",
+                "state": "next"
+            }
+        ],
+        "mode": "store",
+        "pay": "wallet",
+        "store": {
+            "id": 3,
+            "name": "ماركت النصر",
+            "kind": "مواد غذائية",
+            "address": "ميدان النصر",
+            "lat": 32.37,
+            "lng": 15.09,
+            "photo": null
+        },
+        "point": {
+            "lat": 32.37,
+            "lng": 15.09,
+            "address": "ماركت النصر · ميدان النصر"
+        },
+        "drop": {
+            "lat": 32.37,
+            "lng": 15.13,
+            "address": "البيت · شارع طرابلس"
+        },
+        "note": "الحليب كامل الدسم",
+        "items": [
+            {
+                "id": 1,
+                "name": "تونة 160 غرام",
+                "qty": 3,
+                "unit_estimate": 5,
+                "estimate": 15,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 2,
+                "name": "حليب النسيم 1 لتر",
+                "qty": 2,
+                "unit_estimate": 4.5,
+                "estimate": 9,
+                "photo": null,
+                "source": "store",
+                "state": "missing",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 3,
+                "name": "رز 5 كيلو",
+                "qty": 1,
+                "unit_estimate": 25,
+                "estimate": 25,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 4,
+                "name": "زيت ذرة 1.8 لتر",
+                "qty": 1,
+                "unit_estimate": 14,
+                "estimate": 14,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            }
+        ],
+        "found": {
+            "done": 1,
+            "of": 4
+        },
+        "asks": [],
+        "store_confirmed": null,
+        "receipts": [],
+        "money": {
+            "currency": "LYD",
+            "goods_estimate": 54,
+            "goods_hold": 75.6,
+            "goods_cap": 100,
+            "delivery": 6,
+            "km": 4.9,
+            "service_fee": 5,
+            "fare": 11,
+            "held": 86.6,
+            "spent": {
+                "store": 0,
+                "receipts": 0,
+                "total": 0
+            },
+            "left_for_goods": 75.6,
+            "final": null,
+            "fulfil_mode": "captain",
+            "fee_base": 3,
+            "shop_extra": 2,
+            "shop_line": "الكابتن يشري بروحه من الرفوف: +2.00 د.ل على الخدمة"
+        },
+        "to_collect": null,
+        "search": null,
+        "cancelled_by": null,
+        "cancel_reason": null,
+        "version": 5,
+        "times": {
+            "created_at": "2027-04-05T10:00:00+02:00",
+            "accepted_at": "2027-04-05T10:00:00+02:00",
+            "at_store_at": "2027-04-05T10:00:00+02:00",
+            "left_store_at": null,
+            "delivered_at": null,
+            "ended_at": null
+        },
+        "delivery_code": "6317",
+        "captain": {
+            "driver_id": 1,
+            "user_id": 2,
+            "name": "سالم",
+            "photo": "http://localhost/assets/images/default-profile-picture.png",
+            "rating": 4.8,
+            "car": "هيونداي · أبيض",
+            "plate": "5-12345"
+        },
+        "can_cancel": false,
+        "cancel_hint": "الكابتن قبل طلبك. لو فيه مشكلة كلّم الدعم.",
+        "add": {
+            "can": false,
+            "code": "at_store",
+            "why": "الكابتن وصل للمحل. لو تبي حاجة كلّمه في المحادثة، وهو يزيدها وأنت توافق بلمسة.",
+            "room": 46,
+            "goods_cap": 100,
+            "lines_left": 10,
+            "times_left": 2,
+            "wait_store": false,
+            "answer_minutes": 3
+        },
+        "additions": [],
+        "fulfil_mode": "captain",
+        "store_state": null,
+        "store_times": {
+            "ring_until": null,
+            "seconds_left": null,
+            "accepted_at": null,
+            "ready_at": null,
+            "timeout_at": null
+        },
+        "shop_line": "الكابتن يشري بروحه من الرفوف.",
+        "missing": {
+            "pref": "ask",
+            "open": {
+                "id": 1,
+                "item_id": 2,
+                "status": "calling",
+                "result": null,
+                "resolved_by": null,
+                "via": null,
+                "reported_by": "captain",
+                "item": {
+                    "name": "حليب النسيم 1 لتر",
+                    "qty": 2,
+                    "unit_price": 4.5,
+                    "total": 9,
+                    "photo": null
+                },
+                "title": "حليب النسيم 1 لتر مش موجودة",
+                "line": "ما فيش بديل ليها. نكمّلوا من غيرها ولا تلغي الطلب؟",
+                "hint": "ما رديتش؟ نشيلوا الصنف، وطلبك يكمل.",
+                "substitute": null,
+                "chosen": null,
+                "card_until": "2027-04-05T10:01:00+02:00",
+                "ring_until": "2027-04-05T10:01:26+02:00",
+                "talk_until": null,
+                "seconds_left": 25,
+                "options": [
+                    {
+                        "action": "remove",
+                        "product_id": null,
+                        "label": "كمّل من غيرها",
+                        "note": "ثمنه 9.00 د.ل ما ينحسبش عليك"
+                    },
+                    {
+                        "action": "cancel",
+                        "product_id": null,
+                        "label": "ألغي الطلب كامل",
+                        "note": "ترجعلك فلوسك كاملة"
+                    }
+                ],
+                "call": {
+                    "title": "مساعد تاكسيستا",
+                    "sub": "يتصل بيك بخصوص صنف ناقص في طلبك",
+                    "hint": "ما رديتش؟ نشيلوا الصنف، وطلبك يكمل.",
+                    "lines": [
+                        {
+                            "text": "السلام عليكم ورحمة الله وبركاته، معاك مساعد تاكسيستا.",
+                            "audio": null,
+                            "group": 1
+                        },
+                        {
+                            "text": "بخصوص طلبك من",
+                            "audio": null,
+                            "group": 2
+                        },
+                        {
+                            "text": "ماركت النصر",
+                            "audio": null,
+                            "group": 2
+                        },
+                        {
+                            "text": "حليب النسيم",
+                            "audio": null,
+                            "group": 2
+                        },
+                        {
+                            "text": "مش موجودة.",
+                            "audio": null,
+                            "group": 2
+                        },
+                        {
+                            "text": "ما فيش بديل ليها. نكملوا الطلب من غيرها ونرجعولك ثمنها، ولا تلغي الطلب كامل؟",
+                            "audio": null,
+                            "group": 3
+                        }
+                    ],
+                    "text": [
+                        "السلام عليكم ورحمة الله وبركاته، معاك مساعد تاكسيستا.",
+                        "بخصوص طلبك من ماركت النصر: حليب النسيم 1 لتر مش موجودة.",
+                        "ما فيش بديل ليها. نكملوا الطلب من غيرها ونرجعولك ثمنها، ولا تلغي الطلب كامل؟"
+                    ],
+                    "replies": {
+                        "remove": {
+                            "text": "تمام، شلناها وما تنحسبش عليك. في أمان الله.",
+                            "audio": null
+                        },
+                        "cancel": {
+                            "text": "تمام، لغينا الطلب ورجعت فلوسك كاملة. في أمان الله.",
+                            "audio": null
+                        },
+                        "unclear": {
+                            "text": "ما فهمتش عليك. قول: بدّلها، ولا شيلها، ولا ألغي الطلب.",
+                            "audio": null
+                        }
+                    },
+                    "keywords": {
+                        "accept": [],
+                        "second": [],
+                        "remove": [
+                            "شيلها",
+                            "شيل",
+                            "نحّيها",
+                            "نحيها",
+                            "من غيرها",
+                            "كمّل من غيرها",
+                            "كمّل",
+                            "كمل",
+                            "كمّلوا",
+                            "تمام",
+                            "باهي",
+                            "نعم",
+                            "إيه",
+                            "أوكي",
+                            "ماشي",
+                            "موافق"
+                        ],
+                        "cancel": [
+                            "ألغي",
+                            "الغي",
+                            "إلغاء",
+                            "لغي",
+                            "كنسل",
+                            "ألغي الطلب"
+                        ]
+                    }
+                },
+                "created_at": "2027-04-05T10:00:00+02:00",
+                "resolved_at": null
+            },
+            "cases": [
+                {
+                    "id": 1,
+                    "item_id": 2,
+                    "status": "calling",
+                    "result": null,
+                    "resolved_by": null,
+                    "via": null,
+                    "reported_by": "captain",
+                    "item": {
+                        "name": "حليب النسيم 1 لتر",
+                        "qty": 2,
+                        "unit_price": 4.5,
+                        "total": 9,
+                        "photo": null
+                    },
+                    "title": "حليب النسيم 1 لتر مش موجودة",
+                    "line": "ما فيش بديل ليها. نكمّلوا من غيرها ولا تلغي الطلب؟",
+                    "hint": "ما رديتش؟ نشيلوا الصنف، وطلبك يكمل.",
+                    "substitute": null,
+                    "chosen": null,
+                    "card_until": "2027-04-05T10:01:00+02:00",
+                    "ring_until": "2027-04-05T10:01:26+02:00",
+                    "talk_until": null,
+                    "seconds_left": 25,
+                    "options": [
+                        {
+                            "action": "remove",
+                            "product_id": null,
+                            "label": "كمّل من غيرها",
+                            "note": "ثمنه 9.00 د.ل ما ينحسبش عليك"
+                        },
+                        {
+                            "action": "cancel",
+                            "product_id": null,
+                            "label": "ألغي الطلب كامل",
+                            "note": "ترجعلك فلوسك كاملة"
+                        }
+                    ],
+                    "call": {
+                        "title": "مساعد تاكسيستا",
+                        "sub": "يتصل بيك بخصوص صنف ناقص في طلبك",
+                        "hint": "ما رديتش؟ نشيلوا الصنف، وطلبك يكمل.",
+                        "lines": [
+                            {
+                                "text": "السلام عليكم ورحمة الله وبركاته، معاك مساعد تاكسيستا.",
+                                "audio": null,
+                                "group": 1
+                            },
+                            {
+                                "text": "بخصوص طلبك من",
+                                "audio": null,
+                                "group": 2
+                            },
+                            {
+                                "text": "ماركت النصر",
+                                "audio": null,
+                                "group": 2
+                            },
+                            {
+                                "text": "حليب النسيم",
+                                "audio": null,
+                                "group": 2
+                            },
+                            {
+                                "text": "مش موجودة.",
+                                "audio": null,
+                                "group": 2
+                            },
+                            {
+                                "text": "ما فيش بديل ليها. نكملوا الطلب من غيرها ونرجعولك ثمنها، ولا تلغي الطلب كامل؟",
+                                "audio": null,
+                                "group": 3
+                            }
+                        ],
+                        "text": [
+                            "السلام عليكم ورحمة الله وبركاته، معاك مساعد تاكسيستا.",
+                            "بخصوص طلبك من ماركت النصر: حليب النسيم 1 لتر مش موجودة.",
+                            "ما فيش بديل ليها. نكملوا الطلب من غيرها ونرجعولك ثمنها، ولا تلغي الطلب كامل؟"
+                        ],
+                        "replies": {
+                            "remove": {
+                                "text": "تمام، شلناها وما تنحسبش عليك. في أمان الله.",
+                                "audio": null
+                            },
+                            "cancel": {
+                                "text": "تمام، لغينا الطلب ورجعت فلوسك كاملة. في أمان الله.",
+                                "audio": null
+                            },
+                            "unclear": {
+                                "text": "ما فهمتش عليك. قول: بدّلها، ولا شيلها، ولا ألغي الطلب.",
+                                "audio": null
+                            }
+                        },
+                        "keywords": {
+                            "accept": [],
+                            "second": [],
+                            "remove": [
+                                "شيلها",
+                                "شيل",
+                                "نحّيها",
+                                "نحيها",
+                                "من غيرها",
+                                "كمّل من غيرها",
+                                "كمّل",
+                                "كمل",
+                                "كمّلوا",
+                                "تمام",
+                                "باهي",
+                                "نعم",
+                                "إيه",
+                                "أوكي",
+                                "ماشي",
+                                "موافق"
+                            ],
+                            "cancel": [
+                                "ألغي",
+                                "الغي",
+                                "إلغاء",
+                                "لغي",
+                                "كنسل",
+                                "ألغي الطلب"
+                            ]
+                        }
+                    },
+                    "created_at": "2027-04-05T10:00:00+02:00",
+                    "resolved_at": null
+                }
+            ]
+        }
+    }
+}

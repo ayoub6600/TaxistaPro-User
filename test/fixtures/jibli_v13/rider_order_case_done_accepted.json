@@ -1,0 +1,248 @@
+{
+    "success": true,
+    "message": "success",
+    "data": {
+        "id": 1,
+        "request_id": "89d4d00a-351a-4c70-af3c-8b7b6a7f1824",
+        "request_number": "REQ_000001",
+        "status": "shopping",
+        "status_label": "الكابتن في المحل يستلم أغراضك",
+        "steps": [
+            {
+                "key": "to_store",
+                "label": "للمحل",
+                "state": "done"
+            },
+            {
+                "key": "shopping",
+                "label": "في المحل",
+                "state": "now"
+            },
+            {
+                "key": "to_rider",
+                "label": "لعندك",
+                "state": "next"
+            }
+        ],
+        "mode": "store",
+        "pay": "wallet",
+        "store": {
+            "id": 3,
+            "name": "ماركت النصر",
+            "kind": "مواد غذائية",
+            "address": "ميدان النصر",
+            "lat": 32.37,
+            "lng": 15.09,
+            "photo": null
+        },
+        "point": {
+            "lat": 32.37,
+            "lng": 15.09,
+            "address": "ماركت النصر · ميدان النصر"
+        },
+        "drop": {
+            "lat": 32.37,
+            "lng": 15.13,
+            "address": "البيت · شارع طرابلس"
+        },
+        "note": "الحليب كامل الدسم",
+        "items": [
+            {
+                "id": 1,
+                "name": "تونة 160 غرام",
+                "qty": 3,
+                "unit_estimate": 5,
+                "estimate": 15,
+                "photo": null,
+                "source": "store",
+                "state": "replaced",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": 5,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 2,
+                "name": "حليب النسيم 1 لتر",
+                "qty": 2,
+                "unit_estimate": 4.5,
+                "estimate": 9,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 3,
+                "name": "رز 5 كيلو",
+                "qty": 1,
+                "unit_estimate": 25,
+                "estimate": 25,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 4,
+                "name": "زيت ذرة 1.8 لتر",
+                "qty": 1,
+                "unit_estimate": 14,
+                "estimate": 14,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 5,
+                "name": "تونة الوفاء 160 غ",
+                "qty": 3,
+                "unit_estimate": 5.5,
+                "estimate": 16.5,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "store",
+                "replaces_item_id": 1,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            }
+        ],
+        "found": {
+            "done": 0,
+            "of": 4
+        },
+        "asks": [],
+        "store_confirmed": null,
+        "receipts": [],
+        "money": {
+            "currency": "LYD",
+            "goods_estimate": 64.5,
+            "goods_hold": 75.6,
+            "goods_cap": 100,
+            "delivery": 6,
+            "km": 4.9,
+            "service_fee": 3,
+            "fare": 9,
+            "held": 84.6,
+            "spent": {
+                "store": 0,
+                "receipts": 0,
+                "total": 0
+            },
+            "left_for_goods": 75.6,
+            "final": null,
+            "fulfil_mode": "store",
+            "fee_base": 3,
+            "shop_extra": 0,
+            "shop_line": "ماركت النصر يجهّز طلبك، والكابتن يستلمه جاهز."
+        },
+        "to_collect": null,
+        "search": null,
+        "cancelled_by": null,
+        "cancel_reason": null,
+        "version": 6,
+        "times": {
+            "created_at": "2027-04-05T10:00:00+02:00",
+            "accepted_at": "2027-04-05T10:00:00+02:00",
+            "at_store_at": "2027-04-05T10:00:00+02:00",
+            "left_store_at": null,
+            "delivered_at": null,
+            "ended_at": null
+        },
+        "delivery_code": "3916",
+        "captain": {
+            "driver_id": 1,
+            "user_id": 2,
+            "name": "سالم",
+            "photo": "http://localhost/assets/images/default-profile-picture.png",
+            "rating": 4.8,
+            "car": "هيونداي · أبيض",
+            "plate": "5-12345"
+        },
+        "can_cancel": false,
+        "cancel_hint": "الكابتن قبل طلبك. لو فيه مشكلة كلّم الدعم.",
+        "add": {
+            "can": false,
+            "code": "at_store",
+            "why": "الكابتن وصل للمحل. لو تبي حاجة كلّمه في المحادثة، وهو يزيدها وأنت توافق بلمسة.",
+            "room": 35.5,
+            "goods_cap": 100,
+            "lines_left": 10,
+            "times_left": 2,
+            "wait_store": false,
+            "answer_minutes": 3
+        },
+        "additions": [],
+        "fulfil_mode": "store",
+        "store_state": "accepted",
+        "store_times": {
+            "ring_until": null,
+            "seconds_left": null,
+            "accepted_at": "2027-04-05T10:00:00+02:00",
+            "ready_at": null,
+            "timeout_at": null
+        },
+        "shop_line": "ماركت النصر يجهّز طلبك، والكابتن يستلمه جاهز.",
+        "missing": {
+            "pref": "ask",
+            "open": null,
+            "cases": [
+                {
+                    "id": 1,
+                    "item_id": 1,
+                    "status": "done",
+                    "result": "accepted",
+                    "resolved_by": "rider",
+                    "via": "card",
+                    "reported_by": "store",
+                    "item": {
+                        "name": "تونة 160 غرام",
+                        "qty": 3,
+                        "unit_price": 5,
+                        "total": 15,
+                        "photo": null
+                    },
+                    "title": "تونة 160 غرام مش موجودة",
+                    "line": "تبدّلت بـ«تونة الوفاء 160 غ» كيف ما اخترت.",
+                    "hint": null,
+                    "substitute": {
+                        "product_id": 8,
+                        "name": "تونة الوفاء 160 غ",
+                        "price": 5.5,
+                        "photo": null
+                    },
+                    "chosen": "تونة الوفاء 160 غ",
+                    "card_until": null,
+                    "ring_until": null,
+                    "talk_until": null,
+                    "seconds_left": null,
+                    "options": [],
+                    "call": null,
+                    "created_at": "2027-04-05T10:00:00+02:00",
+                    "resolved_at": "2027-04-05T10:00:00+02:00"
+                }
+            ]
+        }
+    }
+}

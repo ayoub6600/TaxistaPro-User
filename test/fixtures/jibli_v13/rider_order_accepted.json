@@ -1,0 +1,192 @@
+{
+    "success": true,
+    "message": "success",
+    "data": {
+        "id": 1,
+        "request_id": "aef2a4c5-f44c-441b-b68b-4dda7e25dce0",
+        "request_number": "REQ_000001",
+        "status": "searching",
+        "status_label": "ندوّروا على كابتن قريب من ماركت النصر…",
+        "steps": [
+            {
+                "key": "to_store",
+                "label": "للمحل",
+                "state": "next"
+            },
+            {
+                "key": "shopping",
+                "label": "في المحل",
+                "state": "next"
+            },
+            {
+                "key": "to_rider",
+                "label": "لعندك",
+                "state": "next"
+            }
+        ],
+        "mode": "store",
+        "pay": "wallet",
+        "store": {
+            "id": 3,
+            "name": "ماركت النصر",
+            "kind": "مواد غذائية",
+            "address": "ميدان النصر",
+            "lat": 32.37,
+            "lng": 15.09,
+            "photo": null
+        },
+        "point": {
+            "lat": 32.37,
+            "lng": 15.09,
+            "address": "ماركت النصر · ميدان النصر"
+        },
+        "drop": {
+            "lat": 32.37,
+            "lng": 15.13,
+            "address": "البيت · شارع طرابلس"
+        },
+        "note": "الحليب كامل الدسم",
+        "items": [
+            {
+                "id": 1,
+                "name": "تونة 160 غرام",
+                "qty": 3,
+                "unit_estimate": 5,
+                "estimate": 15,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 2,
+                "name": "حليب النسيم 1 لتر",
+                "qty": 2,
+                "unit_estimate": 4.5,
+                "estimate": 9,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 3,
+                "name": "رز 5 كيلو",
+                "qty": 1,
+                "unit_estimate": 25,
+                "estimate": 25,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            },
+            {
+                "id": 4,
+                "name": "زيت ذرة 1.8 لتر",
+                "qty": 1,
+                "unit_estimate": 14,
+                "estimate": 14,
+                "photo": null,
+                "source": "store",
+                "state": "waiting",
+                "approval": "ok",
+                "added_by": "rider",
+                "replaces_item_id": null,
+                "replaced_by_item_id": null,
+                "addition_id": null,
+                "check": false
+            }
+        ],
+        "found": {
+            "done": 0,
+            "of": 4
+        },
+        "asks": [],
+        "store_confirmed": null,
+        "receipts": [],
+        "money": {
+            "currency": "LYD",
+            "goods_estimate": 63,
+            "goods_hold": 75.6,
+            "goods_cap": 100,
+            "delivery": 6,
+            "km": 4.9,
+            "service_fee": 3,
+            "fare": 9,
+            "held": 84.6,
+            "spent": {
+                "store": 0,
+                "receipts": 0,
+                "total": 0
+            },
+            "left_for_goods": 75.6,
+            "final": null,
+            "fulfil_mode": "store",
+            "fee_base": 3,
+            "shop_extra": 0,
+            "shop_line": "ماركت النصر يجهّز طلبك، والكابتن يستلمه جاهز."
+        },
+        "to_collect": null,
+        "search": {
+            "until": "2027-04-05T10:05:00+02:00",
+            "seconds_left": 9151499
+        },
+        "cancelled_by": null,
+        "cancel_reason": null,
+        "version": 2,
+        "times": {
+            "created_at": "2027-04-05T10:00:00+02:00",
+            "accepted_at": null,
+            "at_store_at": null,
+            "left_store_at": null,
+            "delivered_at": null,
+            "ended_at": null
+        },
+        "delivery_code": "3455",
+        "captain": null,
+        "can_cancel": true,
+        "cancel_hint": null,
+        "add": {
+            "can": true,
+            "code": null,
+            "why": null,
+            "room": 37,
+            "goods_cap": 100,
+            "lines_left": 10,
+            "times_left": 2,
+            "wait_store": false,
+            "answer_minutes": 3
+        },
+        "additions": [],
+        "fulfil_mode": "store",
+        "store_state": "accepted",
+        "store_times": {
+            "ring_until": null,
+            "seconds_left": null,
+            "accepted_at": "2027-04-05T10:00:00+02:00",
+            "ready_at": null,
+            "timeout_at": null
+        },
+        "shop_line": "ماركت النصر يجهّز طلبك، والكابتن يستلمه جاهز.",
+        "missing": {
+            "pref": "ask",
+            "open": null,
+            "cases": []
+        }
+    }
+}

@@ -1,0 +1,82 @@
+{
+    "success": true,
+    "message": "success",
+    "data": {
+        "enabled": true,
+        "name": "جيب لي",
+        "city": "Misrata",
+        "currency": "LYD",
+        "rules": {
+            "goods_cap": 100,
+            "reserve_pct": 20,
+            "service_fee": 3,
+            "off_list_price": 10,
+            "near_radius_m": 500,
+            "search_minutes": 5,
+            "max_items": 30,
+            "cash_max": 100,
+            "store_flow": true,
+            "captain_shop_extra": 2
+        },
+        "cash": {
+            "allowed": true,
+            "max": 100,
+            "why": null,
+            "code": null
+        },
+        "kinds": [
+            {
+                "id": 10,
+                "name": "مواد غذائية"
+            }
+        ],
+        "stores": [
+            {
+                "id": 3,
+                "name": "ماركت النصر",
+                "kind_id": 10,
+                "kind": "مواد غذائية",
+                "photo": null,
+                "address": "ميدان النصر",
+                "lat": 32.37,
+                "lng": 15.09,
+                "km": 3.8,
+                "hours": {
+                    "open_now": null,
+                    "today": null,
+                    "set": false
+                },
+                "badge": "سعر تاكسيستا",
+                "goods_cap": 100,
+                "fulfil_mode": "store"
+            }
+        ],
+        "wallet": {
+            "balance": 120.5
+        },
+        "saved_basket": null,
+        "open_order": null,
+        "missing_prefs": [
+            {
+                "key": "ask",
+                "label": "ابعت لي",
+                "note": "توصلك بطاقة فيها البديل وتختار أنت. ما رديتش؟ يتصل بيك مساعد تاكسيستا.",
+                "default": true
+            },
+            {
+                "key": "swap",
+                "label": "بدّلها بالشبيه",
+                "note": "نفس النوع وقريب في السعر، من غير ما نسألك.",
+                "default": false
+            },
+            {
+                "key": "drop",
+                "label": "شيلها",
+                "note": "يتشال الصنف ويرجعلك ثمنه.",
+                "default": false
+            }
+        ],
+        "tile_name": "توصيل",
+        "tile_name_en": "Delivery"
+    }
+}
