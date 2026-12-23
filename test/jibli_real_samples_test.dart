@@ -676,7 +676,9 @@ void main() {
     testWidgets('«ألغي الطلب كامل»: the item, the server\'s line, the money back without a made-up amount, never the code', (t) async {
       await show(t, 'rider_order_cancelled_missing');
       expect(find.text('الطلب تلغى'), findsWidgets);
-      expect(_text(t, 'jb-missed-line'), 'تونة 160 غرام مش موجودة · لغيت الطلب.');
+      expect(_text(t, 'jb-status'), 'تونة 160 غرام مش موجودة', reason: 'the header says «الطلب تلغى» once; the card says which item');
+      expect(_text(t, 'jb-missed-line'), 'لغيت الطلب.');
+      expect(find.text('الطلب تلغى'), findsOneWidget);
       expect(find.descendant(of: _key('jb-money-back'), matching: find.text('رجعتلك فلوسك كاملة للمحفظة.')), findsOneWidget);
       expect(find.textContaining('0 د.ل'), findsNothing, reason: 'a cancelled order holds nothing: `held` 0 is not what came back');
       expect(find.text('missing_item'), findsNothing);
