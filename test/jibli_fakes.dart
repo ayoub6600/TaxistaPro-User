@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:taxista/jibli/jibli_actions.dart';
 import 'package:taxista/jibli/jibli_again.dart';
 import 'package:taxista/jibli/jibli_api.dart';
+import 'package:taxista/jibli/jibli_call_voice.dart';
+import 'package:taxista/jibli/jibli_call_watch.dart';
 import 'package:taxista/jibli/jibli_cart.dart';
 import 'package:taxista/jibli/jibli_item_sheet.dart';
 import 'package:taxista/jibli/jibli_live.dart';
+import 'package:taxista/jibli/jibli_models.dart' show JbClock;
 import 'package:taxista/jibli/jibli_near_page.dart';
 import 'package:taxista/jibli/jibli_order_page.dart';
 import 'package:taxista/jibli/jibli_places.dart';
@@ -218,7 +221,25 @@ class FakeJibli implements JibliBackend {
   @override
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve) async => _say('${approve ? 'approve' : 'decline'} $orderId/$askId', askA);
   @override
-  Future<JibliAnswer> retry(int id, String clientKey) async => _say('retry $id', retryA);
+  Future<JibliAnswer> retry(int id, String clientKey, {String? missingPref}) async {
+    lastRetryPref = missingPref;
+    return _say('retry $id', retryA);
+  }
+
+  String? lastRetryPref;
+
+  // §13.5: a missing item's answer (`missing 56/5 accept 302 card`) and the assistant's call (`call 56/5 answered`)
+  JibliAnswer missingA = ok(orderJson(status: 'shopping', version: 9));
+  JibliAnswer? Function(String action, int? productId, String via)? missingBy;
+  JibliAnswer callA = ok(orderJson(status: 'shopping', version: 9));
+  JibliAnswer? Function(String event)? callBy;
+
+  @override
+  Future<JibliAnswer> answerMissing(int orderId, int caseId, {required String action, int? productId, required String via}) async =>
+      _say('missing $orderId/$caseId $action ${productId ?? '-'} $via', missingBy?.call(action, productId, via) ?? missingA);
+
+  @override
+  Future<JibliAnswer> missingCall(int orderId, int caseId, String event) async => _say('call $orderId/$caseId $event', callBy?.call(event) ?? callA);
   @override
   Future<JibliAnswer> support(String type, String id) async => _say('support $type $id', supportA);
   @override
@@ -273,7 +294,21 @@ class JibliRig {
     JibliNearPage.lastPoint = null;
     JibliNearPage.lastDrop = null;
     JibliCart.forgetAll();
+    // §13.5: the assistant's call never touches the phone's sound in a test, and comes over the test's navigator
+    JibliCallWatch.reset();
+    JibliCallWatch.ready = () => true;
+    JibliCallWatch.navigator = () => nav.currentState;
+    MissingCallRing.make = () => ring;
+    MissingCallMouth.make = () => mouth;
+    MissingCallEars.make = () => ears;
+    JbClock.now = DateTime.now;
   }
+
+  /// give it to the test's MaterialApp: the call is raised over it
+  final nav = GlobalKey<NavigatorState>();
+  final ring = FakeRing();
+  final mouth = FakeMouth();
+  final ears = FakeEars();
 
   final api = FakeJibli();
   final live = StreamController<Object?>.broadcast();
@@ -287,5 +322,254 @@ class JibliRig {
     live.close();
     car.close();
     JibliCart.forgetAll();
+    JibliCallWatch.reset();
+    JbClock.now = DateTime.now;
   }
+}
+
+/// the ring of the assistant's call, written down
+class FakeRing implements MissingCallRing {
+  final log = <String>[];
+  bool ringing = false;
+
+  @override
+  void start() {
+    ringing = true;
+    log.add('start');
+  }
+
+  @override
+  void stop() {
+    if (ringing) log.add('stop');
+    ringing = false;
+  }
+}
+
+/// the assistant's clips: each one «plays» for [clip]
+class FakeMouth implements MissingCallMouth {
+  final played = <String>[];
+  final fetched = <String>[];
+  Duration clip = const Duration(milliseconds: 300);
+  bool playing = false;
+  bool disposed = false;
+  Timer? _timer;
+  Completer<bool>? _clip;
+
+  @override
+  void prefetch(Iterable<String> urls) => fetched.addAll(urls);
+
+  @override
+  Future<bool> play(String url) {
+    _end(false);
+    played.add(url);
+    playing = true;
+    final c = _clip = Completer<bool>();
+    _timer = Timer(clip, () => _end(true));
+    return c.future;
+  }
+
+  void _end(bool whole) {
+    _timer?.cancel();
+    _timer = null;
+    final c = _clip;
+    _clip = null;
+    playing = false;
+    if (c != null && !c.isCompleted) c.complete(whole);
+  }
+
+  @override
+  Future<void> stop() async => _end(false);
+
+  @override
+  void dispose() {
+    _end(false);
+    disposed = true;
+  }
+}
+
+/// the rider's voice: the sentences he «says», one per listen (none left: silence). [mouth] given, it proves
+/// nobody listens while a clip plays.
+class FakeEars implements MissingCallEars {
+  bool can = false;
+  final say = <String>[];
+  int listens = 0;
+  bool overClip = false;
+  FakeMouth? mouth;
+  Duration takes = const Duration(milliseconds: 400);
+  Timer? _timer;
+  Completer<String>? _hearing;
+
+  @override
+  Future<bool> ready() async => can;
+
+  @override
+  Future<String> hear() {
+    _end('');
+    listens++;
+    if (mouth?.playing ?? false) overClip = true;
+    final c = _hearing = Completer<String>();
+    _timer = Timer(takes, () => _end(say.isEmpty ? '' : say.removeAt(0)));
+    return c.future;
+  }
+
+  void _end(String words) {
+    _timer?.cancel();
+    _timer = null;
+    final c = _hearing;
+    _hearing = null;
+    if (c != null && !c.isCompleted) c.complete(words);
+  }
+
+  @override
+  Future<void> quiet() async => _end('');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// §13 «المحل والكابتن مع بعض»: the answers a server with `store_flow` gives (the contract's own examples)
+
+/// the home with the store flow on: who collects on each store, and «لو صنف مش موجود؟»
+Map<String, Object?> storeHomeJson() {
+  final h = homeJson();
+  return {
+    ...h,
+    'rules': {...h['rules'] as Map, 'store_flow': true, 'captain_shop_extra': 2.0},
+    'stores': [for (final (i, s) in (h['stores'] as List).indexed) {...s as Map, 'fulfil_mode': i == 0 ? 'store' : 'captain'}],
+    'missing_prefs': [
+      {'key': 'ask', 'label': 'ابعت لي', 'note': 'توصلك بطاقة فيها البديل وتختار أنت. ما رديتش؟ يتصل بيك مساعد تاكسيستا.', 'default': true},
+      {'key': 'swap', 'label': 'بدّلها بالشبيه', 'note': 'نفس النوع وقريب في السعر، من غير ما نسألك.', 'default': false},
+      {'key': 'drop', 'label': 'شيلها', 'note': 'يتشال الصنف ويرجعلك ثمنه.', 'default': false},
+    ],
+  };
+}
+
+/// a quote where the captain collects (the fee split 3 + 2), or the store prepares (no extra)
+Map<String, Object?> storeQuoteJson({String mode = 'captain', Map? cash, bool payCash = false}) => {
+      ...quoteJson(hold: mode == 'captain' ? 95 : 93, cash: cash, payCash: payCash),
+      'fulfil_mode': mode,
+      'fee_base': 3.0,
+      'shop_extra': mode == 'captain' ? 2.0 : 0.0,
+      if (mode == 'captain') ...{'service_fee': 5, 'fare': 11},
+      'shop_line': mode == 'captain' ? 'الكابتن يشري بروحه من الرفوف: +2.00 د.ل على الخدمة' : 'ماركت النصر يجهّز طلبك، والكابتن يستلمه جاهز.',
+    };
+
+const tunaClip = 'https://cdn.test/voice';
+
+/// one missing item's case (§13.5 `<Case>`): «تونة 160 غرام» ×3 with a proposed substitute and one alternative
+Map<String, Object?> caseJson({
+  int id = 5,
+  String status = 'card',
+  String? result,
+  int? secondsLeft = 60,
+  bool substitute = true,
+  bool cancel = true,
+  bool audio = true,
+  bool cash = false,
+  String? line,
+  String? via,
+  String resolvedBy = 'rider',
+}) {
+  final open = status != 'done';
+  String? clip(String name) => audio ? '$tunaClip/$name.mp3' : null;
+  return {
+    'id': id,
+    'item_id': 33,
+    'status': status,
+    'result': result,
+    'resolved_by': open ? null : resolvedBy,
+    'via': via,
+    'reported_by': 'store',
+    'item': {'name': 'تونة 160 غرام', 'qty': 3, 'unit_price': 5.0, 'total': 15.0, 'photo': ''},
+    'title': 'تونة 160 غرام مش موجودة',
+    'line': line ?? (open ? (substitute ? 'المحل يقترح بديل. اختار توّا.' : 'ما فيش بديل ليها. نكمّلوا من غيرها ولا تلغي الطلب؟') : 'شلناها من الطلب.'),
+    'hint': 'ما رديتش؟ يتصل بيك مساعد تاكسيستا.',
+    'substitute': substitute ? {'product_id': 302, 'name': 'تونة الوفاء 160 غ', 'price': 5.5, 'photo': ''} : null,
+    'chosen': null,
+    'card_until': '2026-12-20T12:03:00+02:00',
+    'ring_until': null,
+    'talk_until': null,
+    'seconds_left': open ? secondsLeft : null,
+    if (open)
+      'options': [
+        if (substitute) ...[
+          {'action': 'accept', 'product_id': 302, 'label': 'قبول البديل', 'name': 'تونة الوفاء 160 غ', 'note': 'بزيادة 0.50 د.ل للقطعة', 'price': 5.5, 'delta': 0.5, 'raise': 0, 'photo': '', 'proposed': true},
+          {'action': 'accept', 'product_id': 303, 'label': 'تونة ريو 160 غ', 'name': 'تونة ريو 160 غ', 'note': 'بنفس السعر', 'price': 5.0, 'delta': 0, 'raise': 0, 'photo': '', 'proposed': false},
+        ],
+        // §13.11: a cash order's notes are the server's own («ما تدفعش ثمنه», «يتلغى الطلب كله»)
+        {'action': 'remove', 'product_id': null, 'label': substitute ? 'شيل الصنف' : 'كمّل من غيرها', 'note': cash ? 'ما تدفعش ثمنه' : 'يرجعلك 15.00'},
+        if (cancel) {'action': 'cancel', 'product_id': null, 'label': 'ألغي الطلب كامل', 'note': cash ? 'يتلغى الطلب كله' : 'ترجعلك فلوسك كاملة'},
+      ],
+    if (open)
+      'call': {
+        'title': 'مساعد تاكسيستا',
+        'sub': 'يتصل بيك بخصوص صنف ناقص في طلبك',
+        'hint': 'ما رديتش؟ نشيلوا الصنف ونرجعولك ثمنه، وطلبك يكمل.',
+        'lines': [
+          {'text': 'السلام عليكم، معاك مساعد تاكسيستا.', 'audio': clip('hello'), 'group': 1},
+          {'text': 'تونة 160 غرام', 'audio': clip('item'), 'group': 2},
+          {'text': 'مش موجودة في ماركت النصر.', 'audio': clip('missing'), 'group': 2},
+          {'text': 'تحب نبدلوها بـتونة الوفاء 160 غ، بزيادة نص دينار للقطعة؟', 'audio': clip('swap'), 'group': 3},
+          {'text': 'ولا نشيلوها ونرجعولك ثمنها؟ ولا تلغي الطلب كامل؟', 'audio': clip('or'), 'group': 4},
+        ],
+        'text': [
+          'السلام عليكم، معاك مساعد تاكسيستا.',
+          'تونة 160 غرام مش موجودة في ماركت النصر.',
+          'تحب نبدلوها بـتونة الوفاء 160 غ، بزيادة نص دينار للقطعة؟',
+          'ولا نشيلوها ونرجعولك ثمنها؟ ولا تلغي الطلب كامل؟',
+        ],
+        // §13.11: the replies and the words follow what the case offers
+        'replies': {
+          if (substitute) 'accept': {'text': 'تمام، بدّلناها. في أمان الله.', 'audio': clip('r-accept')},
+          'remove': {'text': 'تمام، شلناها من الطلب. في أمان الله.', 'audio': clip('r-remove')},
+          if (cancel) 'cancel': {'text': cash ? 'تمام، لغينا الطلب. في أمان الله.' : 'تمام، لغينا الطلب ورجعت فلوسك كاملة. في أمان الله.', 'audio': clip('r-cancel')},
+          'unclear': {'text': 'ما فهمتش عليك. قولي: بدّلها، شيلها، ولا ألغي؟', 'audio': clip('r-unclear')},
+        },
+        'keywords': {
+          'accept': substitute ? ['بدّلها', 'بدلها', 'تمام', 'باهي', 'موافق', 'الأول'] : <String>[],
+          'second': substitute ? ['الثاني', 'الثانية', 'التاني', 'الثانيه', 'البديل الثاني'] : <String>[],
+          'remove': ['شيلها', 'شيل', 'نحّيها', 'نحيها', 'من غيرها', 'كمّل من غيرها', if (!substitute) ...['تمام', 'باهي', 'كمّل']],
+          'cancel': cancel ? ['ألغي', 'الغي', 'إلغاء', 'لغي', 'كنسل', 'ألغي الطلب'] : <String>[],
+        },
+      },
+    'created_at': '2026-12-20T12:01:00+02:00',
+    'resolved_at': open ? null : '2026-12-20T12:02:00+02:00',
+  };
+}
+
+/// an order of the store flow: who collects, the store's answer, and (with [pref]) the missing items' block
+Map<String, Object?> storeOrderJson({
+  int id = 56,
+  String status = 'searching',
+  int version = 1,
+  String fulfil = 'store',
+  String? storeState = 'ringing',
+  int? ringLeft = 95,
+  String? shopLine,
+  String? pref = 'ask',
+  Map<String, Object?>? open,
+  List<Map<String, Object?>>? cases,
+  List<Map<String, Object?>>? items,
+  Map? confirmed,
+  String pay = 'wallet',
+  Map? fin,
+  String code = '',
+  String cancelReason = '',
+}) {
+  final o = orderJson(id: id, status: status, version: version, items: items, confirmed: confirmed, pay: pay, fin: fin, code: code);
+  o['fulfil_mode'] = fulfil;
+  o['store_state'] = storeState;
+  o['store_times'] = {'ring_until': storeState == 'ringing' ? '2026-12-20T12:02:00+02:00' : null, 'seconds_left': storeState == 'ringing' ? ringLeft : null, 'accepted_at': null, 'ready_at': null, 'timeout_at': null};
+  o['shop_line'] = shopLine ??
+      switch (storeState) {
+        'ringing' => 'نستنوا ماركت النصر يأكّد طلبك…',
+        'accepted' => 'ماركت النصر يجهّز طلبك، والكابتن يستلمه جاهز.',
+        'ready' => 'أغراضك جاهزة عند ماركت النصر.',
+        'timeout' => 'ماركت النصر ما أكّدش. الكابتن يجمع أغراضك من الرفوف بروحه، والسعر ما يتغيرش.',
+        _ => 'الكابتن يشري بروحه من الرفوف.',
+      };
+  (o['money'] as Map)
+    ..['fee_base'] = 3.0
+    ..['shop_extra'] = fulfil == 'captain' && storeState == null ? 2.0 : 0.0;
+  if (cancelReason.isNotEmpty) o['cancel_reason'] = cancelReason;
+  if (pref != null) o['missing'] = {'pref': pref, 'open': open, 'cases': cases ?? [if (open != null) open]};
+  return o;
 }
