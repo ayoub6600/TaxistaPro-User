@@ -119,8 +119,14 @@ class JibliCallWatch {
   static Future<bool> _read(int orderId) async {
     if (_reading) return false;
     _reading = true;
-    final a = await JibliApi.instance.show(orderId);
-    _reading = false;
+    final JibliAnswer a;
+    try {
+      a = await JibliApi.instance.show(orderId);
+    } catch (_) {
+      return false;
+    } finally {
+      _reading = false;
+    }
     if (!a.ok) return false;
     final o = JibliOrder.of(a.data);
     if (_followed == orderId) {
