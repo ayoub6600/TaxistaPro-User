@@ -555,11 +555,11 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   int? _eta(JibliOrder o) => JibliTrack.minutes(car: _car, to: JibliTrack.target(o), driverNode: _carNode, rideId: o.requestId);
 
   /// the sheet's top line: the state, a short line, and something at the end (the countdown, the minutes)
-  Widget _head(String title, {String? line, Widget? end, Key? key = const ValueKey('jb-status')}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+  Widget _head(String title, {String? line, Key? lineKey, Widget? end, Key? key = const ValueKey('jb-status')}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, key: key, style: Jb.t(19, w: FontWeight.w900, h: 1.3)),
-            if ((line ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(line!, style: Jb.t(13, c: Jb.sub))),
+            if ((line ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(line!, key: lineKey, style: Jb.t(13, c: Jb.sub))),
           ]),
         ),
         if (end != null) ...[const SizedBox(width: 10), end],
@@ -669,12 +669,19 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     // the server's count when it gives one
     final of = o.foundOf > 0 ? o.foundOf : counted.length;
     final done = o.foundOf > 0 ? o.foundDone : counted.where((i) => i.state == 'found' || i.state == 'missing').length;
+    // with the store flow the title is the server's own label («يستلم أغراضك» where the store prepares, «يجمع
+    // القائمة» where the captain collects) and who collects is its `shop_line`, said once under it (not again in
+    // the tiles' box). An order without the store flow reads as it always did.
+    final flow = o.storeFlow && o.statusLabel.isNotEmpty;
+    final who = o.storeFlow && o.shopLine.isNotEmpty;
     return (
-      _head(o.storePrepares ? tr('الكابتن في المحل يستلم أغراضك', 'The captain is in the store for your things') : tr('الكابتن في المحل يجمع القائمة', 'The captain is collecting the list'),
-          line: o.statusLabel.isNotEmpty ? o.statusLabel : tr('في ${o.placeName}', 'At ${o.placeName}'), end: _round2(done, of)),
+      _head(flow ? o.statusLabel : tr('الكابتن في المحل يجمع القائمة', 'The captain is collecting the list'),
+          line: who ? o.shopLine : (flow ? null : (o.statusLabel.isNotEmpty ? o.statusLabel : tr('في ${o.placeName}', 'At ${o.placeName}'))),
+          lineKey: who ? const ValueKey('jb-shop-line') : null,
+          end: _round2(done, of)),
       [
         _steps(o),
-        ..._storeBox(o),
+        ..._storeBox(o, line: !who),
         const SizedBox(height: 10),
         for (final a in asks) ...[_askCard(o, a), const SizedBox(height: 10)],
         if (o.storeConfirmed != null) ...[
@@ -853,7 +860,11 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     final title = o.status == 'refused' ? tr('رفضت استلام الطلب', 'You refused the order') : tr('الطلب تلغى', 'The order was cancelled');
     // «ألغي الطلب كامل» for a missing item (§13.5): his own cancel, allowed after a captain accepted, the whole hold back
     final missed = o.cancelReason == 'missing_item';
-    final why = missed ? (o.missing?.cancelledCase?.line ?? '') : o.cancelReason;
+    final lost = o.missing?.cancelledCase;
+    // the case's own words: which item («… مش موجودة») and what happened («لغيت الطلب.»)
+    final why = missed ? [if (lost != null && lost.title.isNotEmpty) lost.title, if (lost != null && lost.line.isNotEmpty) lost.line].join(' · ') : o.cancelReason;
+    // a cancelled order holds nothing any more (`held` 0) and has no bill: the amount is said only when the server gives one
+    final back = o.money.returned ?? o.money.held;
     return (
       _head(title, key: null),
       [
@@ -873,7 +884,12 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         else if ((before || missed) && o.isCash)
           JbNote(tr('ما انحجز شي من محفظتك.', 'Nothing was held from your wallet.'), kind: JbNoteKind.ok)
         else if (missed)
-          JbNote(key: const ValueKey('jb-money-back'), tr('رجعتلك ${Jb.money(o.money.returned ?? o.money.held, _cur)} كاملة للمحفظة.', '${Jb.money(o.money.returned ?? o.money.held, _cur)} came back to your wallet in full.'), kind: JbNoteKind.ok)
+          JbNote(
+              key: const ValueKey('jb-money-back'),
+              back > 0
+                  ? tr('رجعتلك ${Jb.money(back, _cur)} كاملة للمحفظة.', '${Jb.money(back, _cur)} came back to your wallet in full.')
+                  : tr('رجعتلك فلوسك كاملة للمحفظة.', 'Your money came back to your wallet in full.'),
+              kind: JbNoteKind.ok)
         else if (before)
           JbNote(tr('رجعنالك ${Jb.money(o.money.held, _cur)} كاملة للمحفظة.', '${Jb.money(o.money.held, _cur)} came back to your wallet in full.'), kind: JbNoteKind.ok)
         else
