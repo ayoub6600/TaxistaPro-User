@@ -63,6 +63,12 @@ Future<void> riderBackgroundMessage(RemoteMessage message) async {
   }
 }
 
+// The published 6.9.8+94 iOS release has these glyphs in its tree-shaken
+// MaterialIcons font. Keep them available for patch-compatible builds even
+// when no current widget references them. This does not add or change UI.
+@pragma('vm:entry-point')
+const shorebirdRelease94IconGlyphs = <IconData>[Icons.payment, Icons.watch_later];
+
 const _rigRecurringPush = String.fromEnvironment('RIG_RECURRING_PUSH');
 
 Future<void> main() async {
