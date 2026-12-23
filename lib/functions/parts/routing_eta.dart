@@ -489,6 +489,35 @@ Future<void> refreshEtaPrices() async {
   }
 }
 
+/// «تاكسيستا اقتصادي»: the first fixed-price taxi service whose name says economy (never a «قريبًا» one,
+/// never «مفاوضة»/bidding); -1 when the quote has none
+int economyServiceIndex(List services) {
+  for (var i = 0; i < services.length; i++) {
+    final s = services[i];
+    if (s is! Map) continue;
+    if (WomenRide.isSoon(s)) continue;
+    final name = '${s['name'] ?? s['service_name'] ?? ''}'.trim().toLowerCase();
+    final economy = name.contains('اقتصادي') || name.contains('economy') || name.contains('economic');
+    if (!economy || name.contains('مفاوض')) continue;
+    if (RidePricingMode.fromService(s) == RidePricingMode.riderOffer) continue;
+    return i;
+  }
+  return -1;
+}
+
+/// The service chosen when a quote arrives: «تاكسيستا اقتصادي» (fixed price) first, not «تاكسيستا مفاوضة»
+/// (owner 2026-12-22); without it the server's is_default, else the first service. Never a «قريبًا» one.
+int? defaultServiceIndex(List services) {
+  final economy = economyServiceIndex(services);
+  return WomenRide.firstBookable(
+      services,
+      economy >= 0
+          ? economy
+          : (services.where((element) => element['is_default'] == true).isNotEmpty)
+              ? services.indexWhere((element) => element['is_default'] == true)
+              : 0);
+}
+
 etaRequest({transport, outstation}) async {
   etaDetails.clear();
   dynamic result;
@@ -594,13 +623,7 @@ etaRequest({transport, outstation}) async {
         valueNotifierHome.incrementNotifier();
         return false;
       }
-      choosenVehicle = WomenRide.firstBookable(
-          etaDetails,
-          (etaDetails
-                  .where((element) => element['is_default'] == true)
-                  .isNotEmpty)
-              ? etaDetails.indexWhere((element) => element['is_default'] == true)
-              : 0); // never a «قريبًا» service
+      choosenVehicle = defaultServiceIndex(etaDetails); // never a «قريبًا» service
       result = true;
       valueNotifierBook.incrementNotifier();
       valueNotifierHome.incrementNotifier();

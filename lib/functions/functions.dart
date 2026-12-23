@@ -29,6 +29,7 @@ import 'api_guard.dart';
 import 'booking_send.dart';
 import '../community/community_api.dart';
 import '../women/women_ride.dart';
+import '../pages/onTripPage/booking_confirmation/models/ride_pricing_mode.dart';
 import '../friend/friend_ride.dart';
 import '../passengers/passenger_count.dart';
 import 'live_queries.dart';
