@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -106,8 +107,12 @@ class _JibliCallPageState extends State<JibliCallPage> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final blur = Glass.blurs() && !(MediaQuery.maybeOf(context)?.highContrast ?? false);
     Widget page = DecoratedBox(
-      // dark glass: the screen under it shows through the blur (iOS); an almost solid night blue elsewhere
-      decoration: BoxDecoration(color: const Color(0xff050D24).withValues(alpha: blur ? .80 : .96)),
+      // dark glass: the screen under it shows through the blur (iOS); a solid night blue elsewhere, where the
+      // words of that screen would otherwise show through the call's own
+      decoration: BoxDecoration(
+        color: blur ? const Color(0xff050D24).withValues(alpha: .80) : null,
+        gradient: blur ? null : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xff0A1B47), Color(0xff050D24), Color(0xff08132F)], stops: [0, .62, 1]),
+      ),
       child: DecoratedBox(
         decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.55), radius: .9, colors: [Color(0x8C2A6BFF), Color(0x002A6BFF)])),
         child: SafeArea(
@@ -142,7 +147,8 @@ class _JibliCallPageState extends State<JibliCallPage> with WidgetsBindingObserv
     return Column(key: const ValueKey('jb-call-ringing'), children: [
       const Spacer(flex: 2),
       const JibliCallOrb(size: 132, pulse: true),
-      const SizedBox(height: 22),
+      // under the orb's rings
+      const SizedBox(height: 50),
       Text((call?.title ?? '').isNotEmpty ? call!.title : tr('مساعد تاكسيستا', 'Taxista assistant'), key: const ValueKey('jb-call-title'), textAlign: TextAlign.center, style: Jb.t(24, w: FontWeight.w900, c: Colors.white, h: 1.3)),
       const SizedBox(height: 4),
       Text((call?.sub ?? '').isNotEmpty ? call!.sub : tr('يتصل بيك بخصوص صنف ناقص في طلبك', 'Calling you about a missing item in your order'),
@@ -196,28 +202,38 @@ class _JibliCallPageState extends State<JibliCallPage> with WidgetsBindingObserv
         _CallClock(since: _talkingSince ?? JbClock.now()),
       ]),
       Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(child: ValueListenableBuilder<bool>(valueListenable: _s.speaking, builder: (_, on, __) => JibliCallOrb(size: 84, pulse: on))),
-            const SizedBox(height: 12),
-            _say(),
-            if (!ending) ...[
-              const SizedBox(height: 10),
-              _lost(c, o.money.currency),
-              const SizedBox(height: 10),
-              _hearing(),
-              const SizedBox(height: 6),
-              ValueListenableBuilder<String?>(valueListenable: _s.sending, builder: (_, sending, __) => _answers(c, o, sending)),
-              ValueListenableBuilder<String>(
-                valueListenable: _s.problem,
-                builder: (_, p, __) => p.isEmpty
-                    ? const SizedBox.shrink()
-                    : Padding(padding: const EdgeInsets.only(top: 8), child: Text(p, key: const ValueKey('jb-call-problem'), textAlign: TextAlign.center, style: Jb.t(12.5, w: FontWeight.w800, c: const Color(0xffFFC9C2)))),
-              ),
-            ],
-          ]),
-        ),
+        // the assistant, what it says and the answers: in the middle of the room they have, scrolling on a short phone
+        child: LayoutBuilder(builder: (_, box) {
+          // a short phone with every answer to show: a smaller orb and closer rows, so all of them are on the screen
+          final tight = !ending && box.maxHeight < 600 && c.proposed != null;
+          // room above for the orb's rings
+          final top = tight ? 18.0 : 26.0;
+          return SingleChildScrollView(
+            padding: EdgeInsets.only(top: top, bottom: 12),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - top - 12)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(child: ValueListenableBuilder<bool>(valueListenable: _s.speaking, builder: (_, on, __) => JibliCallOrb(size: ending ? 104 : (tight ? 60 : 84), pulse: on))),
+                SizedBox(height: ending ? 24 : (tight ? 12 : 18)),
+                _say(),
+                if (!ending) ...[
+                  SizedBox(height: tight ? 8 : 10),
+                  _lost(c, o.money.currency),
+                  SizedBox(height: tight ? 10 : 14),
+                  _hearing(),
+                  SizedBox(height: tight ? 6 : 8),
+                  ValueListenableBuilder<String?>(valueListenable: _s.sending, builder: (_, sending, __) => _answers(c, o, sending, dense: tight)),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _s.problem,
+                    builder: (_, p, __) => p.isEmpty
+                        ? const SizedBox.shrink()
+                        : Padding(padding: const EdgeInsets.only(top: 8), child: Text(p, key: const ValueKey('jb-call-problem'), textAlign: TextAlign.center, style: Jb.t(12.5, w: FontWeight.w800, c: const Color(0xffFFC9C2)))),
+                  ),
+                ],
+              ]),
+            ),
+          );
+        }),
       ),
       if (!ending) ...[
         const SizedBox(height: 8),
@@ -253,11 +269,15 @@ class _JibliCallPageState extends State<JibliCallPage> with WidgetsBindingObserv
       );
 
   /// «الصنف الناقص · تونة 160 غ ×3»
-  Widget _lost(JibliCase c, String currency) => Row(children: [
-        Text(tr('الصنف الناقص', 'The missing item'), style: Jb.t(12.5, w: FontWeight.w700, c: _soft)),
-        const SizedBox(width: 8),
-        Expanded(child: Text(c.item.words, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis, style: Jb.t(14, w: FontWeight.w900, c: Colors.white))),
-      ]);
+  Widget _lost(JibliCase c, String currency) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .07), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: .14))),
+        child: Row(children: [
+          Text(tr('الصنف الناقص', 'The missing item'), style: Jb.t(12.5, w: FontWeight.w700, c: _soft)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(c.item.words, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis, style: Jb.t(13.5, w: FontWeight.w900, c: Colors.white))),
+        ]),
+      );
 
   /// «قولها بصوتك، أو اضغط:» where the phone listens (with «نسمع فيك…» while it does), «اختار بضغطة:» elsewhere
   Widget _hearing() => ValueListenableBuilder<bool>(
@@ -278,26 +298,45 @@ class _JibliCallPageState extends State<JibliCallPage> with WidgetsBindingObserv
       );
 
   /// the answers, always there: the proposed substitute, the alternatives, then «شيلها» and «ألغي الطلب»
-  Widget _answers(JibliCase c, JibliOrder o, String? sending) {
+  Widget _answers(JibliCase c, JibliOrder o, String? sending, {bool dense = false}) {
+    final gap = dense ? 6.0 : 8.0;
     final p = c.proposed;
     final alts = c.alternatives;
     final remove = c.option('remove'), cancel = c.option('cancel');
     Widget swap(JibliCaseOption opt, Key key, bool main) =>
-        _CallOption(key: key, title: tr('بدّلها · ${opt.product}', 'Swap · ${opt.product}'), note: opt.note, main: main, busy: sending == JibliMissingCard.keyOf(opt), onTap: sending != null ? null : () => _s.choose(opt));
+        _CallOption(key: key, title: tr('بدّلها · ${opt.product}', 'Swap · ${opt.product}'), note: opt.note, main: main, dense: dense, busy: sending == JibliMissingCard.keyOf(opt), onTap: sending != null ? null : () => _s.choose(opt));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (p != null) swap(p, const ValueKey('jb-call-accept'), true),
-      for (var i = 0; i < alts.length; i++) ...[const SizedBox(height: 8), swap(alts[i], ValueKey('jb-call-alt-$i'), false)],
+      for (var i = 0; i < alts.length; i++) ...[SizedBox(height: gap), swap(alts[i], ValueKey('jb-call-alt-$i'), false)],
       if (remove != null || cancel != null) ...[
-        if (p != null) const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (remove != null)
-              Expanded(child: _CallOption(key: const ValueKey('jb-call-remove'), title: remove.label, note: remove.note, busy: sending == 'remove', onTap: sending != null ? null : () => _s.choose(remove))),
-            if (remove != null && cancel != null) const SizedBox(width: 8),
-            if (cancel != null)
-              Expanded(child: _CallOption(key: const ValueKey('jb-call-cancel'), title: cancel.label, note: cancel.note, red: true, busy: sending == 'cancel', onTap: sending != null ? null : () => _s.choose(cancel))),
-          ]),
-        ),
+        if (p != null) SizedBox(height: gap),
+        LayoutBuilder(builder: (context, box) {
+          final both = remove != null && cancel != null;
+          final room = (both ? (box.maxWidth - 8) / 2 : box.maxWidth) - 2 * _CallOption.pad - 2;
+          final notes = (remove?.note ?? '').isNotEmpty || (cancel?.note ?? '').isNotEmpty;
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (remove != null)
+                Expanded(
+                    child: _CallOption(
+                        key: const ValueKey('jb-call-remove'),
+                        title: remove.label,
+                        note: remove.note,
+                        // no substitute to take: going on without the item is the first answer
+                        main: p == null,
+                        top: notes,
+                        room: room,
+                        dense: dense,
+                        busy: sending == 'remove',
+                        onTap: sending != null ? null : () => _s.choose(remove))),
+              if (both) const SizedBox(width: 8),
+              if (cancel != null)
+                Expanded(
+                    child: _CallOption(
+                        key: const ValueKey('jb-call-cancel'), title: cancel.label, note: cancel.note, red: true, top: notes, room: room, dense: dense, busy: sending == 'cancel', onTap: sending != null ? null : () => _s.choose(cancel))),
+            ]),
+          );
+        }),
       ],
     ]);
   }
@@ -363,7 +402,12 @@ class _JibliCallOrbState extends State<JibliCallOrb> with SingleTickerProviderSt
               shape: BoxShape.circle,
               gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff4D8DFF), Color(0xff0A4FCC)]),
               border: Border.all(color: Colors.white.withValues(alpha: .35), width: 1.5),
-              boxShadow: [BoxShadow(color: const Color(0xff2A6BFF).withValues(alpha: .35 + .3 * t), blurRadius: 24 + 26 * t, spreadRadius: 2 + 10 * t)],
+              // the simulator's orb: two soft rings and a glow, breathing while it rings or talks
+              boxShadow: [
+                BoxShadow(color: const Color(0xff5AA0FF).withValues(alpha: .09 + .04 * t), spreadRadius: s * (.19 + .05 * t)),
+                BoxShadow(color: const Color(0xff5AA0FF).withValues(alpha: .16 + .06 * t), spreadRadius: s * (.085 + .025 * t)),
+                BoxShadow(color: const Color(0xff4696FF).withValues(alpha: .45 + .25 * t), blurRadius: 30 + 22 * t),
+              ],
             ),
             child: child,
           );
@@ -412,7 +456,7 @@ class _CallRound extends StatelessWidget {
 
 /// one answer of the call: its words and the server's note under them
 class _CallOption extends StatelessWidget {
-  const _CallOption({super.key, required this.title, required this.note, required this.onTap, this.main = false, this.red = false, this.busy = false});
+  const _CallOption({super.key, required this.title, required this.note, required this.onTap, this.main = false, this.red = false, this.busy = false, this.top = false, this.dense = false, this.room});
 
   final String title;
   final String note;
@@ -421,9 +465,21 @@ class _CallOption extends StatelessWidget {
   final bool red;
   final bool busy;
 
+  /// the words start at the top: two answers side by side keep them on one line
+  final bool top;
+
+  /// a short phone: a little lower
+  final bool dense;
+
+  /// the width the note has (one of two side by side): it keeps its line there, a little smaller if it must
+  final double? room;
+
+  static const double pad = 10;
+
   @override
   Widget build(BuildContext context) {
     final fg = main ? const Color(0xff0A4FCC) : (red ? const Color(0xffFFC9C2) : Colors.white);
+    final small = Jb.t(11.5, w: FontWeight.w700, c: main ? Jb.sub : const Color(0xffC9D8F8), h: 1.4);
     return Opacity(
       opacity: onTap == null && !busy ? .5 : 1,
       child: Material(
@@ -433,15 +489,15 @@ class _CallOption extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: BoxConstraints(minHeight: dense ? 50 : 54),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+              padding: EdgeInsets.symmetric(horizontal: pad, vertical: dense ? 6 : 8),
+              child: Column(mainAxisAlignment: top ? MainAxisAlignment.start : MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
                 Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
                   if (busy) ...[PulseDot(size: 15, color: fg), const SizedBox(width: 6)],
                   Flexible(child: Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: Jb.t(14.5, w: FontWeight.w900, c: fg, h: 1.4))),
                 ]),
-                if (note.isNotEmpty) Text(note, textAlign: TextAlign.center, style: Jb.t(11.5, w: FontWeight.w700, c: main ? Jb.sub : const Color(0xffC9D8F8), h: 1.4)),
+                if (note.isNotEmpty) room == null ? Text(note, textAlign: TextAlign.center, style: small) : JibliMissingCard.note(context, note, small, room!),
               ]),
             ),
           ),
