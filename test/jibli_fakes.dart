@@ -410,7 +410,7 @@ class FakeEars implements MissingCallEars {
   Future<bool> ready() async => can;
 
   @override
-  Future<String> hear() {
+  Future<String> hear({bool Function(String words)? enough}) {
     _end('');
     listens++;
     if (mouth?.playing ?? false) overClip = true;

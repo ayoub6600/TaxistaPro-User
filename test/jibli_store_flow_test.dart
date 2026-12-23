@@ -788,6 +788,28 @@ void main() {
       expect(find.byType(JibliCallPage), findsNothing);
     });
 
+    testWidgets('5 · a call without keywords is never listened to: the buttons only', (t) async {
+      _phone(t);
+      clock(t);
+      rig.ears
+        ..can = true
+        ..mouth = rig.mouth;
+      final kase = caseJson(status: 'talking', secondsLeft: 120);
+      (kase['call'] as Map)['keywords'] = <String, Object?>{};
+      rig.api.showA = ok(storeOrderJson(status: 'shopping', storeState: 'ready', open: kase, version: 5));
+      await t.pumpWidget(app(const JibliOrderPage(orderId: 56)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(seconds: 3));
+      expect(rig.ears.listens, 0);
+      expect(find.text('اختار بضغطة:'), findsOneWidget);
+      expect(_key('jb-call-accept'), findsOneWidget);
+      rig.api.callBy = (e) => ok(settled('removed', 'شلناها من الطلب.', by: 'auto'));
+      rig.api.showA = ok(settled('removed', 'شلناها من الطلب.', by: 'auto'));
+      await _tap(t, _key('jb-call-end'));
+      expect(find.byType(JibliCallPage), findsNothing);
+    });
+
     testWidgets('5 · on the call a short wallet opens the top-up and the call stays; the red button while talking removes the line', (t) async {
       _phone(t);
       clock(t);

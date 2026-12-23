@@ -198,7 +198,9 @@ abstract class MissingCallEars {
   Future<bool> ready();
 
   /// one sentence, or '' when nothing was heard. Always completes; never called while a clip plays.
-  Future<String> hear();
+  /// [enough]: asked with his words so far; true means an answer is in them, and the sentence may end as soon
+  /// as they stay still a moment (an answer is a word or two: «تمام», «شيلها»).
+  Future<String> hear({bool Function(String words)? enough});
 
   /// stops listening at once (he tapped a button, the call ends)
   Future<void> quiet();
@@ -211,7 +213,7 @@ class NoEars implements MissingCallEars {
   Future<bool> ready() async => false;
 
   @override
-  Future<String> hear() async => '';
+  Future<String> hear({bool Function(String words)? enough}) async => '';
 
   @override
   Future<void> quiet() async {}

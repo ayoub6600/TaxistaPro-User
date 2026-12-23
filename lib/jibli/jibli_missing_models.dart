@@ -190,6 +190,9 @@ class JibliCaseCall {
   /// accept · second · remove · cancel: what he may say on the phone
   final Map<String, List<String>> keywords;
 
+  /// the case gave words to match his voice against (none: the call is answered with its buttons)
+  bool get hasKeywords => keywords.values.any((k) => k.isNotEmpty);
+
   /// the whole sentence a clip belongs to (its own words when the server sent no sentences)
   String sentence(JibliCallLine l) => l.group >= 1 && l.group <= text.length && text[l.group - 1].isNotEmpty ? text[l.group - 1] : l.text;
 
