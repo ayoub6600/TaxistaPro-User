@@ -313,8 +313,20 @@ void main() {
     });
   }, skip: skip);
 
-  testWidgets('22 the call: his answer and the assistant\'s reply', (t) async {
-    await shot(t, order(_real('rider_order_case_calling')), '22_call_reply', then: () async {
+  testWidgets('22 the call listens (a phone that hears: line B)', (t) async {
+    rig.ears
+      ..can = true
+      ..takes = const Duration(minutes: 1);
+    await shot(t, order(talkingFive()), '22_call_listening', then: () async {
+      // the sentences are said (about 3 s each, no clip yet), then it listens
+      for (var i = 0; i < 16 && find.byKey(const ValueKey('jb-call-listening')).evaluate().isEmpty; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+    });
+  }, skip: skip);
+
+  testWidgets('23 the call: his answer and the assistant\'s reply', (t) async {
+    await shot(t, order(_real('rider_order_case_calling')), '23_call_reply', then: () async {
       rig.api.callA = _real('rider_order_case_talking');
       rig.api.showA = _real('rider_order_case_talking');
       await t.tap(_key('jb-call-answer'));
@@ -326,8 +338,8 @@ void main() {
     });
   }, skip: skip);
 
-  testWidgets('23 after the call: what happened, on the order', (t) async {
-    await shot(t, order(_real('rider_order_case_calling')), '23_call_result_line', then: () async {
+  testWidgets('24 after the call: what happened, on the order', (t) async {
+    await shot(t, order(_real('rider_order_case_calling')), '24_call_result_line', then: () async {
       rig.api.callA = _real('rider_order_case_done_removed_auto');
       rig.api.showA = _real('rider_order_case_done_removed_auto');
       await t.tap(_key('jb-call-decline'));
@@ -342,14 +354,14 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('24 the order: a swapped line', (t) async => shot(t, order(_real('rider_order_case_done_accepted')), '24_order_line_swapped'), skip: skip);
-  testWidgets('25 the order: a swapped line, the list', (t) async => shot(t, order(_real('rider_order_case_done_accepted')), '25_order_line_swapped_list', then: () => list(t)), skip: skip);
-  testWidgets('26 the order: a removed line', (t) async => shot(t, order(_real('rider_order_case_done_removed_auto')), '26_order_line_removed'), skip: skip);
-  testWidgets('27 the order: a removed line, the list', (t) async => shot(t, order(_real('rider_order_case_done_removed_auto')), '27_order_line_removed_list', then: () => list(t)), skip: skip);
-  testWidgets('28 cancelled for a missing item', (t) async => shot(t, order(_real('rider_order_cancelled_missing')), '28_cancelled_missing'), skip: skip);
+  testWidgets('25 the order: a swapped line', (t) async => shot(t, order(_real('rider_order_case_done_accepted')), '25_order_line_swapped'), skip: skip);
+  testWidgets('26 the order: a swapped line, the list', (t) async => shot(t, order(_real('rider_order_case_done_accepted')), '26_order_line_swapped_list', then: () => list(t)), skip: skip);
+  testWidgets('27 the order: a removed line', (t) async => shot(t, order(_real('rider_order_case_done_removed_auto')), '27_order_line_removed'), skip: skip);
+  testWidgets('28 the order: a removed line, the list', (t) async => shot(t, order(_real('rider_order_case_done_removed_auto')), '28_order_line_removed_list', then: () => list(t)), skip: skip);
+  testWidgets('29 cancelled for a missing item', (t) async => shot(t, order(_real('rider_order_cancelled_missing')), '29_cancelled_missing'), skip: skip);
 
-  testWidgets('29 a short wallet for the substitute', (t) async {
-    await shot(t, order(_real('rider_order_case_card')), '29_low_balance', then: () async {
+  testWidgets('30 a short wallet for the substitute', (t) async {
+    await shot(t, order(_real('rider_order_case_card')), '30_low_balance', then: () async {
       rig.api.missingA = _real('rider_answer_low_balance', status: 422);
       await t.tap(_key('jb-miss-alt-1'));
     });
@@ -357,26 +369,26 @@ void main() {
 
   // ------------------------------------------------------------------ a small phone, the densest screens
 
-  testWidgets('small 1 the card with two others', (t) async => shot(t, order(_real('rider_order_case_card')), 'small_1_card_sheet', size: _small), skip: skip);
-  testWidgets('small 2 the call with five answers', (t) async {
-    await shot(t, order(talkingFive()), 'small_2_call_talking_five', size: _small, then: () async {
+  testWidgets('31 small phone: the card with two others', (t) async => shot(t, order(_real('rider_order_case_card')), '31_small_card_sheet', size: _small), skip: skip);
+  testWidgets('32 small phone: the call with five answers', (t) async {
+    await shot(t, order(talkingFive()), '32_small_call_talking_five', size: _small, then: () async {
       await t.pump(const Duration(milliseconds: 6400));
     });
   }, skip: skip);
-  testWidgets('small 3 tracking, ready', (t) async => shot(t, order(_real('rider_order_ready')), 'small_3_track_ready', size: _small), skip: skip);
-  testWidgets('small 4 checkout, the row open', (t) async {
-    await shot(t, checkout('rider_quote_store'), 'small_4_checkout_row_open', size: _small, then: () async {
+  testWidgets('33 small phone: tracking, ready', (t) async => shot(t, order(_real('rider_order_ready')), '33_small_track_ready', size: _small), skip: skip);
+  testWidgets('34 small phone: checkout, the row open', (t) async {
+    await shot(t, checkout('rider_quote_store'), '34_small_checkout_row_open', size: _small, then: () async {
       await t.ensureVisible(_key('jb-missing-pref-row'));
       await t.pump(const Duration(milliseconds: 200));
       await t.tap(_key('jb-missing-pref-row'));
     });
   }, skip: skip);
-  testWidgets('small 5 the card in the order', (t) async {
-    await shot(t, order(_real('rider_order_case_card')), 'small_5_card_in_order', size: _small, then: () async {
+  testWidgets('35 small phone: the card in the order', (t) async {
+    await shot(t, order(_real('rider_order_case_card')), '35_small_card_in_order', size: _small, then: () async {
       rig.nav.currentState!.pop();
     });
   }, skip: skip);
-  testWidgets('small 6 the call rings', (t) async => shot(t, order(_real('rider_order_case_calling')), 'small_6_call_ringing', size: _small), skip: skip);
+  testWidgets('36 small phone: the call rings', (t) async => shot(t, order(_real('rider_order_case_calling')), '36_small_call_ringing', size: _small), skip: skip);
 
   // keep the imports of the pieces these pictures are about
   test('the pieces exist', () => expect([JibliMissingCard, JibliCallPage].length, 2));
