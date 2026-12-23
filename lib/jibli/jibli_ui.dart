@@ -443,6 +443,8 @@ class JbHoldBox extends StatelessWidget {
     required this.fee,
     required this.hold,
     required this.currency,
+    this.extra,
+    this.extraLabel = '',
   });
 
   final num goods;
@@ -454,6 +456,10 @@ class JbHoldBox extends StatelessWidget {
   final num hold;
   final String currency;
 
+  /// a second line of the fee («زيادة: الكابتن يشري بروحه»), where the server split it; [fee] is then the rest
+  final num? extra;
+  final String extraLabel;
+
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -464,6 +470,7 @@ class JbHoldBox extends StatelessWidget {
               hint: tr('(يرجعلك لو ما تصرفش)', '(back to you if unspent)')),
           JbKv(km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(km!)} كم', 'Delivery · ${IcStyle.money(km!)} km'), Jb.two(delivery)),
           JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(fee)),
+          if (extra != null) JbKv(extraLabel, Jb.two(extra!), valueKey: const ValueKey('jb-shop-extra')),
           JbKv(tr('نحجزوها من محفظتك', 'Held from your wallet'), Jb.money(hold, currency), total: true, valueKey: const ValueKey('jb-hold')),
         ]),
       );

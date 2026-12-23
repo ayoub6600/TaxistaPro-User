@@ -9,6 +9,7 @@ import 'jibli_api.dart';
 import 'jibli_models.dart';
 import 'jibli_near_page.dart';
 import 'jibli_order_page.dart';
+import 'jibli_store_flow.dart';
 import 'jibli_store_page.dart';
 import 'jibli_ui.dart';
 
@@ -228,6 +229,8 @@ class _JibliHomeViewState extends State<JibliHomeView> {
             const SizedBox(height: 6),
             Wrap(spacing: 4, runSpacing: 4, children: [
               if (s.badge.isNotEmpty) JbChip(s.badge, tone: JbTone.green),
+              // §13.2 «المحل يجهّز» / «الكابتن يشري», where the server says who collects
+              if (JibliFulfilHint.words(s.fulfilMode) != null) JibliFulfilHint(s.fulfilMode),
               if (!s.openNow)
                 JbChip(tr('مسكّر توّا', 'Closed now'), tone: JbTone.red)
               else if (s.hours.isNotEmpty)
