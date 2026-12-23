@@ -18,9 +18,12 @@ import 'jibli_actions.dart';
 import 'jibli_add.dart';
 import 'jibli_again.dart';
 import 'jibli_api.dart';
+import 'jibli_call_watch.dart';
 import 'jibli_cancel.dart';
 import 'jibli_live.dart';
+import 'jibli_missing_card.dart';
 import 'jibli_models.dart';
+import 'jibli_store_flow.dart';
 import 'jibli_track.dart';
 import 'jibli_track_frame.dart';
 import 'jibli_track_map.dart';
@@ -109,6 +112,12 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   bool _synced = false;
   bool _leaving = false;
 
+  // a missing item (§13.5): the order as the raised card follows it, the answer on its way, the cards already raised
+  final _orderNow = ValueNotifier<JibliOrder?>(null);
+  final _missSending = ValueNotifier<String?>(null);
+  final Set<int> _sheetSeen = {};
+  int? _sheetCase;
+
   // the captain on the map
   StreamSubscription<Object?>? _carSub;
   int? _carFor;
@@ -121,6 +130,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     JibliLive.pokes.addListener(_poked);
+    JibliCallWatch.pageOpened(_id);
     _listen();
     if (_o != null) _took(_o!);
     _load();
@@ -130,10 +140,13 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     JibliLive.pokes.removeListener(_poked);
+    JibliCallWatch.pageClosed(_id, _o);
     _live?.cancel();
     _carSub?.cancel();
     _tick?.cancel();
     _poll?.cancel();
+    _orderNow.dispose();
+    _missSending.dispose();
     super.dispose();
   }
 
@@ -153,6 +166,10 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
 
   /// another order now (a retry): the screen follows it
   void _follow(JibliOrder o) {
+    if (o.id != _id) {
+      JibliCallWatch.pageClosed(_id, null);
+      JibliCallWatch.pageOpened(o.id);
+    }
     _id = o.id;
     _o = o;
     _listen();
@@ -216,6 +233,42 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       _poll ??= Timer.periodic(JibliOrderPage.poll, (_) => _load());
     }
     _watchCar(o);
+    // a missing item: the raised card follows the order, the assistant's call comes over any screen
+    _orderNow.value = o;
+    JibliCallWatch.took(o);
+    _raiseCard(o);
+  }
+
+  /// A case starts: its card comes up once as a sheet over this screen (never over the chat or the wallet opened
+  /// from it). Slid away, the same card stays at the top of the order.
+  void _raiseCard(JibliOrder o) {
+    final c = o.openCase;
+    if (c == null || c.status != 'card' || _sheetSeen.contains(c.id)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _sheetSeen.contains(c.id)) return;
+      final now = _o?.openCase;
+      if (now == null || now.id != c.id || now.status != 'card') return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      _sheetSeen.add(c.id);
+      setState(() => _sheetCase = c.id);
+      unawaited(JibliMissingSheet.show(context, caseId: c.id, order: _orderNow, sending: _missSending, onOption: _answerMissing, onOver: _load).whenComplete(() {
+        if (mounted) setState(() => _sheetCase = null);
+      }));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// his answer on the card: the substitute, another one, «شيل الصنف», «ألغي الطلب كامل»
+  Future<void> _answerMissing(JibliCase c, JibliCaseOption option) async {
+    if (_missSending.value != null) return;
+    _missSending.value = JibliMissingCard.keyOf(option);
+    final r = await JibliApi.instance.answerMissing(_id, c.id, action: option.action, productId: option.productId, via: 'card');
+    if (!mounted) return;
+    _missSending.value = null;
+    if (r.ok) return _show(r);
+    // a short wallet: the usual top-up path, the case stays open; anything else is the server's own line
+    await JibliMissingFlow.refused(context, r, _cur);
+    unawaited(_load());
   }
 
   /// the captain's car while he works on the order; one shared listener, and the screen redraws only when he
@@ -365,7 +418,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     final o = _o;
     if (o == null || _retrying) return;
     setState(() => _retrying = true);
-    final a = await JibliApi.instance.retry(o.id, JibliActions.newKey());
+    final a = await JibliApi.instance.retry(o.id, JibliActions.newKey(), missingPref: o.missing?.pref);
     if (!mounted) return;
     setState(() => _retrying = false);
     if (!a.ok) {
@@ -449,10 +502,13 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       JibliPhase.expired => _expired(o),
       JibliPhase.ended => _cancelled(o),
     };
+    // a missing item waits for him: its card first (not twice while it is up as a sheet)
+    final open = o.openCase;
+    final card = open != null && open.waiting && !o.isFinal && _sheetCase != open.id ? open : null;
     return JibliTrackFrame(
       title: tr('جيب لي · ${o.placeName}', 'Bring me · ${o.placeName}'),
       onBack: phase == JibliPhase.delivered ? _home : _back,
-      maxFraction: fraction,
+      maxFraction: card == null ? fraction : math.max(fraction, .66),
       onRefresh: o.isFinal ? null : _load,
       map: (bottomInset, topInset) => JibliOrderPage.mapView(JibliTrackMap(
         from: o.from,
@@ -467,9 +523,32 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       )),
       header: header,
       bottom: bottom,
-      children: children,
+      children: card == null
+          ? children
+          : [
+              ValueListenableBuilder<String?>(
+                valueListenable: _missSending,
+                builder: (_, sending, __) => JibliMissingCard(kase: card, currency: _cur, cash: o.isCash, sending: sending, onOption: (opt) => _answerMissing(card, opt), onOver: _load),
+              ),
+              const SizedBox(height: 10),
+              ...children,
+            ],
     );
   }
+
+  /// §13 on the order: the store's tile and the captain's, the server's line, the missing items already settled.
+  /// Nothing on an order without the store flow.
+  List<Widget> _storeBox(JibliOrder o, {bool door = false, bool line = true, bool gapAfter = false}) => [
+        if (o.storeFlow) ...[
+          if (!gapAfter) const SizedBox(height: 10),
+          JibliStoreBox(order: o, door: door, line: line, onOver: _load),
+          if (gapAfter) const SizedBox(height: 10),
+        ] else if ((o.missing?.finished ?? const []).isNotEmpty) ...[
+          if (!gapAfter) const SizedBox(height: 10),
+          JibliCaseLines(order: o),
+          if (gapAfter) const SizedBox(height: 10),
+        ],
+      ];
 
   String get _cur => _o?.money.currency ?? 'LYD';
 
@@ -529,10 +608,14 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     return (
       _head(
         o.statusLabel.isNotEmpty ? o.statusLabel : tr('ندوّروا على كابتن قريب من ${o.placeName}…', 'Looking for a captain near ${o.placeName}…'),
-        line: tr('الطلب يمشي للكباتن أول. المحل ما يشوف شي لين يجيه الكابتن.', 'The order goes to captains first. The store sees nothing until the captain arrives.'),
+        // with the store flow the server says who collects; before it the store saw nothing until the captain came
+        line: o.storeFlow && o.shopLine.isNotEmpty
+            ? o.shopLine
+            : tr('الطلب يمشي للكباتن أول. المحل ما يشوف شي لين يجيه الكابتن.', 'The order goes to captains first. The store sees nothing until the captain arrives.'),
         end: left == null ? null : CountdownRing(key: const ValueKey('jb-countdown'), left: left, total: total, size: 62),
       ),
       [
+        ..._storeBox(o, line: false, gapAfter: true),
         Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(tr('نوسّعوا البحث:', 'Widening the search:'), style: Jb.t(12.5, w: FontWeight.w800, c: Jb.sub)),
           for (var i = 0; i < rings.length; i++)
@@ -565,6 +648,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           end: _minutes(eta)),
       [
         _steps(o),
+        ..._storeBox(o),
         const SizedBox(height: 10),
         _captainCard(o),
         const SizedBox(height: 8),
@@ -586,9 +670,11 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     final of = o.foundOf > 0 ? o.foundOf : counted.length;
     final done = o.foundOf > 0 ? o.foundDone : counted.where((i) => i.state == 'found' || i.state == 'missing').length;
     return (
-      _head(tr('الكابتن في المحل يجمع القائمة', 'The captain is collecting the list'), line: o.statusLabel.isNotEmpty ? o.statusLabel : tr('في ${o.placeName}', 'At ${o.placeName}'), end: _round2(done, of)),
+      _head(o.storePrepares ? tr('الكابتن في المحل يستلم أغراضك', 'The captain is in the store for your things') : tr('الكابتن في المحل يجمع القائمة', 'The captain is collecting the list'),
+          line: o.statusLabel.isNotEmpty ? o.statusLabel : tr('في ${o.placeName}', 'At ${o.placeName}'), end: _round2(done, of)),
       [
         _steps(o),
+        ..._storeBox(o),
         const SizedBox(height: 10),
         for (final a in asks) ...[_askCard(o, a), const SizedBox(height: 10)],
         if (o.storeConfirmed != null) ...[
@@ -634,6 +720,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
               line: eta == null ? null : tr('يوصل في ${_inMinutes(eta)}', 'Arrives in ${_inMinutes(eta)}'), end: _minutes(eta)),
       [
         _steps(o),
+        ..._storeBox(o, door: door),
         const SizedBox(height: 10),
         if (o.deliveryCode.isNotEmpty) ...[
           JbHero(
@@ -678,11 +765,19 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
             if (m.spentStore > 0) JbKv(tr('${o.placeName} (سعر تاكسيستا)', '${o.placeName} (Taxista price)'), Jb.two(m.spentStore)),
             for (final r in o.receipts) JbKv(tr('${r.storeName.isEmpty ? 'محل قريب' : r.storeName} · بالإيصال', '${r.storeName.isEmpty ? 'A shop near' : r.storeName} · receipt'), Jb.two(r.amount)),
             JbKv(m.km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(m.km!)} كم', 'Delivery · ${IcStyle.money(m.km!)} km'), Jb.two(m.delivery)),
-            JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(m.serviceFee)),
+            if (m.feeSplit) ...[
+              JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(m.feeBase!)),
+              JbKv(JibliStoreWords.extra, Jb.two(m.shopExtra!), valueKey: const ValueKey('jb-shop-extra')),
+            ] else
+              JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(m.serviceFee)),
             JbKv(o.isCash ? tr('دفعت كاش', 'You paid in cash') : tr('دفعت', 'You paid'), Jb.money(o.isCash ? (m.paid ?? o.cashTotal) : paid, _cur),
                 total: true, valueColor: Jb.ink, valueKey: const ValueKey('jb-paid')),
           ]),
         ),
+        if ((o.missing?.finished ?? const []).isNotEmpty) ...[
+          const SizedBox(height: 10),
+          JbCard(key: const ValueKey('jb-cases'), flat: true, border: Border.all(color: Jb.line), child: JibliCaseLines(order: o)),
+        ],
         const SizedBox(height: 10),
         if (o.isCash)
           JbNote(tr('دفعت للكابتن كاش. ما تحرّك شي من محفظتك.', 'You paid the captain in cash. Nothing moved in your wallet.'), kind: JbNoteKind.ok)
@@ -756,13 +851,16 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   (Widget, List<Widget>, Widget?, double) _cancelled(JibliOrder o) {
     final before = !o.accepted;
     final title = o.status == 'refused' ? tr('رفضت استلام الطلب', 'You refused the order') : tr('الطلب تلغى', 'The order was cancelled');
+    // «ألغي الطلب كامل» for a missing item (§13.5): his own cancel, allowed after a captain accepted, the whole hold back
+    final missed = o.cancelReason == 'missing_item';
+    final why = missed ? (o.missing?.cancelledCase?.line ?? '') : o.cancelReason;
     return (
       _head(title, key: null),
       [
         JbCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(o.statusLabel.isEmpty ? tr('الطلب تلغى', 'The order was cancelled') : o.statusLabel, key: const ValueKey('jb-status'), style: Jb.t(16, w: FontWeight.w900)),
-            if (o.cancelReason.isNotEmpty) Text(o.cancelReason, style: Jb.t(13, c: Jb.sub)),
+            if (missed) Text(why.isEmpty ? tr('لغيت الطلب بسبب صنف ناقص.', 'You cancelled the order for a missing item.') : why, key: const ValueKey('jb-missed-line'), style: Jb.t(13, c: Jb.sub)) else if (why.isNotEmpty) Text(why, style: Jb.t(13, c: Jb.sub)),
           ]),
         ),
         const SizedBox(height: 10),
@@ -772,8 +870,10 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
               tr('أجرة الكابتن (${Jb.money(o.money.fare, _cur)}) تتحسب عليك وتندفع مع أول مشوار كاش، والكاش في جيب لي توقف عليك. لو فيه غلط كلّم الدعم.',
                   'The captain\'s fare (${Jb.money(o.money.fare, _cur)}) is a debt paid with your next cash ride, and cash here is closed for you. Talk to support if this is wrong.'),
               kind: JbNoteKind.warn)
-        else if (before && o.isCash)
+        else if ((before || missed) && o.isCash)
           JbNote(tr('ما انحجز شي من محفظتك.', 'Nothing was held from your wallet.'), kind: JbNoteKind.ok)
+        else if (missed)
+          JbNote(key: const ValueKey('jb-money-back'), tr('رجعتلك ${Jb.money(o.money.returned ?? o.money.held, _cur)} كاملة للمحفظة.', '${Jb.money(o.money.returned ?? o.money.held, _cur)} came back to your wallet in full.'), kind: JbNoteKind.ok)
         else if (before)
           JbNote(tr('رجعنالك ${Jb.money(o.money.held, _cur)} كاملة للمحفظة.', '${Jb.money(o.money.held, _cur)} came back to your wallet in full.'), kind: JbNoteKind.ok)
         else
@@ -946,8 +1046,12 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   Widget _itemRow(JibliOrder o, JibliItem i) {
     if (i.approval == 'declined') return const SizedBox.shrink();
     final swappedAway = i.state == 'replaced';
+    // a missing item's case (§13.5): it waits for him, or it left the order
+    final kase = o.missing?.ofItem(i.id);
     final (box, chip, tone) = switch (i) {
       _ when swappedAway => (_Box.none, tr('تبدّل', 'Swapped'), JbTone.grey),
+      _ when kase != null && !kase.done => (_Box.wait, tr('يستنى ردّك', 'Waiting for your answer'), JbTone.amber),
+      _ when kase != null && kase.removed => (_Box.no, tr('تشال', 'Removed'), JbTone.red),
       _ when i.approval == 'asked' => (_Box.wait, tr('يستنى موافقتك', 'Waiting for you'), JbTone.amber),
       _ when i.state == 'found' => (_Box.ok, tr('لقاه', 'Found'), JbTone.green),
       _ when i.state == 'missing' => (_Box.no, tr('مافيش', 'Missing'), JbTone.red),

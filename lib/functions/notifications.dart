@@ -28,6 +28,7 @@ import '../trips/driver_changed.dart' show DriverChangePush;
 import '../trips/instant_not_me.dart' show InstantNotMeApi;
 import '../contests/contests_pages.dart' show ContestLink;
 import '../posts/posts_pages.dart' show PostLink;
+import '../jibli/jibli_call_watch.dart';
 import '../jibli/jibli_live.dart';
 
 // create an instance
@@ -281,7 +282,12 @@ Future<void> initMessaging() async {
 
   FirebaseMessaging.instance.getInitialMessage().then((message) {
     if (message?.data != null) {
-      if (RecurringPush.handles(message!.data)) {
+      if (JibliCallWatch.handles(message!.data)) {
+        // «جيب لي», a missing item (its card, or the assistant's call) tapped on a closed app: its order opens
+        JibliCallWatch.opened(message.data);
+        return;
+      }
+      if (RecurringPush.handles(message.data)) {
         // closed app, the reminder itself tapped: that schedule at that day, once home is up
         RecurringLink.open(message.data);
         return;
@@ -335,6 +341,8 @@ Future<void> initMessaging() async {
     if (await handleCallPush(message.data, appOpen: true)) return;
     // «جيب لي»: the open order screen reads its order again
     JibliLive.push(message.data);
+    // «مساعد تاكسيستا يتصل بيك» (a missing item): the call itself comes up over the open app, no banner over its ring
+    if (JibliCallWatch.pushed(message.data)) return;
     // a ride that waits on the home page moved: its card is read again
     if (RiderRides.many && RiderRides.live.isNotEmpty && userRequestData.isEmpty) unawaited(getActiveRiderBookings());
     if (RideOfferPush.handles(message.data)) return; // the open search screen already shows the offer
@@ -394,6 +402,11 @@ Future<void> initMessaging() async {
 
   FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
     JibliLive.push(message.data);
+    if (JibliCallWatch.handles(message.data)) {
+      // a missing item's push tapped: its order's screen shows the card or takes the call
+      JibliCallWatch.opened(message.data);
+      return;
+    }
     if (RecurringPush.handles(message.data)) {
       RecurringLink.open(message.data);
       return;

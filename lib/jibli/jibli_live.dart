@@ -26,6 +26,12 @@ class JibliLive {
     pokes.value++;
   }
 
+  /// the screen showing this order reads it again now
+  static void poke(int orderId) {
+    lastPoked = orderId;
+    pokes.value++;
+  }
+
   /// the version on the node, or null when it is empty or not a map
   static int? versionOf(Object? v) {
     if (v is! Map) return null;
