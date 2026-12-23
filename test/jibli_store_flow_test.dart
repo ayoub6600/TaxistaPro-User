@@ -332,7 +332,13 @@ void main() {
       await show(storeOrderJson(status: 'shopping', storeState: 'ready'));
       expect(find.text('أغراضك جاهزة عند الكاشير'), findsOneWidget);
       expect(find.text('سالم في المحل'), findsOneWidget);
-      expect(find.text('الكابتن في المحل يستلم أغراضك'), findsOneWidget, reason: 'he does not collect the list himself');
+      expect(_text(t, 'jb-status'), 'الكابتن في المحل يستلم أغراضك', reason: 'the server\'s own label: he does not collect the list himself');
+      expect(find.text('أغراضك جاهزة عند ماركت النصر.'), findsOneWidget, reason: 'who collects, once, under the title');
+
+      // the captain collects: the server's label and its line, nothing of ours
+      await show(storeOrderJson(status: 'shopping', fulfil: 'captain', storeState: null));
+      expect(_text(t, 'jb-status'), 'الكابتن في المحل يجمع القائمة');
+      expect(_text(t, 'jb-shop-line'), 'الكابتن يشري بروحه من الرفوف.');
 
       await show(storeOrderJson(status: 'to_rider', storeState: 'ready', confirmed: {'amount': 62, 'at': 'x'}, code: '4821'));
       expect(find.text('سلّم الأغراض للكابتن'), findsOneWidget);
@@ -877,7 +883,7 @@ void main() {
       await t.pumpWidget(app(const JibliOrderPage(orderId: 56)));
       await _settle(t);
       expect(find.text('الطلب تلغى'), findsWidgets);
-      expect(_text(t, 'jb-missed-line'), 'لغيت الطلب.');
+      expect(_text(t, 'jb-missed-line'), 'تونة 160 غرام مش موجودة · لغيت الطلب.');
       expect(find.descendant(of: _key('jb-money-back'), matching: find.text('رجعتلك 93 د.ل كاملة للمحفظة.')), findsOneWidget);
       expect(find.text('missing_item'), findsNothing);
       expect(find.textContaining('الحساب يتسكّر عن طريق الدعم'), findsNothing);

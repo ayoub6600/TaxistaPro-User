@@ -1,0 +1,89 @@
+{
+    "success": true,
+    "message": "success",
+    "data": {
+        "store": {
+            "id": 3,
+            "name": "ماركت النصر",
+            "kind_id": 10,
+            "kind": "مواد غذائية",
+            "photo": null,
+            "address": "ميدان النصر",
+            "lat": 32.37,
+            "lng": 15.09,
+            "km": null,
+            "hours": {
+                "open_now": null,
+                "today": null,
+                "set": false
+            },
+            "badge": "سعر تاكسيستا",
+            "goods_cap": 100,
+            "fulfil_mode": "store"
+        },
+        "categories": [
+            "ألبان وبيض",
+            "بقوليات",
+            "زيوت",
+            "معلبات"
+        ],
+        "items": [
+            {
+                "id": 4,
+                "name": "حليب النسيم 1 لتر",
+                "category": "ألبان وبيض",
+                "photo": null,
+                "price": 4.5,
+                "normal_price": 5
+            },
+            {
+                "id": 5,
+                "name": "رز 5 كيلو",
+                "category": "بقوليات",
+                "photo": null,
+                "price": 25,
+                "normal_price": null
+            },
+            {
+                "id": 6,
+                "name": "زيت ذرة 1.8 لتر",
+                "category": "زيوت",
+                "photo": null,
+                "price": 14,
+                "normal_price": 15
+            },
+            {
+                "id": 7,
+                "name": "تونة 160 غرام",
+                "category": "معلبات",
+                "photo": null,
+                "price": 5,
+                "normal_price": null
+            },
+            {
+                "id": 8,
+                "name": "تونة الوفاء 160 غ",
+                "category": "معلبات",
+                "photo": null,
+                "price": 5.5,
+                "normal_price": null
+            },
+            {
+                "id": 9,
+                "name": "تونة ريو ماري 160 غ",
+                "category": "معلبات",
+                "photo": null,
+                "price": 5,
+                "normal_price": null
+            },
+            {
+                "id": 10,
+                "name": "تونة كبيرة 400 غ",
+                "category": "معلبات",
+                "photo": null,
+                "price": 9,
+                "normal_price": null
+            }
+        ]
+    }
+}

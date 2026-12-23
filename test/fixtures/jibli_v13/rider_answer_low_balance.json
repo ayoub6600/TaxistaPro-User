@@ -1,0 +1,9 @@
+{
+    "success": false,
+    "message": "رصيدك ما يكفيش. ناقصك 28 د.ل. اشحن محفظتك ولا نقّص السلة.",
+    "code": "low_balance",
+    "balance": 3.4,
+    "hold": 31.4,
+    "short_by": 28,
+    "currency": "LYD"
+}

@@ -122,13 +122,17 @@ class _JibliTrackFrameState extends State<JibliTrackFrame> {
                     ),
                   ),
                   Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: widget.header),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: _open && widget.children.isNotEmpty
-                        ? ConstrainedBox(constraints: BoxConstraints(maxHeight: m.size.height * widget.maxFraction), child: list)
-                        : const SizedBox(width: double.infinity),
+                  // the details take their share of the screen, and never more than what the state line and the
+                  // action leave them: on a short phone they scroll instead of pushing the action off the screen
+                  Flexible(
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _open && widget.children.isNotEmpty
+                          ? ConstrainedBox(constraints: BoxConstraints(maxHeight: m.size.height * widget.maxFraction), child: list)
+                          : const SizedBox(width: double.infinity),
+                    ),
                   ),
                   if (widget.bottom != null)
                     SafeArea(top: false, minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12), child: widget.bottom!)

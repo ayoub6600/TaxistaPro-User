@@ -576,6 +576,8 @@ Map<String, Object?> storeOrderJson({
   (o['money'] as Map)
     ..['fee_base'] = 3.0
     ..['shop_extra'] = fulfil == 'captain' && storeState == null ? 2.0 : 0.0;
+  // §13.11 «Wording»: where the store prepares, the server's label for `shopping` says so
+  if (status == 'shopping' && fulfil == 'store' && storeState != 'timeout') o['status_label'] = 'الكابتن في المحل يستلم أغراضك';
   if (cancelReason.isNotEmpty) o['cancel_reason'] = cancelReason;
   if (pref != null) o['missing'] = {'pref': pref, 'open': open, 'cases': cases ?? [if (open != null) open]};
   return o;

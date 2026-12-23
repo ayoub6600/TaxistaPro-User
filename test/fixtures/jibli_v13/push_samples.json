@@ -1,0 +1,242 @@
+[
+    {
+        "push_type": "jibli_missing",
+        "to": "rider",
+        "title": "تونة 160 غرام مش موجودة",
+        "body": "المحل يقترح بديل. اختار توّا.",
+        "data": {
+            "push_type": "jibli_missing",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "aef2a4c5-f44c-441b-b68b-4dda7e25dce0",
+            "case_id": "1",
+            "title": "تونة 160 غرام مش موجودة",
+            "message": "المحل يقترح بديل. اختار توّا."
+        }
+    },
+    {
+        "push_type": "jibli_missing_answered",
+        "to": "captain",
+        "title": "الزبون وافق على البديل",
+        "body": "تونة الوفاء 160 غ ×3 بدل تونة 160 غرام",
+        "data": {
+            "push_type": "jibli_missing_answered",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "aef2a4c5-f44c-441b-b68b-4dda7e25dce0",
+            "case_id": "1",
+            "title": "الزبون وافق على البديل",
+            "message": "تونة الوفاء 160 غ ×3 بدل تونة 160 غرام"
+        }
+    },
+    {
+        "push_type": "jibli_missing_answered",
+        "to": "store",
+        "title": "الزبون وافق على البديل",
+        "body": "تونة الوفاء 160 غ ×3 بدل تونة 160 غرام",
+        "data": {
+            "push_type": "jibli_missing_answered",
+            "type": "jibli_store",
+            "partner_id": "3",
+            "order_id": "1",
+            "case_id": "1",
+            "title": "الزبون وافق على البديل",
+            "message": "تونة الوفاء 160 غ ×3 بدل تونة 160 غرام"
+        }
+    },
+    {
+        "push_type": "jibli_missing_call",
+        "to": "rider",
+        "title": "مساعد تاكسيستا يتصل بيك",
+        "body": "بخصوص صنف ناقص في طلبك من ماركت النصر.",
+        "data": {
+            "push_type": "jibli_missing_call",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "bc7d699f-97c1-42a0-a97d-241004558c67",
+            "case_id": "1",
+            "ring": "1",
+            "ring_seconds": "25",
+            "ring_until": "2027-04-05T10:01:26+02:00",
+            "expires_at": "1806912086",
+            "title": "مساعد تاكسيستا يتصل بيك",
+            "message": "بخصوص صنف ناقص في طلبك من ماركت النصر."
+        }
+    },
+    {
+        "push_type": "jibli_missing_cancelled",
+        "to": "captain",
+        "title": "الزبون لغى بسبب صنف ناقص",
+        "body": "وأنت في المحل: يوصلك تعويض 3.00 د.ل من تاكسيستا.",
+        "data": {
+            "push_type": "jibli_missing_cancelled",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "bc7d699f-97c1-42a0-a97d-241004558c67",
+            "case_id": "2",
+            "title": "الزبون لغى بسبب صنف ناقص",
+            "message": "وأنت في المحل: يوصلك تعويض 3.00 د.ل من تاكسيستا."
+        }
+    },
+    {
+        "push_type": "jibli_missing_done",
+        "to": "rider",
+        "title": "شلنا حليب النسيم 1 لتر من طلبك",
+        "body": "ما رديتش على البطاقة ولا على المكالمة. ثمنها ما ينحسبش عليك، وطلبك يكمل.",
+        "data": {
+            "push_type": "jibli_missing_done",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "bc7d699f-97c1-42a0-a97d-241004558c67",
+            "case_id": "1",
+            "title": "شلنا حليب النسيم 1 لتر من طلبك",
+            "message": "ما رديتش على البطاقة ولا على المكالمة. ثمنها ما ينحسبش عليك، وطلبك يكمل."
+        }
+    },
+    {
+        "push_type": "jibli_missing_wait",
+        "to": "captain",
+        "title": "صنف ناقص: تونة 160 غرام",
+        "body": "استنى رد الزبون…",
+        "data": {
+            "push_type": "jibli_missing_wait",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "aef2a4c5-f44c-441b-b68b-4dda7e25dce0",
+            "case_id": "1",
+            "title": "صنف ناقص: تونة 160 غرام",
+            "message": "استنى رد الزبون…"
+        }
+    },
+    {
+        "push_type": "jibli_store_accepted",
+        "to": "captain",
+        "title": "ماركت النصر يجهّز الطلب",
+        "body": "تستلم الأغراض جاهزة من الكاشير.",
+        "data": {
+            "push_type": "jibli_store_accepted",
+            "type": "jibli",
+            "order_id": "3",
+            "request_id": "5f84ea60-1634-47c4-ad7a-1c1827db8a47",
+            "title": "ماركت النصر يجهّز الطلب",
+            "message": "تستلم الأغراض جاهزة من الكاشير."
+        }
+    },
+    {
+        "push_type": "jibli_store_accepted",
+        "to": "rider",
+        "title": "ماركت النصر أكّد طلبك ✓",
+        "body": "يجهّز أغراضك توّا، والكابتن يستلمها جاهزة.",
+        "data": {
+            "push_type": "jibli_store_accepted",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "aef2a4c5-f44c-441b-b68b-4dda7e25dce0",
+            "title": "ماركت النصر أكّد طلبك ✓",
+            "message": "يجهّز أغراضك توّا، والكابتن يستلمها جاهزة."
+        }
+    },
+    {
+        "push_type": "jibli_store_added",
+        "to": "store",
+        "title": "الزبون زاد حاجات على طلب 1",
+        "body": "جهّزها مع باقي الأصناف.",
+        "data": {
+            "push_type": "jibli_store_added",
+            "type": "jibli_store",
+            "partner_id": "3",
+            "order_id": "1",
+            "addition_id": "1",
+            "title": "الزبون زاد حاجات على طلب 1",
+            "message": "جهّزها مع باقي الأصناف."
+        }
+    },
+    {
+        "push_type": "jibli_store_auto_captain",
+        "to": "store",
+        "title": "تحوّلت لـ«الكابتن يشري» لباقي اليوم",
+        "body": "ما رديتش على 3 طلبات ورا بعض. ترجع «نجهّزوا بروحنا» وحدها غدوة 8:00 الصبح.",
+        "data": {
+            "push_type": "jibli_store_auto_captain",
+            "type": "jibli_store",
+            "partner_id": "3",
+            "order_id": "3",
+            "title": "تحوّلت لـ«الكابتن يشري» لباقي اليوم",
+            "message": "ما رديتش على 3 طلبات ورا بعض. ترجع «نجهّزوا بروحنا» وحدها غدوة 8:00 الصبح."
+        }
+    },
+    {
+        "push_type": "jibli_store_missed",
+        "to": "store",
+        "title": "فاتتك مهلة طلب جيب لي 1",
+        "body": "علّمنا المشرف. مازال تقدر تأكّد توّا لين يوصل الكابتن.",
+        "data": {
+            "push_type": "jibli_store_missed",
+            "type": "jibli_store",
+            "partner_id": "3",
+            "order_id": "1",
+            "title": "فاتتك مهلة طلب جيب لي 1",
+            "message": "علّمنا المشرف. مازال تقدر تأكّد توّا لين يوصل الكابتن."
+        }
+    },
+    {
+        "push_type": "jibli_store_order",
+        "to": "store",
+        "title": "طلب جيب لي جديد · أكّد وجهّز",
+        "body": "4 أصناف · ما رديتش خلال دقيقتين؟ الكابتن يشري من الرفوف بروحه.",
+        "data": {
+            "push_type": "jibli_store_order",
+            "type": "jibli_store",
+            "partner_id": "3",
+            "order_id": "1",
+            "ring": "1",
+            "ring_seconds": "120",
+            "ring_until": "2027-04-05T10:02:00+02:00",
+            "expires_at": "1806912120",
+            "title": "طلب جيب لي جديد · أكّد وجهّز",
+            "message": "4 أصناف · ما رديتش خلال دقيقتين؟ الكابتن يشري من الرفوف بروحه."
+        }
+    },
+    {
+        "push_type": "jibli_store_ready",
+        "to": "captain",
+        "title": "الأغراض جاهزة عند الكاشير",
+        "body": "وري كودك عند الكاشير واستلم، من غير ما تدوّر.",
+        "data": {
+            "push_type": "jibli_store_ready",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "aef2a4c5-f44c-441b-b68b-4dda7e25dce0",
+            "title": "الأغراض جاهزة عند الكاشير",
+            "message": "وري كودك عند الكاشير واستلم، من غير ما تدوّر."
+        }
+    },
+    {
+        "push_type": "jibli_store_timeout",
+        "to": "captain",
+        "title": "ماركت النصر ما أكّدش الطلب · كمّل عادي",
+        "body": "اجمع الأغراض من الرفوف، وحاسب عند الكاشير بكودك.",
+        "data": {
+            "push_type": "jibli_store_timeout",
+            "type": "jibli",
+            "order_id": "3",
+            "request_id": "5f84ea60-1634-47c4-ad7a-1c1827db8a47",
+            "title": "ماركت النصر ما أكّدش الطلب · كمّل عادي",
+            "message": "اجمع الأغراض من الرفوف، وحاسب عند الكاشير بكودك."
+        }
+    },
+    {
+        "push_type": "jibli_store_timeout",
+        "to": "rider",
+        "title": "ماركت النصر ما أكّدش الطلب",
+        "body": "الكابتن يجمع أغراضك من الرفوف بروحه. السعر ما يتغيرش.",
+        "data": {
+            "push_type": "jibli_store_timeout",
+            "type": "jibli",
+            "order_id": "1",
+            "request_id": "9fc155b3-cf4e-42be-b272-37e2f9b94936",
+            "title": "ماركت النصر ما أكّدش الطلب",
+            "message": "الكابتن يجمع أغراضك من الرفوف بروحه. السعر ما يتغيرش."
+        }
+    }
+]
