@@ -44,6 +44,7 @@ import '../intercity/intercity_flow.dart';
 import '../../functions/parcel_api.dart';
 import '../parcels/delivery_chooser.dart';
 import '../../jibli/jibli_api.dart' show JibliHomeCache;
+import '../../jibli/jibli_call_watch.dart';
 import '../../jibli/jibli_models.dart' show JibliHome;
 import '../../functions/tow_api.dart';
 import '../tow/tow_page.dart';
@@ -345,6 +346,8 @@ class _MapsState extends State<Maps>
     unawaited(AmbassadorsApi.refresh());
     WidgetsBinding.instance.addPostFrameCallback((_) => PostLink.flush());
     WidgetsBinding.instance.addPostFrameCallback((_) => IntercityLink.flush());
+    // «جيب لي»: a missing item's push tapped before home was up opens its order
+    WidgetsBinding.instance.addPostFrameCallback((_) => JibliCallWatch.flush());
     unawaited(fetchPendingRecoveryOfferForRider().then((_) {
       if (mounted) setState(() {});
     }));

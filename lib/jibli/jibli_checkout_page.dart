@@ -10,6 +10,7 @@ import 'jibli_cart.dart';
 import 'jibli_models.dart';
 import 'jibli_order_page.dart';
 import 'jibli_places.dart';
+import 'jibli_store_flow.dart';
 import 'jibli_ui.dart';
 import 'package:taxista/widgets/loading.dart';
 
@@ -54,6 +55,11 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
   /// may this basket go cash: the last quote's answer, else the home's (null: a server without cash)
   late JibliCash? _cash = widget.home.cash;
 
+  /// «لو صنف مش موجود؟» (§13.2): the server's choices and his (its default until he changes it). No choices from
+  /// the server (the store flow is off, an older server): nothing is shown and nothing is sent.
+  List<JibliMissingPref> get _prefs => widget.home.missingPrefs;
+  late String _missing = JibliMissingPref.first(_prefs) ?? '';
+
   JibliCart get _cart => widget.cart;
   bool get _near => _cart.mode == 'near';
   String get _cur => widget.home.currency;
@@ -82,7 +88,15 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
         // old servers and wallet orders send no `pay` (the server's default is the wallet)
         if (_pay == 'cash') 'pay': 'cash',
+        if (_prefs.isNotEmpty && _missing.isNotEmpty) 'missing_pref': _missing,
       };
+
+  /// another answer to «لو صنف مش موجود؟»: a different order, so a new key; the price does not depend on it
+  void _chooseMissing(String key) {
+    if (key == _missing || _sending) return;
+    setState(() => _missing = key);
+    _key = JibliActions.newKey();
+  }
 
   static const _cashRefusals = {'cash_off', 'cash_banned', 'cash_max'};
 
@@ -167,10 +181,7 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
     if (a.code == 'low_balance') {
       final q = _quote;
       if (q != null) {
-        setState(() => _quote = JibliQuote(
-            goodsEstimate: q.goodsEstimate, reserve: q.reserve, goodsHold: q.goodsHold, delivery: q.delivery, km: q.km, serviceFee: q.serviceFee, fare: q.fare,
-            hold: jbNum(a.data['hold']) ?? q.hold, balance: jbNum(a.data['balance']) ?? q.balance, shortBy: jbNum(a.data['short_by']) ?? q.shortBy, goodsCap: q.goodsCap, currency: q.currency,
-            pay: q.pay, cash: q.cash, toPay: q.toPay));
+        setState(() => _quote = q.withWallet(hold: jbNum(a.data['hold']), balance: jbNum(a.data['balance']), shortBy: jbNum(a.data['short_by'])));
       }
       final reduce = await JibliShortSheet.show(context, answer: a, currency: _cur);
       if (!mounted) return;
@@ -202,6 +213,7 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
           const SizedBox(height: 10),
           _basket(),
           const SizedBox(height: 10),
+          if (_prefs.isNotEmpty) ...[JibliMissingPrefRow(prefs: _prefs, selected: _missing, onChanged: _chooseMissing), const SizedBox(height: 10)],
           TextField(
             key: const ValueKey('jb-note'),
             controller: _note,
@@ -226,7 +238,17 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
             _cashBox(q)
           else if (q != null)
             JbHoldBox(
-                goods: q.goodsEstimate, reserve: q.reserve, reservePct: widget.home.rules.reservePct, delivery: q.delivery, km: q.km, fee: q.serviceFee, hold: q.hold, currency: q.currency)
+                goods: q.goodsEstimate,
+                reserve: q.reserve,
+                reservePct: widget.home.rules.reservePct,
+                delivery: q.delivery,
+                km: q.km,
+                // §13.2: the fee in two lines where the captain collects the goods himself
+                fee: q.feeSplit ? q.feeBase! : q.serviceFee,
+                extra: q.feeSplit ? q.shopExtra : null,
+                extraLabel: JibliStoreWords.extra,
+                hold: q.hold,
+                currency: q.currency)
           else if (_quoting)
             const Shimmer(child: SkeletonBox(key: ValueKey('jb-quoting'), height: 150, radius: 20))
           else if (_error != null)
@@ -249,7 +271,14 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
             ),
         ]),
       ),
-      bottom: _button(q),
+      // §13.2: who collects the goods, in the server's words, under the button
+      bottom: q == null || q.shopLine.isEmpty
+          ? _button(q)
+          : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _button(q),
+              const SizedBox(height: 6),
+              Text(q.shopLine, key: const ValueKey('jb-shop-line'), textAlign: TextAlign.center, style: Jb.t(12, w: FontWeight.w700, c: Jb.sub, h: 1.5)),
+            ]),
     );
   }
 
@@ -340,7 +369,8 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
         child: Column(children: [
           JbKv(tr('البضاعة تقريبًا', 'Goods, roughly'), Jb.two(q.goodsEstimate)),
           JbKv(q.km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(q.km!)} كم', 'Delivery · ${IcStyle.money(q.km!)} km'), Jb.two(q.delivery)),
-          JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(q.serviceFee)),
+          JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(q.feeSplit ? q.feeBase! : q.serviceFee)),
+          if (q.feeSplit) JbKv(JibliStoreWords.extra, Jb.two(q.shopExtra!), valueKey: const ValueKey('jb-shop-extra')),
           JbKv(tr('تدفع كاش للكابتن تقريبًا', 'Cash to the captain, about'), Jb.money(q.cashTotal, q.currency), total: true, valueKey: const ValueKey('jb-to-pay')),
         ]),
       );

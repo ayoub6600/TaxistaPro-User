@@ -9,6 +9,7 @@ import 'jibli_cart.dart';
 import 'jibli_checkout_page.dart';
 import 'jibli_item_sheet.dart';
 import 'jibli_models.dart';
+import 'jibli_store_flow.dart';
 import 'jibli_ui.dart';
 import 'package:taxista/widgets/loading.dart';
 
@@ -85,6 +86,8 @@ class _JibliStorePageState extends State<JibliStorePage> {
   @override
   Widget build(BuildContext context) {
     final s = _store;
+    // §13.2: who collects here (the store's own page says it, else its card on the home)
+    final fulfil = s.fulfilMode.isNotEmpty ? s.fulfilMode : widget.store.fulfilMode;
     final sub = [if (s.kind.isNotEmpty) s.kind, tr('سعر تاكسيستا', 'Taxista price'), tr('الأسعار تقريبية', 'prices are rough')].join(' · ');
     return JbPage(
       title: s.name,
@@ -106,6 +109,7 @@ class _JibliStorePageState extends State<JibliStorePage> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                 sliver: SliverList.list(children: [
+                  if (JibliFulfilHint.words(fulfil) != null) ...[Align(alignment: AlignmentDirectional.centerStart, child: JibliFulfilHint(fulfil)), const SizedBox(height: 10)],
                   if (!s.openNow) ...[
                     JbNote(tr('المحل مسكّر توّا${s.hours.isEmpty ? '' : ' · ${s.hours}'}. تقدر تجهّز سلتك وتطلب لما يفتح.', 'The store is closed now${s.hours.isEmpty ? '' : ' · ${s.hours}'}. Fill your basket and order when it opens.'),
                         kind: JbNoteKind.warn),

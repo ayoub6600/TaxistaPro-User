@@ -33,7 +33,15 @@ abstract class JibliBackend {
   Future<JibliAnswer> show(int id);
   Future<JibliAnswer> cancel(int id, String reason);
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve);
-  Future<JibliAnswer> retry(int id, String clientKey);
+  /// [missingPref]: «لو صنف مش موجود؟» (§13.2) when he has a choice to send; without it the server keeps the old order's
+  Future<JibliAnswer> retry(int id, String clientKey, {String? missingPref});
+
+  /// §13.5 a missing item: his answer (accept · remove · cancel) from the card, the call's buttons or his voice;
+  /// [productId] = the substitute he took (null: the proposed one, or none)
+  Future<JibliAnswer> answerMissing(int orderId, int caseId, {required String action, int? productId, required String via});
+
+  /// §13.5 the assistant's call: `answered` or `declined`
+  Future<JibliAnswer> missingCall(int orderId, int caseId, String event);
 
   /// «زيد حاجة» (§11): «طلبك بعد الزيادة» before sending, then the addition itself (201 <Order>)
   Future<JibliAnswer> additionQuote(int id, List<Map<String, Object?>> items);
@@ -87,8 +95,12 @@ class JibliApi implements JibliBackend {
 
   static Future<JibliAnswer> _get(String path, [Map<String, String>? q]) => _send(() => http.get(_u(path, q), headers: _headers));
 
+  /// tests read what a call posts (its path and its body) instead of sending it
+  @visibleForTesting
+  static Future<JibliAnswer> Function(String path, Map<String, Object?> body)? wire;
+
   static Future<JibliAnswer> _post(String path, [Map<String, Object?> body = const {}]) =>
-      _send(() => http.post(_u(path), headers: _headers, body: jsonEncode(body)));
+      wire != null ? wire!(path, body) : _send(() => http.post(_u(path), headers: _headers, body: jsonEncode(body)));
 
   @override
   Future<JibliAnswer> home(double lat, double lng) => _get('jibli/home', {'lat': '$lat', 'lng': '$lng'});
@@ -126,7 +138,15 @@ class JibliApi implements JibliBackend {
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve) => _post('jibli/orders/$orderId/asks/$askId/${approve ? 'approve' : 'decline'}');
 
   @override
-  Future<JibliAnswer> retry(int id, String clientKey) => _post('jibli/orders/$id/retry', {'client_key': clientKey});
+  Future<JibliAnswer> retry(int id, String clientKey, {String? missingPref}) =>
+      _post('jibli/orders/$id/retry', {'client_key': clientKey, if (missingPref != null && missingPref.isNotEmpty) 'missing_pref': missingPref});
+
+  @override
+  Future<JibliAnswer> answerMissing(int orderId, int caseId, {required String action, int? productId, required String via}) =>
+      _post('jibli/orders/$orderId/missing/$caseId/answer', {'action': action, 'product_id': productId, 'via': via});
+
+  @override
+  Future<JibliAnswer> missingCall(int orderId, int caseId, String event) => _post('jibli/orders/$orderId/missing/$caseId/call', {'event': event});
 
   @override
   Future<JibliAnswer> additionQuote(int id, List<Map<String, Object?>> items) => _post('jibli/orders/$id/additions/quote', {'items': items});
