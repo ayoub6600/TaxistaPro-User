@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../functions/functions.dart' show bearerToken, url;
 import 'voice_blind.dart';
 import 'voice_jibli.dart';
+import 'voice_strong_ears.dart';
 
 /// One end of the order the assistant has understood so far.
 class VoicePlace {
@@ -246,14 +247,41 @@ class VoiceAssistantApi {
   static Map<String, Object> _at(LatLng? at) => at == null ? const {} : {'lat': at.latitude, 'lng': at.longitude};
 
   /// the greeting and a new conversation
-  Future<VoiceAnswer> hello(LatLng? at) =>
-      _answer(() => _client.get(
+  Future<VoiceAnswer> hello(LatLng? at) {
+    _earAt = at;
+    _earSession = null;
+    return _answer(() => _client.get(
           _uri('hello', {
             'apps': '1',
             if (VoiceBlind.on.value) 'blind': '1',
             if (at != null) ...{'lat': '${at.latitude}', 'lng': '${at.longitude}'},
           }),
-          headers: _headers()));
+          headers: _headers()), greeting: true);
+  }
+
+  /// the talk now and where he stands, for [ear]
+  static String? _earSession;
+  static LatLng? _earAt;
+
+  /// his sentence as a short recording → his words; '' for silence, null when the server could not listen
+  Future<String?> ear(List<int> sound) async {
+    try {
+      final ask = http.MultipartRequest('POST', _uri('ear'))
+        ..headers.addAll({..._headers()}..remove('Content-Type'))
+        ..files.add(http.MultipartFile.fromBytes('audio', sound, filename: 'say.m4a'))
+        ..fields.addAll({
+          if (_earSession != null) 'session': _earSession!,
+          if (_earAt != null) ...{'lat': '${_earAt!.latitude}', 'lng': '${_earAt!.longitude}'},
+        });
+      final r = await http.Response.fromStream(await _client.send(ask)).timeout(const Duration(seconds: 13));
+      if (r.statusCode != 200) return null;
+      final d = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'];
+      final text = d is Map ? d['text'] : null;
+      return text is String ? text.trim() : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// what the phone heard, or what the rider typed
   Future<VoiceAnswer> turn(String? session, String text, LatLng? at) =>
@@ -327,12 +355,14 @@ class VoiceAssistantApi {
 
   Future<VoiceAnswer> _post(String path, Map<String, Object?> body) => _answer(() => _client.post(_uri(path), headers: _headers(), body: jsonEncode(body)));
 
-  Future<VoiceAnswer> _answer(Future<http.Response> Function() ask) async {
+  Future<VoiceAnswer> _answer(Future<http.Response> Function() ask, {bool greeting = false}) async {
     try {
       final r = await ask().timeout(_timeout);
       if (r.statusCode != 200) return VoiceAnswer(r.statusCode, null);
       final body = jsonDecode(utf8.decode(r.bodyBytes));
       final reply = body is Map ? VoiceReply.parse(body['data']) : null;
+      if (reply != null && reply.session.isNotEmpty) _earSession = reply.session;
+      if (greeting && reply != null) unawaited(StrongEars.set((body['data'] as Map)['ear'] == true));
       return VoiceAnswer(reply == null ? 0 : 200, reply);
     } catch (_) {
       return const VoiceAnswer(0, null);

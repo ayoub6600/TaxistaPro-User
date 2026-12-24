@@ -17,6 +17,7 @@ import 'voice_booking.dart';
 import 'voice_cancel.dart';
 import 'voice_companion.dart';
 import 'voice_ears.dart';
+import 'voice_strong_ears.dart';
 import 'voice_finder.dart';
 import 'voice_jibli.dart';
 import 'voice_mascot.dart';
@@ -91,7 +92,7 @@ class _VoiceAssistantPageState extends State<VoiceAssistantPage> with SingleTick
     super.initState();
     _session = VoiceSession(
       api: widget.api ?? VoiceAssistantApi(),
-      ears: widget.ears ?? PhoneEars.shared,
+      ears: widget.ears ?? StrongEars.shared,
       mouth: widget.mouth ?? ClipMouth(),
       find: widget.find ?? (query) => VoiceFinder.find(query, widget.near),
       here: () => widget.here,

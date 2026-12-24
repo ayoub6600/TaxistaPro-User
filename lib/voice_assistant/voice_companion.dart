@@ -12,6 +12,7 @@ import '../pages/onTripPage/booking_confirmation/searching/nearby_driver_selecti
 import 'voice_assistant_api.dart';
 import 'voice_cancel.dart';
 import 'voice_ears.dart';
+import 'voice_strong_ears.dart';
 import 'voice_home_entry.dart' show VoiceHomeEntry;
 import 'voice_mascot.dart';
 import 'voice_mouth.dart';
@@ -49,7 +50,7 @@ class VoiceCompanion {
 
   static VoiceAssistantApi Function() api = VoiceAssistantApi.new;
   static VoiceMouth Function() mouth = ClipMouth.new;
-  static VoiceEars Function() ears = () => PhoneEars.shared;
+  static VoiceEars Function() ears = () => StrongEars.shared;
 
   /// a captain took the ride (a fixed price: no offer to read)
   static bool Function() accepted = () => userRequestData['accepted_at'] != null;
