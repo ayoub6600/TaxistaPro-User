@@ -219,6 +219,8 @@ class FakeJibli implements JibliBackend {
 
   String? lastCancelReason;
   @override
+  Future<JibliAnswer> goodsSent(int id) async => _say('goods-sent $id', showA);
+  @override
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve) async => _say('${approve ? 'approve' : 'decline'} $orderId/$askId', askA);
   @override
   Future<JibliAnswer> retry(int id, String clientKey, {String? missingPref}) async {

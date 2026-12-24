@@ -6,6 +6,7 @@ import '../pages/onTripPage/trip_place.dart' show TripPointRole;
 import 'jibli_actions.dart';
 import 'jibli_cart.dart';
 import 'jibli_checkout_page.dart';
+import 'jibli_goods_by.dart';
 import 'jibli_item_sheet.dart';
 import 'jibli_models.dart';
 import 'jibli_places.dart';
@@ -80,7 +81,7 @@ class _JibliNearPageState extends State<JibliNearPage> {
     final radius = widget.home.rules.nearRadiusM;
     return JbPage(
       title: tr('أي محل قريب', 'Any shop near'),
-      subtitle: tr('الكابتن يدفع من جيبه ويصوّر الإيصال', 'The captain pays and photographs the receipt'),
+      subtitle: _cart.goodsBy == null && !_cart.dear ? tr('الكابتن يدفع من جيبه ويصوّر الإيصال', 'The captain pays and photographs the receipt') : tr('أنت تحاسب المحل، والكابتن يجيبها لعندك', 'You settle with the shop, the captain brings it to you'),
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 20), children: [
         JibliPlaceRows(
           from: _point == null ? null : _name(_point!),
@@ -113,7 +114,8 @@ class _JibliNearPageState extends State<JibliNearPage> {
           ]),
         ),
         const SizedBox(height: 12),
-        JbNote(
+        if (!_cart.isEmpty && _cart.mayPayStore) ...[JibliGoodsChoice(cart: _cart, currency: _cur), const SizedBox(height: 12)],
+        if (_cart.goodsBy == null && !_cart.dear) JbNote(
           tr('الكابتن يشري من أي محل في حدود $radius م من النقطة اللي حددتها، يدفع من جيبه ويصوّر الإيصال. يرجعله المبلغ بالضبط من حجزك، وما فيش زيادة عليه.',
               'The captain buys from any shop within $radius m of your point, pays from his pocket and photographs the receipt. He gets exactly that back from your hold, nothing added.'),
           icon: Icons.info_outline_rounded,
@@ -122,7 +124,7 @@ class _JibliNearPageState extends State<JibliNearPage> {
       bottom: JibliBasketBar(
         cart: _cart,
         currency: _cur,
-        blocked: _point == null ? tr('حدد وين يشري الكابتن فوق.', 'Set where the captain buys, above.') : null,
+        blocked: _point == null ? tr('حدد وين يشري الكابتن فوق.', 'Set where the captain buys, above.') : (_cart.needsGoodsBy ? tr('اختار من يدفع للمحل: مدفوعة ولا تحوّل.', 'Choose who pays the shop: paid, or you transfer.') : null),
         onTap: () => JibliCheckoutPage.open(context, home: widget.home, cart: _cart, here: _drop, point: _point),
       ),
     );

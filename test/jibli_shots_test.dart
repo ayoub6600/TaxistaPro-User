@@ -274,6 +274,39 @@ void main() {
     await _shot(t, JibliNearPage(home: home(), here: _here), '08_near');
   }, skip: skip != null);
 
+  // «البضاعة عليّ» (12-24): goods above 100 from any shop near
+  Map<String, Object?> by(String kind, {bool sent = false, bool got = false, bool canSend = false}) => {
+        'kind': kind, 'amount': 350, 'sent': sent, 'got': got, 'can_send': canSend,
+        'label': kind == 'paid' ? 'مدفوعة للمحل' : (got ? 'الحوالة وصلت المحل' : (sent ? 'الزبون حوّل للمحل' : 'حوالة للمحل')),
+        'rider_line': kind == 'paid' ? 'أنت دافع للمحل. الكابتن ياخذ الأغراض بس.' : (sent ? 'حوّلت ✓ الكابتن يتأكد من المحل' : 'لما الكابتن يوصل نقولولك، وتحوّل للمحل'),
+      };
+  JibliHome selfHome() => JibliHome.of(_homeJson()..['rules'] = {...homeJson()['rules'] as Map, 'self_pay_max': 1000});
+  JibliCart dearCart(String? goodsBy) {
+    final c = JibliCart.of(mode: 'near', rules: selfHome().rules)..clear();
+    c.addLine(JibliLine.free(name: 'هاتف سامسونج A16', estimate: 350));
+    return c..setGoodsBy(goodsBy);
+  }
+
+  const shop = IcPlace(32.36, 15.11, 'محل الهواتف · شارع طرابلس');
+  Map<String, Object?> dearOrder(String status, Map goods) => {
+        ...orderJson(status: status, mode: 'near', held: 9, items: [
+          {'id': 31, 'name': 'هاتف سامسونج A16', 'qty': 1, 'unit_estimate': 350, 'estimate': 350, 'photo': '', 'source': 'near', 'state': 'waiting', 'approval': 'ok', 'added_by': 'rider'},
+        ]),
+        'found': {'done': 0, 'of': 1},
+        'goods_by': goods,
+      };
+
+  testWidgets('own 1 near page: must choose', (t) async {
+    JibliNearPage.lastPoint = shop;
+    dearCart(null);
+    await _shot(t, JibliNearPage(home: selfHome(), here: _here), 'own_1_choose');
+  }, skip: skip != null);
+  testWidgets('own 2 checkout: transfer', (t) async {
+    rig.api.quoteA = ok({...quoteJson(hold: 9, cash: cashJson()), 'goods_estimate': 350, 'goods_hold': 0, 'reserve': 0, 'goods_by': 'transfer'});
+    await _shot(t, JibliCheckoutPage(home: selfHome(), cart: dearCart('transfer'), here: _here, point: shop), 'own_2_checkout', then: () async {
+      await t.drag(find.byType(ListView).first, const Offset(0, -420));
+    });
+  }, skip: skip != null);
   testWidgets('09 checkout, enough', (t) async {
     await _shot(t, JibliCheckoutPage(home: home(), cart: basket(), here: _here), '09_checkout');
   }, skip: skip != null);
@@ -296,6 +329,9 @@ void main() {
     rig.api.showA = ok(o);
     return JibliOrderPage(orderId: 56, first: JibliOrder.of(o));
   }
+
+  testWidgets('own 3 order: transfer now', (t) async => _shot(t, order(dearOrder('shopping', by('transfer', canSend: true))), 'own_3_transfer_now'), skip: skip != null);
+  testWidgets('own 4 order: paid', (t) async => _shot(t, order(dearOrder('to_store', by('paid'))), 'own_4_paid'), skip: skip != null);
 
   testWidgets('12 searching', (t) async => _shot(t, order(_order('searching')), '12_searching'), skip: skip != null);
   testWidgets('13 accepted', (t) async => _shot(t, order(_order('to_store')), '13_accepted'), skip: skip != null);

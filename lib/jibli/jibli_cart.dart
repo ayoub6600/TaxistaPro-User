@@ -54,6 +54,21 @@ class JibliCart extends ChangeNotifier {
   final List<JibliLine> lines = [];
   String note = '';
 
+  /// «أي محل قريب»: who pays the shop. null = the captain, `paid` = he paid already, `transfer` = when the captain is there
+  String? goodsBy;
+
+  /// the choice exists here
+  bool get mayPayStore => mode == 'near' && rules.selfPayMax > rules.goodsCap;
+
+  /// dearer than what a captain pays from his pocket
+  bool get dear => mayPayStore && estimate > rules.goodsCap;
+  bool get needsGoodsBy => dear && goodsBy == null;
+
+  void setGoodsBy(String? by) {
+    goodsBy = by;
+    notifyListeners();
+  }
+
   static final Map<String, JibliCart> _kept = {};
 
   /// the basket kept for this store (or for «أي محل قريب»)
@@ -132,6 +147,7 @@ class JibliCart extends ChangeNotifier {
   void clear() {
     lines.clear();
     note = '';
+    goodsBy = null;
     notifyListeners();
   }
 
@@ -142,7 +158,7 @@ class JibliCart extends ChangeNotifier {
   num get estimate => lines.fold<num>(0, (s, l) => s + l.unit(rules.offListPrice) * l.qty);
 
   /// the goods limit of this basket: the store's own, else the country's
-  num get cap => store?.goodsCap ?? rules.goodsCap;
+  num get cap => mayPayStore ? rules.selfPayMax : (store?.goodsCap ?? rules.goodsCap);
 
   bool get overCap => estimate > cap;
 

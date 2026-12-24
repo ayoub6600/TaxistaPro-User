@@ -32,6 +32,9 @@ abstract class JibliBackend {
   Future<JibliAnswer> order(Map<String, Object?> body);
   Future<JibliAnswer> show(int id);
   Future<JibliAnswer> cancel(int id, String reason);
+
+  /// «حوّلت للمحل ✓» (§14)
+  Future<JibliAnswer> goodsSent(int id);
   Future<JibliAnswer> answerAsk(int orderId, int askId, bool approve);
   /// [missingPref]: «لو صنف مش موجود؟» (§13.2) when he has a choice to send; without it the server keeps the old order's
   Future<JibliAnswer> retry(int id, String clientKey, {String? missingPref});
@@ -130,6 +133,9 @@ class JibliApi implements JibliBackend {
 
   @override
   Future<JibliAnswer> show(int id) => _get('jibli/orders/$id');
+
+  @override
+  Future<JibliAnswer> goodsSent(int id) => _post('jibli/orders/$id/goods-sent');
 
   @override
   Future<JibliAnswer> cancel(int id, String reason) => _post('jibli/orders/$id/cancel', {'reason': reason});

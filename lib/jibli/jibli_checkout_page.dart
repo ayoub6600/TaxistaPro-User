@@ -7,6 +7,7 @@ import '../pages/onTripPage/trip_place.dart' show TripPointRole;
 import 'jibli_actions.dart';
 import 'jibli_api.dart';
 import 'jibli_cart.dart';
+import 'jibli_goods_by.dart';
 import 'jibli_models.dart';
 import 'jibli_order_page.dart';
 import 'jibli_places.dart';
@@ -64,6 +65,15 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
   bool get _near => _cart.mode == 'near';
   String get _cur => widget.home.currency;
 
+  /// he settles the goods with the shop: only the fare is held or paid here
+  bool get _own => _cart.mayPayStore && _cart.goodsBy != null;
+
+  void _goodsChanged() {
+    setState(() {});
+    _key = JibliActions.newKey();
+    _ask();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -89,6 +99,7 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
         // old servers and wallet orders send no `pay` (the server's default is the wallet)
         if (_pay == 'cash') 'pay': 'cash',
         if (_prefs.isNotEmpty && _missing.isNotEmpty) 'missing_pref': _missing,
+        if (_own) 'goods_by': _cart.goodsBy,
       };
 
   /// another answer to «لو صنف مش موجود؟»: a different order, so a new key; the price does not depend on it
@@ -233,8 +244,11 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
             ),
           ),
           const SizedBox(height: 10),
+          if (_near && _cart.mayPayStore) ...[AbsorbPointer(absorbing: _sending, child: JibliGoodsChoice(cart: _cart, currency: _cur, onChanged: _goodsChanged)), const SizedBox(height: 10)],
           if (_cash != null && !_cash!.off) ...[_payChoice(_cash!), const SizedBox(height: 10)],
-          if (q != null && q.isCash)
+          if (q != null && _own)
+            _ownBox(q)
+          else if (q != null && q.isCash)
             _cashBox(q)
           else if (q != null)
             JbHoldBox(
@@ -256,7 +270,12 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
           if (q != null && !q.isCash) ...[const SizedBox(height: 10), _wallet(q)],
           if (q != null && _error != null) ...[const SizedBox(height: 10), JbNote(_error!, kind: JbNoteKind.error)],
           const SizedBox(height: 10),
-          if (q != null && q.isCash)
+          if (_own)
+            JbNote(
+              key: const ValueKey('jb-own-note'),
+              tr('ثمن الأغراض بينك وبين المحل. هنا تدفع أجرة الكابتن بس${_pay == 'cash' ? '، كاش عند الباب' : ''}.', 'The goods are between you and the shop. Here you pay only the captain\'s fare${_pay == 'cash' ? ', in cash at the door' : ''}.'),
+            )
+          else if (q != null && q.isCash)
             JbNote(
               key: const ValueKey('jb-cash-note'),
               tr('تدفع للكابتن كاش عند الباب: اللي جابه بالضبط (بسعر تاكسيستا أو بالإيصال) + التوصيل. ما نحجزوا شي من محفظتك. حد البضاعة ${Jb.money(q.goodsCap, _cur)}. لو رفضت الاستلام، أجرة الكابتن تتحسب عليك والكاش في ${widget.home.name} يتوقف عليك.',
@@ -317,7 +336,7 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
         Text(tr('كيف تدفع؟', 'How do you pay?'), style: Jb.t(14.5, w: FontWeight.w900)),
         const SizedBox(height: 4),
         _payRow(const ValueKey('jb-pay-wallet'), Icons.account_balance_wallet_rounded, tr('المحفظة', 'Wallet'),
-            tr('نحجزوا من رصيدك ويرجعلك الباقي', 'Held from your balance, the rest comes back'), _pay == 'wallet', () => _choosePay('wallet')),
+            _own ? tr('أجرة الكابتن من رصيدك', 'The captain\'s fare from your balance') : tr('نحجزوا من رصيدك ويرجعلك الباقي', 'Held from your balance, the rest comes back'), _pay == 'wallet', () => _choosePay('wallet')),
         _payRow(const ValueKey('jb-pay-cash'), Icons.payments_rounded, tr('كاش عند الاستلام', 'Cash on delivery'),
             cash.allowed ? tr('تدفع للكابتن لما يوصلك', 'Pay the captain when he arrives') : why, _pay == 'cash', cash.allowed ? () => _choosePay('cash') : null,
             whyKey: cash.allowed ? null : const ValueKey('jb-cash-why')),
@@ -360,6 +379,19 @@ class _JibliCheckoutPageState extends State<JibliCheckoutPage> {
       ),
     );
   }
+
+  /// the goods are his with the shop: the fare alone, held from the wallet or paid at the door
+  Widget _ownBox(JibliQuote q) => Container(
+        key: const ValueKey('jb-own-box'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(color: Jb.box, borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          JbKv(tr('الأغراض · بينك وبين المحل', 'Goods · you and the shop'), Jb.two(q.goodsEstimate)),
+          JbKv(q.km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(q.km!)} كم', 'Delivery · ${IcStyle.money(q.km!)} km'), Jb.two(q.delivery)),
+          JbKv(tr('خدمة الكابتن', 'Captain\'s fee'), Jb.two(q.serviceFee)),
+          JbKv(q.isCash ? tr('تدفع كاش للكابتن', 'Cash to the captain') : tr('نحجزوا من محفظتك', 'Held from your wallet'), Jb.money(q.fare, q.currency), total: true, valueKey: const ValueKey('jb-own-total')),
+        ]),
+      );
 
   /// cash: nothing held; what he pays the captain at the door, about
   Widget _cashBox(JibliQuote q) => Container(

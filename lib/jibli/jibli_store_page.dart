@@ -4,6 +4,7 @@ import '../functions/intercity_api.dart' show IcPlace;
 import '../functions/tr.dart';
 import '../pages/intercity/intercity_style.dart';
 import 'jibli_actions.dart';
+import 'jibli_add.dart';
 import 'jibli_api.dart';
 import 'jibli_cart.dart';
 import 'jibli_checkout_page.dart';
@@ -267,7 +268,7 @@ class JibliBasketBar extends StatelessWidget {
       JbButton(
         key: const ValueKey('jb-basket'),
         icon: Icons.inventory_2_rounded,
-        text: cart.isEmpty ? tr('السلة فاضية', 'The basket is empty') : tr('السلة · ${cart.count} أصناف', 'Basket · ${cart.count} items'),
+        text: cart.isEmpty ? tr('السلة فاضية', 'The basket is empty') : tr('السلة · ${JibliAddWords.count(cart.count)}', 'Basket · ${cart.count} items'),
         trailing: cart.isEmpty ? null : tr('تقريبًا ${Jb.money(cart.estimate, currency)}', 'about ${Jb.money(cart.estimate, currency)}'),
         onTap: cart.isEmpty || why != null ? null : onTap,
       ),
