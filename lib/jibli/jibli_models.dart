@@ -36,6 +36,23 @@ class JbPoint {
   int get hashCode => Object.hash(lat, lng);
 }
 
+/// goods the rider settles with the store himself (`goods_by` of the order): `paid` or `transfer`; the server's words
+class JibliGoodsBy {
+  const JibliGoodsBy({required this.kind, this.amount = 0, this.sent = false, this.got = false, this.label = '', this.line = '', this.canSend = false});
+
+  static JibliGoodsBy? of(Object? v) => v is! Map || jbStr(v['kind']).isEmpty
+      ? null
+      : JibliGoodsBy(kind: jbStr(v['kind']), amount: jbNum0(v['amount']), sent: v['sent'] == true, got: v['got'] == true, label: jbStr(v['label']), line: jbStr(v['rider_line']), canSend: v['can_send'] == true);
+
+  final String kind;
+  final num amount;
+  final bool sent;
+  final bool got;
+  final String label;
+  final String line;
+  final bool canSend;
+}
+
 class JibliRules {
   const JibliRules({
     this.goodsCap = 100,
@@ -47,7 +64,11 @@ class JibliRules {
     this.maxItems = 30,
     this.storeFlow = false,
     this.captainShopExtra = 0,
+    this.selfPayMax = 0,
   });
+
+  /// «أي محل قريب»: the dearest goods he may settle with the shop himself; 0 = off (or an older server)
+  final num selfPayMax;
 
   factory JibliRules.of(Map r) => JibliRules(
         goodsCap: jbNum(r['goods_cap']) ?? 100,
@@ -59,6 +80,7 @@ class JibliRules {
         maxItems: jbInt(r['max_items']) ?? 30,
         storeFlow: r['store_flow'] == true,
         captainShopExtra: jbNum0(r['captain_shop_extra']),
+        selfPayMax: jbNum0(r['self_pay_max']),
       );
 
   final num goodsCap;
@@ -781,7 +803,11 @@ class JibliOrder {
     this.storeTimes,
     this.shopLine = '',
     this.missing,
+    this.goodsBy,
   });
+
+  /// he settles the goods with the store himself (null: an ordinary order)
+  final JibliGoodsBy? goodsBy;
 
   factory JibliOrder.of(Map o) {
     final store = jbMap(o['store']);
@@ -835,6 +861,7 @@ class JibliOrder {
       storeTimes: JibliStoreTimes.of(o['store_times']),
       shopLine: jbStr(o['shop_line']).isNotEmpty ? jbStr(o['shop_line']) : jbStr(jbMap(o['money'])['shop_line']),
       missing: JibliMissing.of(o['missing']),
+      goodsBy: JibliGoodsBy.of(o['goods_by']),
     );
   }
 
@@ -929,7 +956,7 @@ class JibliOrder {
   bool get isCash => pay == 'cash';
 
   /// cash at the door: the server's figure, else the goods so far (or the estimate) + the fare
-  num get cashTotal => toCollect?.total ?? ((money.spentTotal > 0 ? money.spentTotal : money.goodsEstimate) + money.fare);
+  num get cashTotal => toCollect?.total ?? ((goodsBy != null ? 0 : (money.spentTotal > 0 ? money.spentTotal : money.goodsEstimate)) + money.fare);
 
   /// «بالضبط» once the captain left the store with the store's amount and the receipts
   bool get cashExact => toCollect?.exact ?? false;

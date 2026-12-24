@@ -10,12 +10,14 @@ import 'package:taxista/functions/parcel_api.dart';
 import 'package:taxista/jibli/jibli_cart.dart';
 import 'package:taxista/jibli/jibli_checkout_page.dart';
 import 'package:taxista/jibli/jibli_handoff.dart';
+import 'package:taxista/jibli/jibli_goods_by.dart';
 import 'package:taxista/jibli/jibli_home_view.dart';
 import 'package:taxista/jibli/jibli_live.dart';
 import 'package:taxista/jibli/jibli_models.dart';
 import 'package:taxista/jibli/jibli_near_page.dart';
 import 'package:taxista/jibli/jibli_order_page.dart';
 import 'package:taxista/jibli/jibli_store_page.dart';
+import 'package:taxista/jibli/jibli_ui.dart';
 import 'package:taxista/pages/onTripPage/booking_confirmation.dart';
 import 'package:taxista/pages/onTripPage/home_sheet/home_services.dart';
 import 'package:taxista/pages/onTripPage/invoice.dart';
@@ -465,6 +467,45 @@ void main() {
       expect(rig.api.lastQuote!['point'], {'lat': 32.36, 'lng': 15.11, 'address': 'سوق الجمعة'});
       expect((rig.api.lastQuote!['drop'] as Map)['address'], 'بيتي');
       expect(rig.api.lastQuote!['items'], [{'name': 'خبز تنور', 'qty': 1, 'source': 'near'}]);
+    });
+
+    testWidgets('«البضاعة عليّ» (12-24): above the limit he must choose; the choice goes with the quote; «حوّلت» when the captain is there', (t) async {
+      final home = JibliHome.of(homeJson()..['rules'] = {...homeJson()['rules'] as Map, 'self_pay_max': 1000});
+      JibliNearPage.lastPoint = _here;
+      final c = JibliCart.of(mode: 'near', rules: home.rules)..clear();
+      c.addLine(JibliLine.free(name: 'هاتف', estimate: 350));
+      expect((c.dear, c.needsGoodsBy, c.overCap), (true, true, false));
+      await t.pumpWidget(_app(JibliNearPage(home: home, here: _here)));
+      await _settle(t);
+      expect(t.widget<JbRadioRow>(find.byKey(const ValueKey('jb-goods-captain'))).onTap, isNull);
+      expect(find.byKey(const ValueKey('jb-basket-why')), findsOneWidget);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -600));
+      await _settle(t);
+      await t.tap(find.byKey(const ValueKey('jb-goods-transfer')));
+      await _settle(t);
+      expect(c.goodsBy, 'transfer');
+      expect(find.byKey(const ValueKey('jb-basket-why')), findsNothing);
+
+      Map<String, Object?>? asked;
+      rig.api.quoteBy = (b) {
+        asked = b;
+        return ok({...quoteJson(hold: 9), 'goods_estimate': 350, 'goods_hold': 0, 'reserve': 0, 'goods_by': 'transfer'});
+      };
+      await t.pumpWidget(_app(JibliCheckoutPage(key: const ValueKey('co'), home: home, cart: c, here: _here, point: _here)));
+      await _settle(t);
+      expect(asked?['goods_by'], 'transfer');
+      await t.scrollUntilVisible(find.byKey(const ValueKey('jb-own-total')), 200, scrollable: find.byType(Scrollable).first);
+      expect(t.widget<Text>(find.byKey(const ValueKey('jb-own-total'))).data, Jb.money(9, 'LYD'));
+
+      // off on the server: nothing to choose and the old limit
+      final old = JibliCart(mode: 'near', rules: _home().rules)..addLine(JibliLine.free(name: 'هاتف', estimate: 350));
+      expect((old.mayPayStore, old.overCap), (false, true));
+
+      var sent = 0;
+      await t.pumpWidget(_app(Scaffold(
+          body: JibliGoodsByCard(goods: JibliGoodsBy.of({'kind': 'transfer', 'amount': 350, 'can_send': true, 'label': 'حوالة للمحل', 'rider_line': 'x'})!, currency: 'LYD', waiting: true, onSent: () => sent++))));
+      await t.tap(find.byKey(const ValueKey('jb-goods-sent')));
+      expect(sent, 1);
     });
 
     testWidgets('after a captain accepts: no cancel anywhere, «تواصل مع الدعم» sends the order then opens the chat; chat and call', (t) async {

@@ -22,6 +22,7 @@ import 'jibli_call_watch.dart';
 import 'jibli_cancel.dart';
 import 'jibli_live.dart';
 import 'jibli_missing_card.dart';
+import 'jibli_goods_by.dart';
 import 'jibli_models.dart';
 import 'jibli_store_flow.dart';
 import 'jibli_track.dart';
@@ -341,6 +342,28 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     unawaited(_load());
   }
 
+  bool _sentBusy = false;
+
+  /// «حوّلت للمحل ✓»
+  Future<void> _goodsSent() async {
+    if (_sentBusy) return;
+    setState(() => _sentBusy = true);
+    final r = await JibliApi.instance.goodsSent(_id);
+    if (!mounted) return;
+    setState(() => _sentBusy = false);
+    if (r.ok) return _show(r);
+    JibliActions.say(context, r.message);
+    unawaited(_load());
+  }
+
+  /// the goods he settles with the shop himself: first on the sheet
+  List<Widget> _goodsBy(JibliOrder o) => [
+        if (o.goodsBy case final g?) ...[
+          JibliGoodsByCard(goods: g, currency: _cur, waiting: o.status == 'shopping', busy: _sentBusy, onSent: _goodsSent),
+          const SizedBox(height: 10),
+        ],
+      ];
+
   /// the free cancel (before a captain accepts): the glass sheet with the reasons
   Future<void> _cancel() async {
     final o = _o;
@@ -615,6 +638,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
         end: left == null ? null : CountdownRing(key: const ValueKey('jb-countdown'), left: left, total: total, size: 62),
       ),
       [
+        ..._goodsBy(o),
         ..._storeBox(o, line: false, gapAfter: true),
         Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(tr('نوسّعوا البحث:', 'Widening the search:'), style: Jb.t(12.5, w: FontWeight.w800, c: Jb.sub)),
@@ -647,6 +671,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           line: eta == null ? tr('في الطريق لـ${o.placeName}', 'On the way to ${o.placeName}') : tr('في الطريق لـ${o.placeName} · يوصلها في ${_inMinutes(eta)}', 'On the way to ${o.placeName} · there in ${_inMinutes(eta)}'),
           end: _minutes(eta)),
       [
+        ..._goodsBy(o),
         _steps(o),
         ..._storeBox(o),
         const SizedBox(height: 10),
@@ -680,6 +705,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           lineKey: who ? const ValueKey('jb-shop-line') : null,
           end: _round2(done, of)),
       [
+        ..._goodsBy(o),
         _steps(o),
         ..._storeBox(o, line: !who),
         const SizedBox(height: 10),
@@ -726,6 +752,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           : _head(tr('الكابتن $name جاي لعندك بأغراضك', 'Captain $name is bringing your things'),
               line: eta == null ? null : tr('يوصل في ${_inMinutes(eta)}', 'Arrives in ${_inMinutes(eta)}'), end: _minutes(eta)),
       [
+        ..._goodsBy(o),
         _steps(o),
         ..._storeBox(o, door: door),
         const SizedBox(height: 10),
@@ -747,8 +774,8 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
           Text(door ? tr('جهّز كاش للكابتن. ما يتخصمش شي من محفظتك.', 'Have cash ready for the captain. Nothing comes off your wallet.') : tr('جهّز المبلغ كاش للكابتن. ما يتخصمش شي من محفظتك.', 'Have it ready in cash for the captain. Nothing comes off your wallet.'),
               style: Jb.t(12, c: Jb.sub)),
         ] else ...[
-          JbKv(tr('تدفع تقريبًا', 'You pay, about'), Jb.money(pay, _cur), size: 13.5),
-          JbKv(tr('يرجعلك من الحجز', 'Back from the hold'), Jb.money(back, _cur), valueColor: Jb.green, size: 13.5),
+          JbKv(o.goodsBy != null ? tr('أجرة الكابتن من محفظتك', 'The captain\'s fare, from your wallet') : tr('تدفع تقريبًا', 'You pay, about'), Jb.money(pay, _cur), size: 13.5),
+          if (back > 0 || o.goodsBy == null) JbKv(tr('يرجعلك من الحجز', 'Back from the hold'), Jb.money(back, _cur), valueColor: Jb.green, size: 13.5),
         ],
         const SizedBox(height: 8),
         _captainCard(o),
@@ -769,6 +796,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       [
         JbCard(
           child: Column(children: [
+            if (o.goodsBy != null) JbKv(tr('الأغراض · حاسبت المحل بنفسك', 'Goods · you paid the shop'), Jb.two(o.goodsBy!.amount)),
             if (m.spentStore > 0) JbKv(tr('${o.placeName} (سعر تاكسيستا)', '${o.placeName} (Taxista price)'), Jb.two(m.spentStore)),
             for (final r in o.receipts) JbKv(tr('${r.storeName.isEmpty ? 'محل قريب' : r.storeName} · بالإيصال', '${r.storeName.isEmpty ? 'A shop near' : r.storeName} · receipt'), Jb.two(r.amount)),
             JbKv(m.km == null ? tr('توصيل', 'Delivery') : tr('توصيل · ${IcStyle.money(m.km!)} كم', 'Delivery · ${IcStyle.money(m.km!)} km'), Jb.two(m.delivery)),
@@ -1167,12 +1195,16 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       decoration: BoxDecoration(color: Jb.box, borderRadius: BorderRadius.circular(16)),
       child: Column(children: [
         if (o.mode == 'store') JbKv(tr('من ${o.placeName}', 'From ${o.placeName}'), o.storeConfirmed == null ? tr('لما يأكّد المحل', 'when the store confirms') : Jb.two(m.spentStore), size: 13),
-        if (m.spentReceipts > 0 || o.items.any((i) => i.source == 'near')) JbKv(tr('بالإيصال (محل قريب)', 'By receipt (shop near)'), m.spentReceipts > 0 ? Jb.two(m.spentReceipts) : tr('بعد الإيصال', 'after the receipt'), size: 13),
+        if (o.goodsBy != null)
+          JbKv(tr('الأغراض · بينك وبين المحل', 'Goods · you and the shop'), Jb.two(o.goodsBy!.amount), size: 13)
+        else if (m.spentReceipts > 0 || o.items.any((i) => i.source == 'near')) JbKv(tr('بالإيصال (محل قريب)', 'By receipt (shop near)'), m.spentReceipts > 0 ? Jb.two(m.spentReceipts) : tr('بعد الإيصال', 'after the receipt'), size: 13),
         if (o.isCash) _cashLine(o, total: true) else JbKv(tr('محجوز', 'Held'), Jb.money(m.held, _cur), total: true, valueColor: Jb.ink),
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
-              o.isCash
+              o.goodsBy != null
+                  ? tr('هنا أجرة الكابتن بس.', 'Here only the captain\'s fare.')
+                  : o.isCash
                   ? tr('كاش: تدفع للكابتن عند الباب بس اللي جابه + التوصيل.', 'Cash: at the door you pay only what he brought + delivery.')
                   : tr('تدفع بس اللي يجيبه، والباقي يرجعلك.', 'You pay only what he brings; the rest comes back.'),
               style: Jb.t(11.5, c: Jb.sub)),
@@ -1190,7 +1222,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
       border: Border.all(color: Jb.line),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(tr('سلتك · ${items.length} أصناف', 'Your basket · ${items.length} items'), style: Jb.t(14, w: FontWeight.w900))),
+          Expanded(child: Text(tr('سلتك · ${JibliAddWords.count(items.length)}', 'Your basket · ${items.length} items'), style: Jb.t(14, w: FontWeight.w900))),
           Text(tr('تقريبًا ${Jb.money(o.money.goodsEstimate, _cur)}', 'about ${Jb.money(o.money.goodsEstimate, _cur)}'), style: Jb.t(13, w: FontWeight.w900, c: Jb.blue)),
         ]),
         const SizedBox(height: 4),
