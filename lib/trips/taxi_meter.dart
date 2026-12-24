@@ -24,6 +24,8 @@ class TaxiMeterTerms {
     this.pickupOver = 0,
     this.airport = 0,
     this.surchargePct = 0,
+    this.passengersFee = 0,
+    this.oldFee = 0,
     this.round = false,
     this.currency = '',
     this.startedAt,
@@ -34,6 +36,9 @@ class TaxiMeterTerms {
   final String? state;
   final bool canAsk;
   final double opening, includedKm, perKm, perMin, freeAfter, waitRate, pickupOver, airport, surchargePct;
+
+  /// «عدد الركاب», and the rider's unpaid cancellation fee the bill adds (0 from an older server)
+  final double passengersFee, oldFee;
   final bool round;
   final String currency;
   final DateTime? startedAt;
@@ -61,6 +66,8 @@ class TaxiMeterTerms {
       pickupOver: _n(meter['pickup_over']),
       airport: _n(meter['airport_fee']),
       surchargePct: _n(meter['surcharge_pct']),
+      passengersFee: _n(meter['passengers_fee']),
+      oldFee: _n(meter['old_fee']),
       round: meter['round'] == true,
       currency: '${meter['currency_label'] ?? meter['currency'] ?? ''}',
       startedAt: s is num && s > 0 ? DateTime.fromMillisecondsSinceEpoch(s.toInt() * 1000) : null,
@@ -70,23 +77,40 @@ class TaxiMeterTerms {
 
   TaxiMeterTerms withState(String? s) => TaxiMeterTerms(
       state: s, canAsk: canAsk, opening: opening, includedKm: includedKm, perKm: perKm, perMin: perMin, freeAfter: freeAfter, waitRate: waitRate,
-      pickupOver: pickupOver, airport: airport, surchargePct: surchargePct, round: round, currency: currency, startedAt: startedAt, quote: quote);
+      pickupOver: pickupOver, airport: airport, surchargePct: surchargePct, passengersFee: passengersFee, oldFee: oldFee, round: round, currency: currency, startedAt: startedAt, quote: quote);
 }
 
-/// The meter's money, line by line as DriverEndRequestController bills it (whole money up when the country rounds).
+/// The meter's money, the very sum of the bill (server: RidePriceCalculationHelpers::calculateBillForARide): each line to
+/// two decimals, and where the country rounds only the extra km and the whole go up — never a line. The standing is cut
+/// to what the trip had time for (TripDurations::capInTripWait).
+/// The same numbers are asserted on both sides: test/taxi_meter_bill_test.dart, server OpenRideMeterTest.
 class TaxiMeterMath {
-  static double _r2(double v) => (v * 100).roundToDouble() / 100;
-  static double _up(double v, bool round) => round ? _r2(v).ceilToDouble() : _r2(v);
+  /// the fastest a car keeps on average through a city ride (TripDurations::MOVING_KMH_CEILING)
+  static const movingKmhCeiling = 50;
 
-  static double fare(TaxiMeterTerms t, {required double km, required int standSeconds, int tripMinutes = 0}) {
-    var extra = math.max(0.0, km - t.includedKm);
+  /// two decimals as PHP's round() does: half away from zero, on the number's 15 real digits (1.445 is 1.45)
+  static double _r2(double v) => double.parse((v * 100).toStringAsPrecision(15)).roundToDouble() / 100;
+
+  /// the paid part of the standing: [tripMinutes] null = no start time, nothing to cut
+  static int standingMinutes(double km, int standSeconds, int? tripMinutes) {
+    // «إنهاء الرحلة» sends whole minutes, from a full minute up
+    final stood = standSeconds > 60 ? standSeconds ~/ 60 : 0;
+    if (tripMinutes == null) return stood;
+    final driving = km > 0 ? (km * 60 / movingKmhCeiling).ceil() : 0;
+    return math.min(stood, math.max(0, tripMinutes - driving));
+  }
+
+  static double fare(TaxiMeterTerms t, {required double km, required int standSeconds, int? tripMinutes}) {
+    final driven = double.parse(km.toStringAsFixed(2)); // as «إنهاء الرحلة» sends it
+    var extra = math.max(0.0, driven - t.includedKm);
     if (t.round) extra = extra.ceilToDouble();
-    final distance = _up(extra * t.perKm, t.round);
-    final time = _r2(math.max(0, tripMinutes) * t.perMin);
-    final waitMin = math.max(0.0, t.pickupOver + (math.max(0, standSeconds) ~/ 60) - t.freeAfter);
-    final wait = _up(waitMin * t.waitRate, t.round);
+    final distance = _r2(extra * t.perKm);
+    final time = _r2(math.max(0, tripMinutes ?? 0) * t.perMin);
+    final wait = _r2(math.max(0.0, t.pickupOver + standingMinutes(driven, standSeconds, tripMinutes) - t.freeAfter) * t.waitRate);
     final surcharge = t.surchargePct > 0 ? _r2((t.opening + time + distance) * t.surchargePct / 100) : 0.0;
-    return _up(t.opening + time + distance + wait + t.airport + surcharge, t.round);
+    final sum = _r2(t.opening + time + distance + wait + t.airport + surcharge + t.passengersFee);
+    final old = _r2(t.oldFee);
+    return t.round ? sum.ceilToDouble() + old.ceilToDouble() : _r2(sum + old);
   }
 
   static String money(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
@@ -172,7 +196,7 @@ class _TaxiMeterCardState extends State<TaxiMeterCard> {
   Widget build(BuildContext context) {
     final t = widget.terms;
     final elapsed = t.startedAt == null ? Duration.zero : _now().difference(t.startedAt!);
-    final fare = TaxiMeterMath.fare(t, km: _km, standSeconds: _stand, tripMinutes: elapsed.inMinutes);
+    final fare = TaxiMeterMath.fare(t, km: _km, standSeconds: _stand, tripMinutes: t.startedAt == null ? null : elapsed.inMinutes);
     final big = widget.big;
     final digits = TextStyle(color: _yellow, fontWeight: FontWeight.w900, fontFeatures: const [FontFeature.tabularFigures()], height: 1);
     Widget cell(String v, String label, Key key) => Expanded(
