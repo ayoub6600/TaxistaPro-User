@@ -588,9 +588,16 @@ void main() {
       expect(t.widget<Text>(_key('jb-paid')).data, contains('94.50'));
       expect(find.textContaining('رجعلك 1.50'), findsOneWidget);
       expect(rig.opened, contains('sync'), reason: 'the app\'s own ride follows the end');
-      await _tap(t, _key('jb-star-5'));
-      expect(rig.api.log, contains('rate req-56 5'));
+      // five from the start; a tap changes them and sends nothing, the button sends once
+      expect(find.byIcon(Icons.star_rounded), findsNWidgets(5));
+      await _tap(t, _key('jb-star-3'));
+      await _tap(t, _key('jb-star-4'));
+      expect(rig.api.log.where((l) => l.startsWith('rate ')), isEmpty);
+      expect(find.byIcon(Icons.star_rounded), findsNWidgets(4));
+      await _tap(t, _key('jb-rate-send'));
+      expect(rig.api.log.where((l) => l.startsWith('rate ')), ['rate req-56 4']);
       expect(rig.opened, contains('rated req-56'));
+      expect(_key('jb-rate-send'), findsNothing);
       await _tap(t, _key('jb-home'));
       expect(find.text('HOME'), findsOneWidget);
     });

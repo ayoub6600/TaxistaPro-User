@@ -70,13 +70,9 @@ void main() {
   testWidgets('a ride with nothing extra: the stars, then "إرسال", then the thank-you and the map', (tester) async {
     await open(tester);
     expect(find.text('كيف كان مشوارك؟'), findsOneWidget);
-    // no star, no send
-    await tester.tap(find.byKey(const ValueKey('wrapup-next')));
-    await tester.pump();
+    // five stars from the start, and nothing is sent before he presses «إرسال»
+    expect(find.byIcon(Icons.star_rounded), findsNWidgets(5));
     expect(sent, isEmpty);
-
-    await tester.tap(find.byKey(const ValueKey('wrapup-star-5')));
-    await tester.pumpAndSettle();
     expect(find.text('رائعة!'), findsOneWidget);
     expect(find.text('إرسال'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('wrapup-add-note')));

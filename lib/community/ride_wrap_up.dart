@@ -77,7 +77,9 @@ class _RideWrapUpState extends State<RideWrapUp> {
   static const _star = Color(0xFFF59E0B);
   static const _error = Color(0xFFDC2626);
 
-  int _stars = 0;
+  /// five from the start (owner 2026-12-25): he lowers them or sends them as they are. The captain's
+  /// card (role 'driver') still starts empty. Nothing is saved before he presses the button.
+  late int _stars = _isRider ? 5 : 0;
   final _note = TextEditingController();
   final _praise = TextEditingController();
   bool _noteOpen = false;
