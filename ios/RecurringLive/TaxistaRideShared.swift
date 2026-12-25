@@ -24,9 +24,11 @@ struct TaxistaRideAttributes: ActivityAttributes {
     var note: String?
     /// the stars he gave (gold on the card)
     var rated: Int?
+    /// the server keeps this card running, so the stars are chosen first and «إرسال» sends them (owner 2026-12-26)
+    var confirm: Bool?
 
     enum CodingKeys: String, CodingKey {
-      case stage, title, subtitle, progress, note, rated
+      case stage, title, subtitle, progress, note, rated, confirm
       case etaMinutes = "eta_minutes"
       case payAmount = "pay_amount"
       case payLine = "pay_line"
@@ -89,6 +91,7 @@ extension TaxistaRideAttributes.ContentState {
     payLine = c.looseString(.payLine)
     note = c.looseString(.note)
     rated = c.looseDouble(.rated).map { Int($0.rounded()) }
+    confirm = (try? c.decodeIfPresent(Bool.self, forKey: .confirm)) ?? c.looseDouble(.confirm).map { $0 != 0 }
   }
 }
 
@@ -135,6 +138,28 @@ struct RateRideIntent: LiveActivityIntent {
   }
 }
 
+/// A star pressed on a card with «إرسال»: only the card changes, nothing is sent
+@available(iOS 17.0, *)
+struct PickRideStarsIntent: LiveActivityIntent {
+  static var title: LocalizedStringResource = "اختيار النجوم"
+  static var isDiscoverable: Bool = false
+
+  @Parameter(title: "الرحلة") var requestId: String
+  @Parameter(title: "النجوم") var stars: Int
+
+  init() {}
+
+  init(requestId: String, stars: Int) {
+    self.requestId = requestId
+    self.stars = stars
+  }
+
+  func perform() async throws -> some IntentResult {
+    await RideLiveRating.pick(requestId: requestId, stars: stars)
+    return .result()
+  }
+}
+
 /// The stars to the server (no login: the card's own rating token) and the answer on the card
 @available(iOS 16.2, *)
 enum RideLiveRating {
@@ -162,6 +187,15 @@ enum RideLiveRating {
     return false
   }
 
+  static func pick(requestId: String, stars: Int) async {
+    guard let a = Activity<TaxistaRideAttributes>.activities.first(where: { $0.attributes.requestId == requestId }) else { return }
+    var s = a.content.state
+    guard s.stage == "rate", s.note != sendingNote || a.content.staleDate.map({ $0 < Date() }) == true else { return }
+    s.rated = min(max(stars, 1), 5)
+    s.note = nil
+    await a.update(ActivityContent(state: s, staleDate: nil))
+  }
+
   /// The stars turn gold at once («جاري إرسال تقييمك…», no second tap meanwhile; stale after 25 s in case
   /// iOS stops the app mid-way, then the stars come back). Nothing says «thank you» before the server does.
   static func rate(requestId: String, token: String, stars: Int) async {
@@ -185,7 +219,7 @@ enum RideLiveRating {
       s.progress = nil
       await a.end(ActivityContent(state: s, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(6)))
     } else {
-      s.rated = nil
+      s.rated = s.confirm == true ? stars : nil // with «إرسال» his choice stays, he only presses again
       s.note = failedNote
       await a.update(ActivityContent(state: s, staleDate: nil))
     }

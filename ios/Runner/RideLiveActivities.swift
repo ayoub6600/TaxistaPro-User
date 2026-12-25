@@ -109,7 +109,8 @@ enum RideLiveActivities {
   private static func sendUpdateToken(_ a: Activity<TaxistaRideAttributes>, _ hex: String) async {
     let requestId = a.attributes.requestId
     guard !requestId.isEmpty, !hex.isEmpty, sentUpdate[a.id] != hex, let jwt = bearer else { return }
-    if await post("api/v1/request/live-activity/update-token", ["request_id": requestId, "token": hex], bearer: jwt) {
+    // confirm: this version chooses the stars first and sends them with «إرسال», so the server keeps the card running
+    if await post("api/v1/request/live-activity/update-token", ["request_id": requestId, "token": hex, "confirm": true], bearer: jwt) {
       sentUpdate[a.id] = hex
     }
   }

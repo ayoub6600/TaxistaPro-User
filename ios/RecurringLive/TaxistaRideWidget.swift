@@ -142,12 +142,15 @@ struct RideView {
   // the stars: «جاري إرسال تقييمك…» that never got its answer (iOS stopped the app) gives them back
   var sending: Bool { state.note == RideLiveRating.sendingNote && !stale }
   var sendingStuck: Bool { state.note == RideLiveRating.sendingNote && stale }
-  var stars: Int { sendingStuck ? 0 : (state.rated ?? 0) }
+  /// the stars are chosen first, «إرسال» sends them
+  var confirms: Bool { state.confirm == true }
+  var stars: Int { sendingStuck && !confirms ? 0 : (state.rated ?? (confirms ? 5 : 0)) }
   var canRate: Bool { !sending && !attributes.requestId.isEmpty && !attributes.ratingToken.isEmpty }
 
   var rateLine: (text: String, warning: Bool) {
     if sendingStuck { return (RideLiveRating.failedNote, true) }
     if let n = note { return (n, n == RideLiveRating.failedNote) }
+    if confirms { return ("غيّر النجوم لو تبي، وبعدها اضغط إرسال", false) }
     return ("اضغط نجمة من هنا، أو افتح التطبيق وزيد كلمة للكابتن", false)
   }
 
@@ -191,7 +194,10 @@ struct TaxistaRideCard: View {
       case "rate":
         TitleBlock(title: ride.title, subtitle: ride.subtitle)
         VStack(spacing: 4) {
-          StarRow(ride: ride, size: 26)
+          HStack(spacing: 8) {
+            StarRow(ride: ride, size: ride.confirms ? 22 : 26)
+            if ride.confirms { SendStars(ride: ride) }
+          }
           let line = ride.rateLine
           Text(line.text)
             .font(.system(size: 12, weight: .medium))
@@ -377,16 +383,49 @@ struct StarRow: View {
     HStack(spacing: 2) {
       ForEach(1...5, id: \.self) { n in
         if ride.canRate {
-          Button(intent: RateRideIntent(requestId: ride.attributes.requestId, token: ride.attributes.ratingToken, stars: n)) {
-            StarLabel(on: n <= ride.stars, size: size)
+          if ride.confirms {
+            Button(intent: PickRideStarsIntent(requestId: ride.attributes.requestId, stars: n)) {
+              StarLabel(on: n <= ride.stars, size: size)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(n) من 5")
+          } else {
+            Button(intent: RateRideIntent(requestId: ride.attributes.requestId, token: ride.attributes.ratingToken, stars: n)) {
+              StarLabel(on: n <= ride.stars, size: size)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(n) من 5")
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel("\(n) من 5")
         } else {
           StarLabel(on: n <= ride.stars, size: size)
         }
       }
     }
+  }
+}
+
+/// «إرسال»: the chosen stars go to the server
+private struct SendStars: View {
+  let ride: RideView
+
+  var body: some View {
+    if ride.canRate {
+      Button(intent: RateRideIntent(requestId: ride.attributes.requestId, token: ride.attributes.ratingToken, stars: ride.stars)) { label }
+        .buttonStyle(.plain)
+        .accessibilityLabel("إرسال التقييم \(ride.stars) من 5")
+    } else {
+      label.opacity(0.45)
+    }
+  }
+
+  private var label: some View {
+    Text("إرسال")
+      .font(.system(size: 14, weight: .bold))
+      .foregroundStyle(.white)
+      .padding(.horizontal, 14)
+      .frame(height: 34)
+      .background(RideLook.blue, in: Capsule())
+      .contentShape(Capsule())
   }
 }
 
@@ -489,7 +528,10 @@ private struct IslandBottom: View {
       case "on_trip":
         RideTrack(progress: ride.progress, toDestination: true)
       case "rate":
-        StarRow(ride: ride, size: 22)
+        HStack(spacing: 6) {
+          StarRow(ride: ride, size: ride.confirms ? 20 : 22)
+          if ride.confirms { SendStars(ride: ride) }
+        }
       default:
         EmptyView()
       }
