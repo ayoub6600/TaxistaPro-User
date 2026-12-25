@@ -117,10 +117,10 @@ fileprivate extension KeyedDecodingContainer {
 /// One star on the card: runs in the app's process in the background, the app stays closed
 @available(iOS 17.0, *)
 struct RateRideIntent: LiveActivityIntent {
-  static var title: LocalizedStringResource = "تقييم الرحلة"
+  static var title: LocalizedStringResource = "تقييم المشوار"
   static var isDiscoverable: Bool = false
 
-  @Parameter(title: "الرحلة") var requestId: String
+  @Parameter(title: "المشوار") var requestId: String
   @Parameter(title: "الرمز") var token: String
   @Parameter(title: "النجوم") var stars: Int
 
@@ -144,7 +144,7 @@ struct PickRideStarsIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "اختيار النجوم"
   static var isDiscoverable: Bool = false
 
-  @Parameter(title: "الرحلة") var requestId: String
+  @Parameter(title: "المشوار") var requestId: String
   @Parameter(title: "النجوم") var stars: Int
 
   init() {}

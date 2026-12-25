@@ -100,7 +100,7 @@ struct RideView {
     if !state.subtitle.isEmpty { return state.subtitle }
     switch stage {
     case "coming", "arrived": return attributes.car
-    case "rate": return "كيف كانت رحلتك مع \(name)؟"
+    case "rate": return "كيف كان مشوارك مع \(name)؟"
     default: return ""
     }
   }

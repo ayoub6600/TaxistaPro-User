@@ -30,7 +30,8 @@ void main() {
     expect(live.contains('Activity<TaxistaRideAttributes>.pushToStartTokenUpdates'), isTrue);
     expect(live.contains('"api/v1/user/live-activity/ride-start-token", ["token": hex]'), isTrue);
     expect(live.contains('a.pushTokenUpdates'), isTrue);
-    expect(live.contains('"api/v1/request/live-activity/update-token", ["request_id": requestId, "token": hex]'), isTrue);
+    expect(live.contains('"api/v1/request/live-activity/update-token", ["request_id": requestId, "token": hex, "confirm": true]'), isTrue,
+        reason: 'the server keeps the card running for a version that sends the stars with «إرسال»');
     expect(live.contains('"flutter.Bearer"') && live.contains('"Bearer \\(jwt)"'), isTrue);
     expect(live.contains('beginBackgroundTask'), isTrue);
     expect(live.contains('didBecomeActiveNotification'), isTrue, reason: 'a token that could not go is sent again');
@@ -53,12 +54,21 @@ void main() {
     expect(shared.contains('dismissalPolicy: .after('), isTrue, reason: 'ends a few seconds after the thanks');
   });
 
+  test('with «إرسال» a star is only chosen: nothing is sent before the button (owner 2026-12-26)', () {
+    expect(widget.contains('Button(intent: PickRideStarsIntent('), isTrue);
+    expect(widget.contains('Text("إرسال")'), isTrue);
+    expect(widget.contains('stars: ride.stars)) { label }'), isTrue, reason: 'the button sends the chosen stars');
+    final pick = shared.substring(shared.indexOf('static func pick('), shared.indexOf('static func rate('));
+    expect(pick.contains('post('), isFalse);
+    expect(shared.contains('s.rated = s.confirm == true ? stars : nil'), isTrue, reason: 'a failed send keeps his choice');
+  });
+
   test('the approved look: Taxista blue, the yellow plate, every stage, no emoji', () {
     expect(widget.contains('#1677FF') && widget.contains('#FFD43B'), isTrue);
     for (final s in ['"coming"', '"arrived"', '"on_trip"', '"rate"']) {
       expect(widget.contains('case $s'), isTrue, reason: s);
     }
-    for (final w in ['يوصلك خلال', 'ينتظر فيك', 'توصل ', 'تدفع للكابتن نقدًا', 'كيف كانت رحلتك مع', 'قيّم']) {
+    for (final w in ['يوصلك خلال', 'ينتظر فيك', 'توصل ', 'تدفع للكابتن نقدًا', 'كيف كان مشوارك مع', 'قيّم']) {
       expect(widget.contains(w), isTrue, reason: w);
     }
     expect(RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]', unicode: true).hasMatch(widget), isFalse);
