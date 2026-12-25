@@ -108,8 +108,10 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
   bool _supporting = false;
   bool _calling = false;
   bool _reordering = false;
-  int _stars = 0;
+  /// five from the start (owner 2026-12-25): a tap only changes them, «إرسال التقييم» sends them
+  int _stars = 5;
   bool _rated = false;
+  bool _rating = false;
   bool _synced = false;
   bool _leaving = false;
 
@@ -477,17 +479,21 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
     if (problem != null) JibliActions.say(context, problem);
   }
 
-  Future<void> _rate(int stars) async {
+  Future<void> _rate() async {
     final o = _o;
-    if (o == null || _rated) return;
-    setState(() => _stars = stars);
-    final a = await JibliApi.instance.rate(o.requestId, stars);
+    if (o == null || _rated || _rating) return;
+    setState(() => _rating = true);
+    final a = await JibliApi.instance.rate(o.requestId, _stars);
     if (!mounted) return;
-    if (a.ok) {
-      setState(() => _rated = true);
+    // rated before (the lock screen, or this page opened again): it is done, not a problem
+    final done = a.ok || a.message.contains('already reviewed');
+    setState(() {
+      _rating = false;
+      _rated = done;
+    });
+    if (done) {
       unawaited(JibliOrderPage.afterRated(o.requestId));
     } else {
-      setState(() => _stars = 0);
       JibliActions.say(context, a.message);
     }
   }
@@ -842,7 +848,7 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
                 for (var s = 1; s <= 5; s++)
                   InkWell(
                     key: ValueKey('jb-star-$s'),
-                    onTap: _rated ? null : () => _rate(s),
+                    onTap: _rated || _rating ? null : () => setState(() => _stars = s),
                     customBorder: const CircleBorder(),
                     child: Padding(
                       padding: const EdgeInsets.all(3),
@@ -851,7 +857,11 @@ class _JibliOrderPageState extends State<JibliOrderPage> with WidgetsBindingObse
                   ),
               ]),
             ),
-            Text(tr('كان المشوار باهي؟ قول للكابتن شكرًا 🙂', 'Was it good? Say thanks to the captain 🙂'), style: Jb.t(12, c: Jb.sub)),
+            if (!_rated) ...[
+              Text(tr('غيّر النجوم لو تبي، وبعدها ابعت', 'Change the stars if you like, then send'), style: Jb.t(12, c: Jb.sub)),
+              const SizedBox(height: 10),
+              JbButton(key: const ValueKey('jb-rate-send'), text: tr('إرسال التقييم', 'Send rating'), busy: _rating, onTap: _rate),
+            ],
           ]),
         ),
         const SizedBox(height: 10),
